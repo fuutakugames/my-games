@@ -356,4 +356,1769 @@
                 <span id="newUnlockIcon" class="text-2xl">👑</span>
                 <div class="text-left">
                     <div class="text-[10px] font-black text-amber-600">✨ あたらしいごほうびゲット！ ✨</div>
-                    <div id="newUnlockName" class="text-xs font-black text-pink-600">ロイヤ
+                    <div id="newUnlockName" class="text-xs font-black text-pink-600">ロイヤルパフェ</div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-2.5 mt-2">
+                <button type="button" onclick="backToTitle()" class="kawaii-btn flex-1 bg-gradient-to-b from-purple-400 to-purple-500 text-white font-black py-3 rounded-2xl shadow-md text-xs">
+                    🏠 タイトルへ
+                </button>
+                <button type="button" onclick="retryCurrentDifficulty()" class="kawaii-btn flex-1 bg-gradient-to-b from-pink-400 to-rose-500 text-white font-black py-3 rounded-2xl shadow-md text-xs">
+                    🔄 もういちど遊ぶ！
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pauseModal" class="hidden absolute inset-0 z-40 bg-pink-950/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-xs bg-white rounded-3xl p-5 border-4 border-pink-300 shadow-2xl text-center">
+            <div class="text-4xl mb-2">🐰☕</div>
+            <h3 class="text-xl font-black text-pink-600 mb-1">ひとやすみ中♪</h3>
+            <p class="text-xs font-bold text-gray-500 mb-4">じゅんびができたらつづけよう！</p>
+            <div class="flex flex-col gap-2.5">
+                <button type="button" onclick="togglePause()" class="kawaii-btn w-full bg-gradient-to-r from-pink-400 to-rose-400 text-white font-black py-3 rounded-2xl shadow-md text-sm">
+                    ▶ ゲームをつづける
+                </button>
+                <button type="button" onclick="backToTitle()" class="kawaii-btn w-full bg-gray-100 text-gray-600 font-black py-2.5 rounded-2xl text-xs">
+                    🏠 タイトルにもどる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PARFAIT ZUKAN MODAL -->
+    <div id="zukanModal" class="hidden absolute inset-0 z-40 bg-pink-950/50 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-4 border-4 border-pink-300 shadow-2xl flex flex-col max-h-[85dvh]">
+            <div class="flex items-center justify-between border-b-2 border-pink-100 pb-2 mb-3">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-xl">📖</span>
+                    <h3 class="text-base font-black text-pink-600">ごほうびパフェずかん</h3>
+                </div>
+                <button type="button" onclick="closeZukanModal()" class="w-8 h-8 rounded-full bg-pink-100 text-pink-600 font-black text-sm flex items-center justify-center">✕</button>
+            </div>
+            <p class="text-[11px] font-bold text-purple-600 mb-2 text-center">たくさん遊んで8種類のキラキラパフェをあつめよう！</p>
+            <div id="zukanGrid" class="grid grid-cols-2 gap-2.5 overflow-y-auto cute-scroll p-1 flex-1"></div>
+            <button type="button" onclick="closeZukanModal()" class="kawaii-btn w-full mt-3 bg-gradient-to-r from-pink-400 to-rose-400 text-white font-black py-2.5 rounded-2xl text-xs shadow-md">
+                とじる
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+const FRUITS_CATALOG = [
+    { id: 'strawberry', name: 'いちご', emoji: '🍓', mainColor: '#ff3b6b', subColor: '#ff8da8', leafColor: '#4cd964', minDiff: 1 },
+    { id: 'banana', name: 'バナナ', emoji: '🍌', mainColor: '#ffdd40', subColor: '#fff199', leafColor: '#c49a27', minDiff: 1 },
+    { id: 'grape', name: 'ぶどう', emoji: '🍇', mainColor: '#9b51e0', subColor: '#c996ff', leafColor: '#58c964', minDiff: 1 },
+    { id: 'melon', name: 'メロン', emoji: '🍈', mainColor: '#7be495', subColor: '#c9f7d5', leafColor: '#45a85e', minDiff: 1 },
+    { id: 'peach', name: 'もも', emoji: '🍑', mainColor: '#ff85b3', subColor: '#ffc4db', leafColor: '#66d978', minDiff: 2 },
+    { id: 'orange', name: 'オレンジ', emoji: '🍊', mainColor: '#ff9f1c', subColor: '#ffd18c', leafColor: '#48c75e', minDiff: 2 },
+    { id: 'cherry', name: 'さくらんぼ', emoji: '🍒', mainColor: '#ff2a55', subColor: '#ff809b', leafColor: '#48bf53', minDiff: 3 },
+    { id: 'kiwi', name: 'キウイ', emoji: '🥝', mainColor: '#88d444', subColor: '#d4f7b5', leafColor: '#9c6c3b', minDiff: 3 }
+];
+
+const DIFFICULTY_SETTINGS = {
+    easy: {
+        key: 'easy',
+        label: 'かんたん',
+        badgeColor: 'bg-pink-500',
+        duration: 60,
+        fruitPoolCount: 4,
+        fallSpeedMin: 105,
+        fallSpeedMax: 155,
+        spawnIntervalMs: 680,
+        targetRatio: 0.48,
+        hazardRatio: 0.0,
+        swayAmount: 12,
+        orderGoalCount: 3,
+        scoreMultiplier: 1.0
+    },
+    normal: {
+        key: 'normal',
+        label: 'ふつう',
+        badgeColor: 'bg-amber-500',
+        duration: 60,
+        fruitPoolCount: 6,
+        fallSpeedMin: 155,
+        fallSpeedMax: 230,
+        spawnIntervalMs: 510,
+        targetRatio: 0.42,
+        hazardRatio: 0.08,
+        swayAmount: 28,
+        orderGoalCount: 4,
+        scoreMultiplier: 1.4
+    },
+    hard: {
+        key: 'hard',
+        label: 'むずかしい',
+        badgeColor: 'bg-purple-600',
+        duration: 65,
+        fruitPoolCount: 8,
+        fallSpeedMin: 225,
+        fallSpeedMax: 335,
+        spawnIntervalMs: 370,
+        targetRatio: 0.38,
+        hazardRatio: 0.12,
+        swayAmount: 45,
+        orderGoalCount: 4,
+        scoreMultiplier: 2.0
+    }
+};
+
+const PARFAIT_ZUKAN_DATA = [
+    { id: 'p1', name: 'いちごミルクパフェ', icon: '🍓', desc: 'はじめてのパフェづくり完成！', conditionText: 'パフェを1こつくる' },
+    { id: 'p2', name: 'おひさまバナナサンデー', icon: '🍌', desc: 'かんたんモードをクリア！', conditionText: '「かんたん」で1000点以上' },
+    { id: 'p3', name: 'ぷるぷるぶどうジュレ', icon: '🍇', desc: '5コンボを達成したよ！', conditionText: '5コンボ以上つなげる' },
+    { id: 'p4', name: 'メロンクリームソーダ', icon: '🍈', desc: 'キラキラフィーバーに突入！', conditionText: 'フィーバータイムを発動' },
+    { id: 'p5', name: 'ピーチメルバパフェ', icon: '🍑', desc: 'ふつうモードで大かつやく！', conditionText: '「ふつう」で2000点以上' },
+    { id: 'p6', name: 'トロピカルレインボー', icon: '🍍', desc: '1回のゲームでパフェを5こ完成！', conditionText: '1ゲームでパフェ5こ完成' },
+    { id: 'p7', name: 'さくらんぼプリンセス', icon: '🍒', desc: '15コンボ達成！すごい集中力！', conditionText: '15コンボ以上つなげる' },
+    { id: 'p8', name: 'ロイヤルクラウンパフェ', icon: '👑', desc: 'むずかしいモードの女王さま！', conditionText: '「むずかしい」で3500点以上' }
+];
+
+class KawaiiSoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.isMuted = false;
+        this.bgmPlaying = false;
+        this.bgmTimer = null;
+        this.stepIndex = 0;
+        this.isFeverBgm = false;
+
+        this.normalMelody = [
+            523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 523.25,
+            587.33, 698.46, 880.00, 698.46, 783.99, 659.25, 587.33, 0,
+            523.25, 659.25, 783.99, 1046.50, 880.00, 1046.50, 783.99, 659.25,
+            587.33, 783.99, 659.25, 587.33, 523.25, 659.25, 523.25, 0
+        ];
+        this.bassLine = [
+            261.63, 392.00, 329.63, 392.00, 349.23, 440.00, 261.63, 392.00,
+            293.66, 440.00, 349.23, 440.00, 392.00, 293.66, 392.00, 246.94,
+            261.63, 392.00, 329.63, 392.00, 349.23, 440.00, 329.63, 392.00,
+            293.66, 392.00, 246.94, 392.00, 261.63, 329.63, 261.63, 0
+        ];
+    }
+
+    init() {
+        try {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    this.ctx = new AudioCtx();
+                }
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume().catch(() => {});
+            }
+        } catch (e) {}
+    }
+
+    playTone(freq, type, duration, vol = 0.12, slideFreq = null, delay = 0) {
+        if (this.isMuted || !this.ctx || freq <= 0) return;
+        try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideFreq) {
+                osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+            }
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+        } catch (e) {}
+    }
+
+    startBGM() {
+        this.init();
+        this.stopBGM();
+        this.bgmPlaying = true;
+        this.stepIndex = 0;
+        const tick = () => {
+            if (!this.bgmPlaying) return;
+            const idx = this.stepIndex % this.normalMelody.length;
+            const melFreq = this.normalMelody[idx];
+            const bassFreq = this.bassLine[idx];
+            const pitchShift = this.isFeverBgm ? 1.12246 : 1.0;
+
+            if (!this.isMuted && this.ctx) {
+                if (melFreq > 0) {
+                    this.playTone(melFreq * pitchShift, 'sine', 0.21, 0.09);
+                    this.playTone(melFreq * 2 * pitchShift, 'triangle', 0.12, 0.03);
+                }
+                if (bassFreq > 0) {
+                    this.playTone(bassFreq * pitchShift, 'triangle', 0.16, 0.07);
+                }
+            }
+            this.stepIndex++;
+            const tempoMs = this.isFeverBgm ? 135 : 175;
+            this.bgmTimer = setTimeout(tick, tempoMs);
+        };
+        tick();
+    }
+
+    stopBGM() {
+        this.bgmPlaying = false;
+        if (this.bgmTimer) {
+            clearTimeout(this.bgmTimer);
+            this.bgmTimer = null;
+        }
+    }
+
+    sfxCatchTarget(combo = 1) {
+        this.init();
+        const bonusSemitones = Math.min(combo, 12);
+        const base = 587.33 * Math.pow(1.05946, bonusSemitones * 0.5);
+        this.playTone(base, 'sine', 0.12, 0.16, base * 1.25, 0);
+        this.playTone(base * 1.5, 'triangle', 0.18, 0.14, base * 2, 0.05);
+    }
+
+    sfxParfaitComplete() {
+        this.init();
+        const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+        notes.forEach((n, i) => {
+            this.playTone(n, 'sine', 0.24, 0.15, null, i * 0.06);
+            this.playTone(n * 1.5, 'triangle', 0.18, 0.05, null, i * 0.06 + 0.02);
+        });
+    }
+
+    sfxFeverStart() {
+        this.init();
+        const harp = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51, 1567.98];
+        harp.forEach((n, i) => {
+            this.playTone(n, 'sine', 0.25, 0.12, null, i * 0.035);
+        });
+    }
+
+    sfxWrongTap() {
+        this.init();
+        this.playTone(240, 'sawtooth', 0.14, 0.10, 150, 0);
+        this.playTone(180, 'triangle', 0.20, 0.12, 110, 0.08);
+    }
+
+    sfxButton() {
+        this.init();
+        this.playTone(783.99, 'sine', 0.09, 0.12, 1046.50, 0);
+    }
+}
+
+const sound = new KawaiiSoundEngine();
+
+let savedData = {
+    unlockedParfaits: ['p1'],
+    highScores: { easy: 0, normal: 0, hard: 0 }
+};
+
+function updateZukanBadge() {
+    const badge = document.getElementById('zukanCountBadge');
+    if (badge) {
+        badge.textContent = `${savedData.unlockedParfaits.length}/${PARFAIT_ZUKAN_DATA.length}`;
+    }
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let gameState = {
+    mode: 'title',
+    difficulty: DIFFICULTY_SETTINGS.easy,
+    score: 0,
+    timeLeft: 60,
+    combo: 0,
+    maxCombo: 0,
+    feverGauge: 0,
+    isFever: false,
+    feverTimer: 0,
+    parfaitsCompleted: 0,
+    currentTargetFruit: FRUITS_CATALOG[0],
+    orderProgress: 0,
+    orderGoal: 3,
+    availableFruits: [],
+    fallingItems: [],
+    particles: [],
+    tapRipples: [],
+    flyingFruits: [],
+    floatingTexts: [],
+    bgClouds: [],
+    collectedHistory: [],
+    lastFrameTime: 0,
+    spawnAccumulator: 0,
+    secondAccumulator: 0,
+    usedFeverThisGame: false,
+    viewWidth: 380,
+    viewHeight: 520
+};
+
+function resizeCanvas() {
+    const wrapper = document.getElementById('canvasWrapper');
+    if (!wrapper) return;
+    const rect = wrapper.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(300, rect.width || 380);
+    const h = Math.max(320, rect.height || 520);
+
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    gameState.viewWidth = w;
+    gameState.viewHeight = h;
+
+    if (gameState.bgClouds.length === 0) {
+        for (let i = 0; i < 5; i++) {
+            gameState.bgClouds.push({
+                x: Math.random() * w,
+                y: 40 + i * (h / 5),
+                scale: 0.65 + Math.random() * 0.55,
+                speed: 8 + Math.random() * 10
+            });
+        }
+    }
+}
+window.addEventListener('resize', resizeCanvas);
+
+function drawRoundedRectPath(c, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    c.arcTo(x + w, y, x + w, y + h, rad);
+    c.arcTo(x + w, y + h, x, y + h, rad);
+    c.arcTo(x, y + h, x, y, rad);
+    c.arcTo(x, y, x + w, y, rad);
+    c.closePath();
+}
+
+function drawStrawberryPath(c, r) {
+    c.beginPath();
+    c.moveTo(0, -r * 0.85);
+    c.bezierCurveTo(r * 0.95, -r * 0.85, r * 1.08, -r * 0.1, r * 0.62, r * 0.55);
+    c.quadraticCurveTo(r * 0.25, r * 1.04, 0, r * 1.06);
+    c.quadraticCurveTo(-r * 0.25, r * 1.04, -r * 0.62, r * 0.55);
+    c.bezierCurveTo(-r * 1.08, -r * 0.1, -r * 0.95, -r * 0.85, 0, -r * 0.85);
+    c.closePath();
+}
+
+function drawCuteFace(c, x, y, scale = 1, isWink = false) {
+    c.save();
+    c.translate(x, y);
+    c.scale(scale, scale);
+
+    // Pink Blush Cheeks
+    c.fillStyle = 'rgba(255, 105, 180, 0.55)';
+    c.beginPath();
+    c.ellipse(-11, 3, 4.2, 2.5, 0, 0, Math.PI * 2);
+    c.ellipse(11, 3, 4.2, 2.5, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Eyes
+    c.fillStyle = '#4a2538';
+    c.strokeStyle = '#4a2538';
+    c.lineWidth = 2.2;
+    c.lineCap = 'round';
+
+    if (isWink) {
+        c.beginPath();
+        c.moveTo(-10, -2);
+        c.quadraticCurveTo(-7, -5, -4, -2);
+        c.stroke();
+    } else {
+        c.beginPath();
+        c.arc(-7.5, -1.5, 2.8, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(-8.3, -2.5, 1.1, 0, Math.PI * 2);
+        c.fill();
+    }
+
+    c.fillStyle = '#4a2538';
+    c.beginPath();
+    c.arc(7.5, -1.5, 2.8, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    c.arc(6.7, -2.5, 1.1, 0, Math.PI * 2);
+    c.fill();
+
+    // Cute Smile
+    c.strokeStyle = '#4a2538';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(0, 1.5, 3.8, 0.15 * Math.PI, 0.85 * Math.PI);
+    c.stroke();
+
+    c.restore();
+}
+
+function drawRainbowStar(c, r, phase) {
+    c.save();
+    const spikes = 5;
+    const outerR = r * 1.12;
+    const innerR = r * 0.54;
+
+    c.shadowColor = 'rgba(255, 215, 0, 0.7)';
+    c.shadowBlur = 14;
+
+    c.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+        const rad = i % 2 === 0 ? outerR : innerR;
+        const angle = (i * Math.PI) / spikes - Math.PI / 2;
+        const sx = Math.cos(angle) * rad;
+        const sy = Math.sin(angle) * rad;
+        if (i === 0) c.moveTo(sx, sy);
+        else c.lineTo(sx, sy);
+    }
+    c.closePath();
+
+    c.lineWidth = 6;
+    c.strokeStyle = '#ffffff';
+    c.lineJoin = 'round';
+    c.stroke();
+
+    const grad = c.createLinearGradient(-r, -r, r, r);
+    grad.addColorStop(0, '#ff85c0');
+    grad.addColorStop(0.5, '#ffe57f');
+    grad.addColorStop(1, '#80d8ff');
+    c.fillStyle = grad;
+    c.fill();
+
+    drawCuteFace(c, 0, 3, 0.9, true);
+    c.restore();
+}
+
+function drawCheekyBee(c, r, phase) {
+    c.save();
+    const wingFlap = Math.sin(phase * 18) * 4;
+
+    // Wings
+    c.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    c.strokeStyle = '#b3e5fc';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.ellipse(-8, -r * 0.65 + wingFlap, 9, 6, -0.4, 0, Math.PI * 2);
+    c.ellipse(8, -r * 0.65 - wingFlap, 9, 6, 0.4, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+
+    // Body Outline
+    c.beginPath();
+    c.ellipse(0, 0, r * 0.92, r * 0.75, 0, 0, Math.PI * 2);
+    c.lineWidth = 5;
+    c.strokeStyle = '#ffffff';
+    c.stroke();
+    c.fillStyle = '#ffd54f';
+    c.fill();
+
+    // Stripes
+    c.save();
+    c.beginPath();
+    c.ellipse(0, 0, r * 0.92, r * 0.75, 0, 0, Math.PI * 2);
+    c.clip();
+    c.fillStyle = '#4e342e';
+    c.fillRect(-r * 0.45, -r, 6, r * 2);
+    c.fillRect(r * 0.15, -r, 6, r * 2);
+    c.restore();
+
+    drawCuteFace(c, -4, 2, 0.82, false);
+    c.restore();
+}
+
+function drawStickerOutline(c, drawPathFn, outlineWidth = 7) {
+    c.save();
+    c.shadowColor = 'rgba(216, 27, 96, 0.22)';
+    c.shadowBlur = 8;
+    c.shadowOffsetY = 4;
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = outlineWidth;
+    drawPathFn(c);
+    c.stroke();
+    c.fillStyle = '#ffffff';
+    c.fill();
+    c.restore();
+}
+
+function drawFruitVector(c, item) {
+    const { x, y, radius, rotation, fruit, itemType, isTargetHighlight, pulsePhase } = item;
+    const squash = item.spawnScale ? item.spawnScale : 1;
+    c.save();
+    c.translate(x, y);
+    c.rotate(rotation);
+    c.scale(squash, squash);
+
+    // Target Fruit Aura Halo
+    if (isTargetHighlight) {
+        const auraRadius = radius + 12 + Math.sin(pulsePhase * 6) * 3.5;
+        const grad = c.createRadialGradient(0, 0, radius * 0.4, 0, 0, auraRadius);
+        grad.addColorStop(0, 'rgba(255, 235, 110, 0.85)');
+        grad.addColorStop(0.65, 'rgba(255, 105, 180, 0.4)');
+        grad.addColorStop(1, 'rgba(255, 105, 180, 0)');
+        c.fillStyle = grad;
+        c.beginPath();
+        c.arc(0, 0, auraRadius, 0, Math.PI * 2);
+        c.fill();
+
+        c.save();
+        c.rotate(pulsePhase * 1.2);
+        c.strokeStyle = 'rgba(255, 107, 157, 0.55)';
+        c.lineWidth = 2;
+        c.setLineDash([5, 5]);
+        c.beginPath();
+        c.arc(0, 0, radius + 7, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+    }
+
+    if (itemType === 'star') {
+        drawRainbowStar(c, radius, pulsePhase);
+        c.restore();
+        return;
+    }
+
+    if (itemType === 'bee') {
+        drawCheekyBee(c, radius, pulsePhase);
+        c.restore();
+        return;
+    }
+
+    const r = radius;
+    const id = fruit.id;
+
+    if (id === 'strawberry') {
+        // 1. STRAWBERRY: Tapered Heart-Cone Silhouette
+        drawStickerOutline(c, (ctx2) => drawStrawberryPath(ctx2, r), 7.5);
+
+        const grad = c.createLinearGradient(0, -r, 0, r);
+        grad.addColorStop(0, '#ff6b8b');
+        grad.addColorStop(0.5, '#ff3366');
+        grad.addColorStop(1, '#e01145');
+        c.fillStyle = grad;
+        drawStrawberryPath(c, r);
+        c.fill();
+
+        c.fillStyle = 'rgba(255, 255, 255, 0.48)';
+        c.beginPath();
+        c.ellipse(-r * 0.36, -r * 0.25, r * 0.18, r * 0.32, -0.35, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#ffe57f';
+        [[-11, -7], [11, -7], [-14, 4], [14, 4], [-7, 14], [7, 14], [0, -11], [0, 19]].forEach(([sx, sy]) => {
+            c.beginPath();
+            c.ellipse(sx, sy, 1.5, 2.4, 0, 0, Math.PI * 2);
+            c.fill();
+        });
+
+        c.strokeStyle = '#38a84d';
+        c.lineWidth = 3.5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(0, -r * 0.85);
+        c.quadraticCurveTo(3, -r * 1.15, 7, -r * 1.18);
+        c.stroke();
+
+        c.fillStyle = '#4cd964';
+        for (let i = -2; i <= 2; i++) {
+            c.beginPath();
+            c.ellipse(i * 6.5, -r * 0.78 + Math.abs(i) * 1.5, 7.5, 4.5, i * 0.32, 0, Math.PI * 2);
+            c.fill();
+        }
+
+        drawCuteFace(c, 0, 3, r / 28, false);
+
+    } else if (id === 'banana') {
+        // 2. BANANA: Distinct Crescent Banana Silhouette
+        const bananaPath = (ctx2) => {
+            ctx2.beginPath();
+            ctx2.moveTo(-r * 0.55, -r * 0.88);
+            ctx2.bezierCurveTo(r * 1.15, -r * 0.75, r * 1.25, r * 0.78, -r * 0.38, r * 0.98);
+            ctx2.bezierCurveTo(-r * 0.72, r * 1.02, -r * 0.85, r * 0.80, -r * 0.62, r * 0.62);
+            ctx2.bezierCurveTo(r * 0.22, r * 0.28, r * 0.18, -r * 0.32, -r * 0.68, -r * 0.62);
+            ctx2.bezierCurveTo(-r * 0.84, -r * 0.72, -r * 0.75, -r * 0.90, -r * 0.55, -r * 0.88);
+            ctx2.closePath();
+        };
+
+        drawStickerOutline(c, bananaPath, 8);
+
+        const grad = c.createLinearGradient(-r * 0.5, -r * 0.8, r * 0.8, r * 0.8);
+        grad.addColorStop(0, '#fff59d');
+        grad.addColorStop(0.55, '#ffdd2e');
+        grad.addColorStop(1, '#f5b700');
+        c.fillStyle = grad;
+        bananaPath(c);
+        c.fill();
+
+        c.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        c.lineWidth = 3;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-r * 0.32, -r * 0.58);
+        c.quadraticCurveTo(r * 0.68, 0, -r * 0.25, r * 0.68);
+        c.stroke();
+
+        c.fillStyle = '#8d6e63';
+        c.beginPath();
+        c.arc(-r * 0.62, -r * 0.76, 4.5, 0, Math.PI * 2);
+        c.arc(-r * 0.52, r * 0.84, 3.8, 0, Math.PI * 2);
+        c.fill();
+
+        drawCuteFace(c, r * 0.18, 2, r / 30, false);
+
+    } else if (id === 'grape') {
+        // 3. GRAPE: Triangular Bunch of Individual Grape Berries
+        const berries = [
+            { gx: -16, gy: -11, gr: 10.5 },
+            { gx: -5.5, gy: -12, gr: 11 },
+            { gx: 5.5, gy: -12, gr: 11 },
+            { gx: 16, gy: -11, gr: 10.5 },
+            { gx: -11, gy: 0, gr: 11 },
+            { gx: 0, gy: 0, gr: 11.5 },
+            { gx: 11, gy: 0, gr: 11 },
+            { gx: -5.5, gy: 11.5, gr: 10.5 },
+            { gx: 5.5, gy: 11.5, gr: 10.5 },
+            { gx: 0, gy: 21.5, gr: 10 }
+        ];
+
+        c.save();
+        c.shadowColor = 'rgba(123, 44, 191, 0.24)';
+        c.shadowBlur = 8;
+        c.shadowOffsetY = 4;
+        c.fillStyle = '#ffffff';
+        berries.forEach(b => {
+            c.beginPath();
+            c.arc(b.gx, b.gy, b.gr + 4, 0, Math.PI * 2);
+            c.fill();
+        });
+        drawRoundedRectPath(c, -5, -r - 7, 10, 14, 4);
+        c.fill();
+        c.restore();
+
+        c.strokeStyle = '#6d4c41';
+        c.lineWidth = 3.5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(0, -18);
+        c.lineTo(0, -r - 4);
+        c.stroke();
+
+        c.fillStyle = '#4cd964';
+        c.beginPath();
+        c.ellipse(-9, -21, 9, 5, -0.35, 0, Math.PI * 2);
+        c.ellipse(9, -21, 9, 5, 0.35, 0, Math.PI * 2);
+        c.fill();
+
+        berries.forEach(b => {
+            const bGrad = c.createRadialGradient(b.gx - 3, b.gy - 3, 2, b.gx, b.gy, b.gr);
+            bGrad.addColorStop(0, '#d8b4ff');
+            bGrad.addColorStop(0.55, '#9b51e0');
+            bGrad.addColorStop(1, '#6a1b9a');
+            c.fillStyle = bGrad;
+            c.beginPath();
+            c.arc(b.gx, b.gy, b.gr, 0, Math.PI * 2);
+            c.fill();
+
+            c.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            c.beginPath();
+            c.arc(b.gx - b.gr * 0.35, b.gy - b.gr * 0.35, 2.2, 0, Math.PI * 2);
+            c.fill();
+        });
+
+        drawCuteFace(c, 0, 2, r / 29, false);
+
+    } else if (id === 'melon') {
+        // 4. MELON: Crowned Musk Melon with T-Vine & Netting
+        const rx = r * 0.96;
+        const ry = r * 0.92;
+
+        drawStickerOutline(c, (ctx2) => {
+            ctx2.beginPath();
+            ctx2.ellipse(0, 3, rx, ry, 0, 0, Math.PI * 2);
+            ctx2.moveTo(-12, -ry - 5);
+            ctx2.lineTo(12, -ry - 5);
+        }, 7.5);
+
+        c.strokeStyle = '#388e3c';
+        c.lineWidth = 4;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(0, 3 - ry);
+        c.lineTo(0, -ry - 6);
+        c.moveTo(-11, -ry - 6);
+        c.quadraticCurveTo(0, -ry - 3, 11, -ry - 6);
+        c.stroke();
+
+        c.fillStyle = '#66bb6a';
+        c.beginPath();
+        c.ellipse(11, -ry - 2, 7, 4, 0.35, 0, Math.PI * 2);
+        c.fill();
+
+        const mGrad = c.createRadialGradient(-7, -5, 4, 0, 3, rx);
+        mGrad.addColorStop(0, '#b9f6ca');
+        mGrad.addColorStop(0.6, '#69e089');
+        mGrad.addColorStop(1, '#3ebd64');
+        c.fillStyle = mGrad;
+        c.beginPath();
+        c.ellipse(0, 3, rx, ry, 0, 0, Math.PI * 2);
+        c.fill();
+
+        c.save();
+        c.beginPath();
+        c.ellipse(0, 3, rx - 1, ry - 1, 0, 0, Math.PI * 2);
+        c.clip();
+
+        c.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.ellipse(0, 3, rx * 0.48, ry, 0, 0, Math.PI * 2);
+        c.moveTo(-rx, -6);
+        c.quadraticCurveTo(0, -1, rx, -6);
+        c.moveTo(-rx, 13);
+        c.quadraticCurveTo(0, 18, rx, 13);
+        c.stroke();
+        c.restore();
+
+        drawCuteFace(c, 0, 5, r / 28, false);
+
+    } else if (id === 'peach') {
+        // 5. PEACH: Pointed Heart-Top & Plump Cleft Cheeks
+        const peachPath = (ctx2) => {
+            ctx2.beginPath();
+            ctx2.moveTo(0, -r * 1.04);
+            ctx2.bezierCurveTo(r * 0.55, -r * 0.85, r * 1.18, -r * 0.30, r * 1.02, r * 0.38);
+            ctx2.bezierCurveTo(r * 0.88, r * 0.92, r * 0.25, r * 1.02, 0, r * 0.82);
+            ctx2.bezierCurveTo(-r * 0.25, r * 1.02, -r * 0.88, r * 0.92, -r * 1.02, r * 0.38);
+            ctx2.bezierCurveTo(-r * 1.18, -r * 0.30, -r * 0.55, -r * 0.85, 0, -r * 1.04);
+            ctx2.closePath();
+        };
+
+        drawStickerOutline(c, peachPath, 7.5);
+
+        c.fillStyle = '#4cd964';
+        c.beginPath();
+        c.ellipse(-11, -r * 0.72, 9, 4.5, -0.45, 0, Math.PI * 2);
+        c.ellipse(11, -r * 0.72, 9, 4.5, 0.45, 0, Math.PI * 2);
+        c.fill();
+
+        const pGrad = c.createRadialGradient(-6, -8, 4, 0, 2, r * 1.05);
+        pGrad.addColorStop(0, '#ffe0ed');
+        pGrad.addColorStop(0.55, '#ff85b3');
+        pGrad.addColorStop(1, '#ff4785');
+        c.fillStyle = pGrad;
+        peachPath(c);
+        c.fill();
+
+        c.strokeStyle = 'rgba(216, 27, 96, 0.35)';
+        c.lineWidth = 2.5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(0, -r * 0.95);
+        c.quadraticCurveTo(r * 0.22, -r * 0.45, r * 0.12, -r * 0.12);
+        c.stroke();
+
+        c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        c.beginPath();
+        c.ellipse(-r * 0.42, -r * 0.22, r * 0.20, r * 0.11, -0.6, 0, Math.PI * 2);
+        c.fill();
+
+        drawCuteFace(c, 0, 5, r / 28, false);
+
+    } else if (id === 'orange') {
+        // 6. ORANGE: Plump Wide Tangerine / Dekopon with Top Bump & Big Leaf
+        const orangePath = (ctx2) => {
+            ctx2.beginPath();
+            ctx2.moveTo(-r * 0.32, -r * 0.72);
+            ctx2.bezierCurveTo(-r * 0.28, -r * 1.02, r * 0.28, -r * 1.02, r * 0.32, -r * 0.72);
+            ctx2.bezierCurveTo(r * 1.18, -r * 0.62, r * 1.24, r * 0.72, 0, r * 0.86);
+            ctx2.bezierCurveTo(-r * 1.24, r * 0.72, -r * 1.18, -r * 0.62, -r * 0.32, -r * 0.72);
+            ctx2.closePath();
+        };
+
+        drawStickerOutline(c, orangePath, 7.5);
+
+        const oGrad = c.createRadialGradient(-7, -7, 4, 0, 2, r * 1.1);
+        oGrad.addColorStop(0, '#ffe082');
+        oGrad.addColorStop(0.55, '#ff9f1c');
+        oGrad.addColorStop(1, '#f56c00');
+        c.fillStyle = oGrad;
+        orangePath(c);
+        c.fill();
+
+        c.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        [[-16, -6], [-19, 2], [-14, 9], [17, -4], [19, 5]].forEach(([px, py]) => {
+            c.beginPath();
+            c.arc(px, py, 1.3, 0, Math.PI * 2);
+            c.fill();
+        });
+
+        c.fillStyle = '#2e7d32';
+        c.beginPath();
+        c.arc(0, -r * 0.86, 3.5, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#4cd964';
+        c.beginPath();
+        c.ellipse(12, -r * 0.90, 11, 5.2, 0.28, 0, Math.PI * 2);
+        c.fill();
+
+        drawCuteFace(c, 0, 5, r / 28, false);
+
+    } else if (id === 'cherry') {
+        // 7. CHERRY: Twin Cherries Joined by Curved Stems
+        const leftX = -12.5;
+        const leftY = 10;
+        const rightX = 12.5;
+        const rightY = 12;
+        const berryR = 14.5;
+        const topX = 2;
+        const topY = -r * 0.95;
+
+        c.save();
+        c.shadowColor = 'rgba(230, 25, 75, 0.22)';
+        c.shadowBlur = 8;
+        c.shadowOffsetY = 4;
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 10;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        c.beginPath();
+        c.moveTo(leftX, leftY - 6);
+        c.quadraticCurveTo(-8, -12, topX, topY);
+        c.quadraticCurveTo(12, -10, rightX, rightY - 6);
+        c.stroke();
+
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(leftX, leftY, berryR + 4, 0, Math.PI * 2);
+        c.arc(rightX, rightY, berryR + 4, 0, Math.PI * 2);
+        c.ellipse(topX + 10, topY + 3, 12, 7.5, 0.3, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+
+        c.strokeStyle = '#43a047';
+        c.lineWidth = 3.2;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(leftX, leftY - 6);
+        c.quadraticCurveTo(-8, -12, topX, topY);
+        c.quadraticCurveTo(12, -10, rightX, rightY - 6);
+        c.stroke();
+
+        c.fillStyle = '#52d669';
+        c.beginPath();
+        c.ellipse(topX + 10, topY + 3, 9.5, 5, 0.3, 0, Math.PI * 2);
+        c.fill();
+
+        [[leftX, leftY, false], [rightX, rightY, true]].forEach(([cx, cy, wink]) => {
+            const cGrad = c.createRadialGradient(cx - 4, cy - 5, 2, cx, cy, berryR);
+            cGrad.addColorStop(0, '#ff8da8');
+            cGrad.addColorStop(0.5, '#ff1e56');
+            cGrad.addColorStop(1, '#c90035');
+            c.fillStyle = cGrad;
+            c.beginPath();
+            c.arc(cx, cy, berryR, 0, Math.PI * 2);
+            c.fill();
+
+            c.fillStyle = 'rgba(255, 255, 255, 0.6)';
+            c.beginPath();
+            c.ellipse(cx - 5, cy - 5, 3.8, 2.2, -0.5, 0, Math.PI * 2);
+            c.fill();
+
+            drawCuteFace(c, cx, cy + 2, 0.56, wink);
+        });
+
+    } else {
+        // 8. KIWI: Tilted Oval Cut Kiwi with Fuzzy Brown Peel Base
+        c.save();
+        c.rotate(-0.18);
+        const rx = r * 1.14;
+        const ry = r * 0.84;
+
+        drawStickerOutline(c, (ctx2) => {
+            ctx2.beginPath();
+            ctx2.ellipse(0, 2, rx, ry + 3, 0, 0, Math.PI * 2);
+        }, 7.5);
+
+        c.fillStyle = '#8d5b3c';
+        c.beginPath();
+        c.ellipse(0, 6, rx, ry, 0, 0, Math.PI * 2);
+        c.fill();
+
+        const kGrad = c.createRadialGradient(0, -1, 4, 0, -1, rx);
+        kGrad.addColorStop(0, '#d4fc79');
+        kGrad.addColorStop(0.7, '#80e040');
+        kGrad.addColorStop(1, '#55b822');
+        c.fillStyle = kGrad;
+        c.beginPath();
+        c.ellipse(0, -1, rx * 0.96, ry * 0.90, 0, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#f4ffdb';
+        c.beginPath();
+        c.ellipse(0, -1, rx * 0.45, ry * 0.42, 0, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#3d1e2d';
+        for (let i = 0; i < 10; i++) {
+            const ang = (i / 10) * Math.PI * 2;
+            const sx = Math.cos(ang) * (rx * 0.62);
+            const sy = -1 + Math.sin(ang) * (ry * 0.58);
+            c.beginPath();
+            c.ellipse(sx, sy, 1.8, 1.1, ang, 0, Math.PI * 2);
+            c.fill();
+        }
+
+        drawCuteFace(c, 0, 1, r / 30, false);
+        c.restore();
+    }
+
+    c.restore();
+}
+
+function updateHUD() {
+    document.getElementById('scoreDisplay').textContent = Math.floor(gameState.score);
+    document.getElementById('timeDisplay').textContent = Math.ceil(gameState.timeLeft);
+    document.getElementById('parfaitCountDisplay').textContent = gameState.parfaitsCompleted;
+
+    const target = gameState.currentTargetFruit;
+    document.getElementById('targetFruitIcon').textContent = target.emoji;
+    document.getElementById('targetFruitName').textContent = target.name;
+
+    const remaining = Math.max(0, gameState.orderGoal - gameState.orderProgress);
+    document.getElementById('orderRemainingDots').textContent = gameState.isFever
+        ? '🌈フィーバー中！どれでもOK！'
+        : target.emoji.repeat(remaining) + '⚪'.repeat(gameState.orderProgress);
+
+    const feverPct = Math.min(100, Math.max(0, gameState.feverGauge));
+    document.getElementById('feverBar').style.width = `${feverPct}%`;
+
+    const comboBadge = document.getElementById('comboBadge');
+    comboBadge.textContent = `${gameState.combo} コンボ`;
+    if (gameState.combo >= 2) {
+        comboBadge.classList.remove('opacity-40');
+        comboBadge.classList.add('scale-105');
+    } else {
+        comboBadge.classList.add('opacity-40');
+        comboBadge.classList.remove('scale-105');
+    }
+}
+
+function updateTrayHistoryUI() {
+    const container = document.getElementById('collectedTrayIcons');
+    if (gameState.collectedHistory.length === 0) {
+        container.innerHTML = '<span class="text-xs text-pink-400">フルーツをタップしてね♪</span>';
+    } else {
+        container.innerHTML = gameState.collectedHistory.slice(-8).map(e => `<span>${e}</span>`).join('');
+    }
+}
+
+let bannerTimeout = null;
+function showCenterBanner(subText, mainText, emojiIcon) {
+    const banner = document.getElementById('centerBanner');
+    document.getElementById('centerBannerSub').textContent = subText;
+    document.getElementById('bannerIcon').textContent = emojiIcon;
+    document.getElementById('bannerText').textContent = mainText;
+
+    banner.classList.remove('opacity-0', 'scale-75');
+    banner.classList.add('opacity-100', 'scale-100');
+
+    if (bannerTimeout) clearTimeout(bannerTimeout);
+    bannerTimeout = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'scale-100');
+        banner.classList.add('opacity-0', 'scale-75');
+    }, 1150);
+}
+
+function setMascotMood(emoji, message) {
+    document.getElementById('mascotEmoji').textContent = emoji;
+    document.getElementById('mascotBubble').textContent = message;
+}
+
+function spawnBurstParticles(x, y, color, count = 12) {
+    const palette = [color, '#fff176', '#ff80ab', '#80d8ff', '#ffffff'];
+    for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 60 + Math.random() * 140;
+        gameState.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 30,
+            size: 4 + Math.random() * 5,
+            color: palette[i % palette.length],
+            alpha: 1,
+            shape: i % 2 === 0 ? 'star' : 'circle'
+        });
+    }
+}
+
+function spawnFloatingText(x, y, text, color = '#ff2a75', scale = 1.0) {
+    gameState.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        scale,
+        alpha: 1.0,
+        vy: -55
+    });
+}
+
+function pickNextTargetFruit(announce = true) {
+    const pool = gameState.availableFruits;
+    let next = pool[Math.floor(Math.random() * pool.length)];
+    if (pool.length > 1 && gameState.currentTargetFruit) {
+        let safety = 0;
+        while (next.id === gameState.currentTargetFruit.id && safety < 10) {
+            next = pool[Math.floor(Math.random() * pool.length)];
+            safety++;
+        }
+    }
+    gameState.currentTargetFruit = next;
+    gameState.orderProgress = 0;
+    gameState.orderGoal = gameState.difficulty.orderGoalCount;
+
+    const badgeBox = document.getElementById('targetBadgeBox');
+    badgeBox.classList.add('scale-110');
+    setTimeout(() => badgeBox.classList.remove('scale-110'), 250);
+
+    if (announce) {
+        showCenterBanner('✨ おねがいフルーツ ✨', `「${next.name}」をあつめて！`, next.emoji);
+    }
+    updateHUD();
+}
+
+function startGame(diffKey) {
+    sound.sfxButton();
+    resizeCanvas();
+
+    const diff = DIFFICULTY_SETTINGS[diffKey] || DIFFICULTY_SETTINGS.easy;
+    gameState.difficulty = diff;
+    gameState.mode = 'playing';
+    gameState.score = 0;
+    gameState.timeLeft = diff.duration;
+    gameState.combo = 0;
+    gameState.maxCombo = 0;
+    gameState.feverGauge = 0;
+    gameState.isFever = false;
+    gameState.feverTimer = 0;
+    gameState.parfaitsCompleted = 0;
+    gameState.availableFruits = FRUITS_CATALOG.slice(0, diff.fruitPoolCount);
+    gameState.fallingItems = [];
+    gameState.particles = [];
+    gameState.tapRipples = [];
+    gameState.flyingFruits = [];
+    gameState.floatingTexts = [];
+    gameState.collectedHistory = [];
+    gameState.spawnAccumulator = 0;
+    gameState.secondAccumulator = 0;
+    gameState.usedFeverThisGame = false;
+    gameState.lastFrameTime = performance.now();
+
+    const diffBadge = document.getElementById('diffBadge');
+    diffBadge.textContent = diff.label;
+    diffBadge.className = `text-[10px] font-black px-2 py-0.5 rounded-full text-white ${diff.badgeColor}`;
+
+    document.getElementById('orderPanel').classList.remove('fever-glow');
+    document.getElementById('startModal').classList.add('hidden');
+    document.getElementById('resultModal').classList.add('hidden');
+    document.getElementById('pauseModal').classList.add('hidden');
+    document.getElementById('zukanModal').classList.add('hidden');
+    document.getElementById('pauseBtn').classList.remove('hidden');
+
+    setMascotMood('🐰', 'おねがいフルーツをタップ♪');
+    updateTrayHistoryUI();
+    pickNextTargetFruit(true);
+
+    // Spawn 2 initial items immediately so the playfield feels lively right away
+    spawnFallingItem(true);
+    spawnFallingItem(false);
+
+    sound.isFeverBgm = false;
+    sound.startBGM();
+}
+
+function spawnFallingItem(forceTarget = false) {
+    const w = gameState.viewWidth || 360;
+    const diff = gameState.difficulty;
+    const radius = 31;
+    const margin = 46;
+
+    // Pick X coordinate avoiding crowding recent top items
+    let baseX = margin + Math.random() * Math.max(40, w - margin * 2);
+    for (let attempt = 0; attempt < 6; attempt++) {
+        const candidateX = margin + Math.random() * Math.max(40, w - margin * 2);
+        const tooClose = gameState.fallingItems.some(it => it.y < 95 && Math.abs(it.baseX - candidateX) < 58);
+        if (!tooClose) {
+            baseX = candidateX;
+            break;
+        }
+    }
+
+    let itemType = 'fruit';
+    let fruit = gameState.currentTargetFruit;
+
+    const roll = Math.random();
+    if (forceTarget || gameState.isFever) {
+        itemType = 'fruit';
+        fruit = gameState.currentTargetFruit;
+    } else if (roll < 0.055) {
+        itemType = 'star';
+    } else if (roll < 0.055 + diff.hazardRatio) {
+        itemType = 'bee';
+    } else if (Math.random() < diff.targetRatio) {
+        itemType = 'fruit';
+        fruit = gameState.currentTargetFruit;
+    } else {
+        const others = gameState.availableFruits.filter(f => f.id !== gameState.currentTargetFruit.id);
+        fruit = others.length > 0 ? others[Math.floor(Math.random() * others.length)] : gameState.currentTargetFruit;
+    }
+
+    const speed = diff.fallSpeedMin + Math.random() * (diff.fallSpeedMax - diff.fallSpeedMin);
+
+    gameState.fallingItems.push({
+        x: baseX,
+        baseX,
+        y: -radius - 10,
+        radius,
+        speed: gameState.isFever ? speed * 1.15 : speed,
+        swayAmp: diff.swayAmount * (0.6 + Math.random() * 0.7),
+        swayFreq: 1.5 + Math.random() * 1.4,
+        swayOffset: Math.random() * Math.PI * 2,
+        rotation: (Math.random() - 0.5) * 0.25,
+        rotSpeed: (Math.random() - 0.5) * 0.8,
+        pulsePhase: Math.random() * Math.PI * 2,
+        spawnScale: 0.2,
+        itemType,
+        fruit,
+        isTargetHighlight: false
+    });
+}
+
+function handlePointerDown(e) {
+    if (gameState.mode !== 'playing') return;
+    if (e.cancelable) e.preventDefault();
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = (gameState.viewWidth || rect.width) / (rect.width || 1);
+    const scaleY = (gameState.viewHeight || rect.height) / (rect.height || 1);
+    const points = [];
+
+    if (e.changedTouches && e.changedTouches.length > 0) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            points.push({
+                x: (e.changedTouches[i].clientX - rect.left) * scaleX,
+                y: (e.changedTouches[i].clientY - rect.top) * scaleY
+            });
+        }
+    } else {
+        points.push({
+            x: (e.clientX - rect.left) * scaleX,
+            y: (e.clientY - rect.top) * scaleY
+        });
+    }
+
+    points.forEach(pt => processTapAt(pt.x, pt.y));
+}
+
+if (window.PointerEvent) {
+    canvas.addEventListener('pointerdown', handlePointerDown, { passive: false });
+} else {
+    canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+    canvas.addEventListener('mousedown', handlePointerDown);
+}
+
+function getEffectiveTapDistance(tx, ty, it) {
+    // Vertical motion capsule segment: covers where the fruit was ~85ms ago to ~30ms ahead
+    const trailTopY = it.y - it.speed * 0.085;
+    const trailBottomY = it.y + it.speed * 0.03;
+    const clampedY = Math.max(trailTopY, Math.min(trailBottomY, ty));
+
+    let scaleX = 1.1;
+    let scaleY = 1.1;
+    if (it.itemType === 'fruit' && it.fruit) {
+        switch (it.fruit.id) {
+            case 'cherry':
+            case 'orange':
+            case 'kiwi':
+                scaleX = 1.26;
+                scaleY = 1.10;
+                break;
+            case 'grape':
+            case 'strawberry':
+            case 'banana':
+                scaleX = 1.14;
+                scaleY = 1.24;
+                break;
+            default:
+                scaleX = 1.16;
+                scaleY = 1.16;
+        }
+    }
+
+    const dx = (tx - it.x) / scaleX;
+    const dy = (ty - clampedY) / scaleY;
+    return Math.hypot(dx, dy);
+}
+
+function spawnTapRipple(x, y, color = '#ff6b9d', isHit = false) {
+    gameState.tapRipples.push({
+        x,
+        y,
+        radius: 8,
+        maxRadius: isHit ? 52 : 34,
+        alpha: 0.9,
+        color
+    });
+}
+
+function processTapAt(tx, ty) {
+    let bestPositiveIdx = -1;
+    let bestPositiveScore = Infinity;
+
+    let bestWrongIdx = -1;
+    let bestWrongDist = Infinity;
+
+    for (let i = gameState.fallingItems.length - 1; i >= 0; i--) {
+        const it = gameState.fallingItems[i];
+        const effDist = getEffectiveTapDistance(tx, ty, it);
+        const isPositive =
+            it.itemType === 'star' ||
+            (it.itemType === 'fruit' && (gameState.isFever || it.fruit.id === gameState.currentTargetFruit.id));
+
+        if (isPositive) {
+            const generousHitRadius = it.radius + 30;
+            if (effDist <= generousHitRadius && effDist < bestPositiveScore) {
+                bestPositiveScore = effDist;
+                bestPositiveIdx = i;
+            }
+        } else {
+            const strictPadding = it.itemType === 'bee' ? 2 : 10;
+            const strictHitRadius = it.radius + strictPadding;
+            if (effDist <= strictHitRadius && effDist < bestWrongDist) {
+                bestWrongDist = effDist;
+                bestWrongIdx = i;
+            }
+        }
+    }
+
+    const hitIndex = bestPositiveIdx !== -1 ? bestPositiveIdx : bestWrongIdx;
+
+    if (hitIndex === -1) {
+        spawnTapRipple(tx, ty, '#ff9ec4', false);
+        spawnBurstParticles(tx, ty, '#ffc4db', 5);
+        return;
+    }
+
+    const item = gameState.fallingItems[hitIndex];
+    gameState.fallingItems.splice(hitIndex, 1);
+
+    if (item.itemType === 'star') {
+        spawnTapRipple(item.x, item.y, '#ffd54f', true);
+        onCatchRainbowStar(item);
+        return;
+    }
+
+    if (item.itemType === 'bee') {
+        spawnTapRipple(item.x, item.y, '#9e9e9e', false);
+        onTapWrongItem(item, 'ハチさんだ〜！💦');
+        return;
+    }
+
+    if (gameState.isFever || item.fruit.id === gameState.currentTargetFruit.id) {
+        spawnTapRipple(item.x, item.y, item.fruit.mainColor, true);
+        gameState.flyingFruits.push({
+            x: item.x,
+            y: item.y,
+            targetX: (gameState.viewWidth || 360) * 0.75,
+            targetY: (gameState.viewHeight || 600) - 10,
+            emoji: item.fruit.emoji,
+            progress: 0
+        });
+        onCatchTargetFruit(item);
+    } else {
+        spawnTapRipple(item.x, item.y, '#b0bec5', false);
+        onTapWrongItem(item, `ちがうよ！いまは「${gameState.currentTargetFruit.name}」🍓`);
+    }
+}
+
+function onCatchTargetFruit(item) {
+    gameState.combo++;
+    if (gameState.combo > gameState.maxCombo) {
+        gameState.maxCombo = gameState.combo;
+    }
+
+    const basePts = 100 + Math.min(gameState.combo * 20, 200);
+    const feverMult = gameState.isFever ? 2 : 1;
+    const earned = Math.round(basePts * gameState.difficulty.scoreMultiplier * feverMult);
+    gameState.score += earned;
+
+    sound.sfxCatchTarget(gameState.combo);
+    spawnBurstParticles(item.x, item.y, item.fruit.mainColor, 16);
+    spawnFloatingText(item.x, item.y - 10, `+${earned}`, '#ff1e62', gameState.combo >= 5 ? 1.25 : 1.0);
+
+    gameState.collectedHistory.push(item.fruit.emoji);
+    updateTrayHistoryUI();
+
+    if (!gameState.isFever) {
+        gameState.feverGauge = Math.min(100, gameState.feverGauge + 18);
+        if (gameState.feverGauge >= 100) {
+            triggerFeverTime();
+        }
+    }
+
+    setMascotMood('🐰💖', gameState.combo >= 5 ? `${gameState.combo}コンボ！すごーい✨` : 'ナイスキャッチ♪');
+
+    gameState.orderProgress++;
+    if (gameState.orderProgress >= gameState.orderGoal) {
+        completeParfaitOrder();
+    } else {
+        updateHUD();
+    }
+}
+
+function onCatchRainbowStar(item) {
+    gameState.combo++;
+    if (gameState.combo > gameState.maxCombo) gameState.maxCombo = gameState.combo;
+
+    const bonusPts = Math.round(300 * gameState.difficulty.scoreMultiplier);
+    gameState.score += bonusPts;
+    gameState.timeLeft = Math.min(99, gameState.timeLeft + 3);
+    gameState.feverGauge = Math.min(100, gameState.feverGauge + 40);
+
+    sound.sfxParfaitComplete();
+    spawnBurstParticles(item.x, item.y, '#ffd54f', 24);
+    spawnFloatingText(item.x, item.y, `🌟+${bonusPts} & +3びょう!`, '#ff9800', 1.25);
+    setMascotMood('🐰🌟', 'ラッキースター！時間が増えたよ♪');
+
+    if (!gameState.isFever && gameState.feverGauge >= 100) {
+        triggerFeverTime();
+    }
+    updateHUD();
+}
+
+function onTapWrongItem(item, message) {
+    gameState.combo = 0;
+    sound.sfxWrongTap();
+    spawnBurstParticles(item.x, item.y, '#9e9e9e', 10);
+    spawnFloatingText(item.x, item.y, 'ミス💦', '#78909c', 1.0);
+    setMascotMood('🐰💦', message);
+
+    const shell = document.getElementById('gameShell');
+    shell.classList.remove('screen-shake');
+    void shell.offsetWidth;
+    shell.classList.add('screen-shake');
+
+    updateHUD();
+}
+
+function completeParfaitOrder() {
+    gameState.parfaitsCompleted++;
+    const bonus = Math.round(350 * gameState.difficulty.scoreMultiplier);
+    gameState.score += bonus;
+
+    sound.sfxParfaitComplete();
+    const w = gameState.viewWidth || 360;
+    const h = gameState.viewHeight || 520;
+    spawnBurstParticles(w / 2, h * 0.45, '#ff6b9d', 26);
+    spawnFloatingText(w / 2, h * 0.42, `🍨パフェ完成！ +${bonus}`, '#d81b60', 1.35);
+
+    setMascotMood('🐰🍨', `パフェ${gameState.parfaitsCompleted}こめ完成〜！💖`);
+    pickNextTargetFruit(!gameState.isFever);
+}
+
+function triggerFeverTime() {
+    gameState.isFever = true;
+    gameState.usedFeverThisGame = true;
+    gameState.feverTimer = 7.5;
+    gameState.feverGauge = 100;
+    sound.isFeverBgm = true;
+    sound.sfxFeverStart();
+
+    document.getElementById('orderPanel').classList.add('fever-glow');
+    setMascotMood('🐰🌈', 'キラキラフィーバー！全部タップしてね！');
+    showCenterBanner('🌈 FEVER TIME 🌈', 'どのフルーツでもOK！スコア2倍✨', '🍨');
+
+    // Transform all currently falling items into target fruits!
+    gameState.fallingItems.forEach(it => {
+        if (it.itemType === 'bee') {
+            it.itemType = 'star';
+        } else if (it.itemType === 'fruit') {
+            it.fruit = gameState.currentTargetFruit;
+        }
+    });
+    updateHUD();
+}
+
+function updateGame(dt) {
+    const w = gameState.viewWidth || 360;
+    const h = gameState.viewHeight || 520;
+
+    // 1. Background Clouds always drift gently
+    gameState.bgClouds.forEach(c => {
+        c.x += c.speed * dt;
+        if (c.x > w + 70) c.x = -70;
+    });
+
+    if (gameState.mode !== 'playing') return;
+
+    // 2. Countdown Timer
+    gameState.secondAccumulator += dt;
+    if (gameState.secondAccumulator >= 0.2) {
+        gameState.timeLeft = Math.max(0, gameState.timeLeft - gameState.secondAccumulator);
+        gameState.secondAccumulator = 0;
+        updateHUD();
+        if (gameState.timeLeft <= 0) {
+            endGame();
+            return;
+        }
+    }
+
+    // 3. Fever Timer
+    if (gameState.isFever) {
+        gameState.feverTimer -= dt;
+        gameState.feverGauge = Math.max(0, (gameState.feverTimer / 7.5) * 100);
+        if (gameState.feverTimer <= 0) {
+            gameState.isFever = false;
+            gameState.feverGauge = 0;
+            sound.isFeverBgm = false;
+            document.getElementById('orderPanel').classList.remove('fever-glow');
+            setMascotMood('🐰', `つぎは「${gameState.currentTargetFruit.name}」だよ♪`);
+            updateHUD();
+        }
+    }
+
+    // 4. Spawn Falling Fruits
+    const intervalSec = (gameState.isFever ? gameState.difficulty.spawnIntervalMs * 0.65 : gameState.difficulty.spawnIntervalMs) / 1000;
+    gameState.spawnAccumulator += dt;
+    if (gameState.spawnAccumulator >= intervalSec) {
+        gameState.spawnAccumulator -= intervalSec;
+        const hasTargetOnScreen = gameState.fallingItems.some(
+            it => it.itemType === 'fruit' && it.fruit.id === gameState.currentTargetFruit.id
+        );
+        spawnFallingItem(!hasTargetOnScreen);
+    }
+
+    // 5. Update Falling Items
+    for (let i = gameState.fallingItems.length - 1; i >= 0; i--) {
+        const it = gameState.fallingItems[i];
+        it.pulsePhase += dt;
+        it.spawnScale = Math.min(1, (it.spawnScale || 0.2) + dt * 5.5);
+        it.y += it.speed * dt;
+        it.x = it.baseX + Math.sin(it.pulsePhase * it.swayFreq + it.swayOffset) * it.swayAmp;
+        it.x = Math.max(38, Math.min(w - 38, it.x));
+        it.rotation += it.rotSpeed * dt;
+        it.isTargetHighlight = (it.itemType === 'fruit' && it.fruit.id === gameState.currentTargetFruit.id) || gameState.isFever;
+
+        if (it.y > h + it.radius + 15) {
+            gameState.fallingItems.splice(i, 1);
+        }
+    }
+
+    // 6. Update Tap Ripples
+    for (let i = gameState.tapRipples.length - 1; i >= 0; i--) {
+        const rp = gameState.tapRipples[i];
+        rp.radius += (rp.maxRadius - rp.radius) * Math.min(1, dt * 14);
+        rp.alpha -= dt * 2.6;
+        if (rp.alpha <= 0) gameState.tapRipples.splice(i, 1);
+    }
+
+    // 7. Update Flying Fruits to Parfait Tray
+    for (let i = gameState.flyingFruits.length - 1; i >= 0; i--) {
+        const ff = gameState.flyingFruits[i];
+        ff.progress += dt * 3.2;
+        if (ff.progress >= 1) {
+            gameState.flyingFruits.splice(i, 1);
+        }
+    }
+
+    // 8. Update Sparkle Particles
+    for (let i = gameState.particles.length - 1; i >= 0; i--) {
+        const p = gameState.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 220 * dt;
+        p.alpha -= dt * 1.4;
+        if (p.alpha <= 0) gameState.particles.splice(i, 1);
+    }
+
+    // 9. Update Floating Texts
+    for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = gameState.floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.alpha -= dt * 1.1;
+        if (ft.alpha <= 0) gameState.floatingTexts.splice(i, 1);
+    }
+}
+
+function renderGame() {
+    const w = gameState.viewWidth || 360;
+    const h = gameState.viewHeight || 520;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. Pastel Striped Wallpaper Background
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+    if (gameState.isFever) {
+        bgGrad.addColorStop(0, '#fff0f8');
+        bgGrad.addColorStop(0.5, '#fffde7');
+        bgGrad.addColorStop(1, '#e8f5e9');
+    } else {
+        bgGrad.addColorStop(0, '#fff7fb');
+        bgGrad.addColorStop(1, '#f4ebff');
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = 'rgba(255, 182, 213, 0.16)';
+    const stripeW = 28;
+    for (let x = 0; x < w; x += stripeW * 2) {
+        ctx.fillRect(x, 0, stripeW, h);
+    }
+
+    // 2. Soft Clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    gameState.bgClouds.forEach(c => {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(c.scale, c.scale);
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.arc(18, -5, 18, 0, Math.PI * 2);
+        ctx.arc(-18, -3, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // 3. Draw Falling Items
+    gameState.fallingItems.forEach(item => {
+        drawFruitVector(ctx, item);
+    });
+
+    // 4. Draw Instant Tap Ripples
+    gameState.tapRipples.forEach(rp => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, rp.alpha);
+        ctx.strokeStyle = rp.color;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    });
+
+    // 5. Draw Flying Collected Fruits Arcing to Parfait Tray
+    gameState.flyingFruits.forEach(ff => {
+        const t = ff.progress;
+        const curX = ff.x + (ff.targetX - ff.x) * t;
+        const curY = ff.y + (ff.targetY - ff.y) * (t * t) - Math.sin(t * Math.PI) * 45;
+        const scale = 1.15 - t * 0.45;
+        ctx.save();
+        ctx.translate(curX, curY);
+        ctx.scale(scale, scale);
+        ctx.font = '24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ff.emoji, 0, 0);
+        ctx.restore();
+    });
+
+    // 6. Draw Sparkle Particles
+    gameState.particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // 7. Draw Floating Score Popups
+    gameState.floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = `900 ${Math.round(18 * ft.scale)}px 'M PLUS Rounded 1c', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+}
+
+function checkUnlocks() {
+    const newlyUnlocked = [];
+    const tryUnlock = (id) => {
+        if (!savedData.unlockedParfaits.includes(id)) {
+            savedData.unlockedParfaits.push(id);
+            newlyUnlocked.push(PARFAIT_ZUKAN_DATA.find(p => p.id === id));
+        }
+    };
+
+    if (gameState.parfaitsCompleted >= 1) tryUnlock('p1');
+    if (gameState.difficulty.key === 'easy' && gameState.score >= 1000) tryUnlock('p2');
+    if (gameState.maxCombo >= 5) tryUnlock('p3');
+    if (gameState.usedFeverThisGame) tryUnlock('p4');
+    if (gameState.difficulty.key === 'normal' && gameState.score >= 2000) tryUnlock('p5');
+    if (gameState.parfaitsCompleted >= 5) tryUnlock('p6');
+    if (gameState.maxCombo >= 15) tryUnlock('p7');
+    if (gameState.difficulty.key === 'hard' && gameState.score >= 3500) tryUnlock('p8');
+
+    updateZukanBadge();
+    return newlyUnlocked.filter(Boolean);
+}
+
+function endGame() {
+    gameState.mode = 'result';
+    sound.stopBGM();
+    sound.sfxParfaitComplete();
+
+    document.getElementById('pauseBtn').classList.add('hidden');
+    document.getElementById('orderPanel').classList.remove('fever-glow');
+
+    const finalScore = Math.floor(gameState.score);
+    document.getElementById('resScore').textContent = finalScore;
+    document.getElementById('resParfaits').textContent = gameState.parfaitsCompleted;
+    document.getElementById('resMaxCombo').textContent = gameState.maxCombo;
+
+    let rankTitle = 'みならいパティシエ🍓';
+    let praise = 'かわいいパフェができたね！もう1回挑戦しよう♪';
+    let parfaitEmoji = '🍓';
+    let parfaitName = 'いちごミルクパフェ';
+
+    if (finalScore >= 3500) {
+        rankTitle = 'ロイヤル・プリンセス👑';
+        praise = 'てんさい！！魔法みたいにキラキラのパフェができたよ！';
+        parfaitEmoji = '👑';
+        parfaitName = 'ロイヤルクラウンパフェ';
+    } else if (finalScore >= 2000) {
+        rankTitle = 'カリスマ・パティシエ✨';
+        praise = 'すごーい！お店でいちばん人気のパフェができたよ！';
+        parfaitEmoji = '🍒';
+        parfaitName = 'さくらんぼプリンセスパフェ';
+    } else if (finalScore >= 1000) {
+        rankTitle = 'おしゃれ・パティシエ🎀';
+        praise = 'とってもじょうず！フルーツたっぷりで美味しそう♪';
+        parfaitEmoji = '🍑';
+        parfaitName = 'ピーチメルバパフェ';
+    }
+
+    document.getElementById('resultRankTitle').textContent = rankTitle;
+    document.getElementById('resultPraiseText').textContent = praise;
+    document.getElementById('resultParfaitEmoji').textContent = parfaitEmoji;
+    document.getElementById('resultParfaitName').textContent = parfaitName;
+
+    const newUnlocks = checkUnlocks();
+    const unlockBox = document.getElementById('newUnlockBox');
+    if (newUnlocks.length > 0) {
+        const first = newUnlocks[0];
+        document.getElementById('newUnlockIcon').textContent = first.icon;
+        document.getElementById('newUnlockName').textContent = first.name;
+        unlockBox.classList.remove('hidden');
+    } else {
+        unlockBox.classList.add('hidden');
+    }
+
+    document.getElementById('resultModal').classList.remove('hidden');
+}
+
+function togglePause() {
+    sound.sfxButton();
+    if (gameState.mode === 'playing') {
+        gameState.mode = 'paused';
+        sound.stopBGM();
+        document.getElementById('pauseModal').classList.remove('hidden');
+    } else if (gameState.mode === 'paused') {
+        gameState.mode = 'playing';
+        gameState.lastFrameTime = performance.now();
+        sound.startBGM();
+        document.getElementById('pauseModal').classList.add('hidden');
+    }
+}
+
+function backToTitle() {
+    sound.sfxButton();
+    sound.stopBGM();
+    gameState.mode = 'title';
+    gameState.fallingItems = [];
+    document.getElementById('pauseBtn').classList.add('hidden');
+    document.getElementById('pauseModal').classList.add('hidden');
+    document.getElementById('resultModal').classList.add('hidden');
+    document.getElementById('startModal').classList.remove('hidden');
+}
+
+function retryCurrentDifficulty() {
+    startGame(gameState.difficulty.key);
+}
+
+function toggleAudioMute() {
+    sound.init();
+    sound.isMuted = !sound.isMuted;
+    const btn = document.getElementById('bgmToggleBtn');
+    btn.textContent = sound.isMuted ? '🔇' : '🎵';
+    if (!sound.isMuted) sound.sfxButton();
+}
+
+function openZukanModal() {
+    sound.sfxButton();
+    const grid = document.getElementById('zukanGrid');
+    grid.innerHTML = PARFAIT_ZUKAN_DATA.map(item => {
+        const unlocked = savedData.unlockedParfaits.includes(item.id);
+        return `
+            <div class="rounded-2xl p-2.5 border-2 ${unlocked ? 'bg-pink-50 border-pink-300' : 'bg-gray-100 border-gray-200 opacity-75'} flex flex-col items-center text-center">
+                <div class="text-3xl mb-1">${unlocked ? item.icon : '🔒'}</div>
+                <div class="text-xs font-black ${unlocked ? 'text-pink-600' : 'text-gray-500'}">${unlocked ? item.name : '？？？'}</div>
+                <div class="text-[10px] font-bold text-gray-500 mt-1">${unlocked ? item.desc : item.conditionText}</div>
+            </div>
+        `;
+    }).join('');
+    document.getElementById('zukanModal').classList.remove('hidden');
+}
+
+function closeZukanModal() {
+    sound.sfxButton();
+    document.getElementById('zukanModal').classList.add('hidden');
+}
+
+window.startGame = startGame;
+window.togglePause = togglePause;
+window.backToTitle = backToTitle;
+window.retryCurrentDifficulty = retryCurrentDifficulty;
+window.toggleAudioMute = toggleAudioMute;
+window.openZukanModal = openZukanModal;
+window.closeZukanModal = closeZukanModal;
+
+function gameLoop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - (gameState.lastFrameTime || now)) / 1000));
+    gameState.lastFrameTime = now;
+
+    updateGame(dt);
+    renderGame();
+
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    resizeCanvas();
+    updateZukanBadge();
+    gameState.lastFrameTime = performance.now();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
