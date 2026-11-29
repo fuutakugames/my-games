@@ -367,3 +367,2192 @@
       <!-- 1. Compact Opponent Bar + Opponent Hand (Fixed Top) -->
       <div class="w-full bg-white/95 rounded-2xl px-2.5 py-1.5 shadow-sm border-2 border-sky-300 flex flex-col gap-1 shrink-0">
         <div class="flex items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="oppAvatar" class="w-7 h-7 rounded-full bg-sky-100 border border-sky-400 flex items-center justify-center text-base shrink-0">🐰</span>
+            <span class="text-[10px] font-extrabold bg-sky-600 text-white px-1.5 py-0.5 rounded shrink-0">▼あいて</span>
+            <span id="oppName" class="font-extrabold text-xs text-sky-900 truncate">うさぎのモモちゃん</span>
+            <span id="turnBadgeGote" class="hidden text-[10px] font-extrabold bg-sky-600 text-white px-1.5 py-0.5 rounded-full animate-pulse shrink-0">考え中💭</span>
+          </div>
+          <button id="btnFlipGoteMode" class="shrink-0 px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-bold border border-sky-300">
+            🔄 向き切替
+          </button>
+        </div>
+        <!-- Opponent Speech (Single line compact) -->
+        <div id="oppSpeech" class="text-[10px] text-sky-800 bg-sky-50/90 px-2 py-0.5 rounded-lg border border-sky-200 truncate">
+          「よろしくね！楽しく将棋を指そう〜♪」
+        </div>
+        <!-- Opponent Captured Pieces (Mochi-goma) -->
+        <div class="flex items-center justify-between gap-1.5 bg-sky-50 rounded-xl px-2 py-1 border border-sky-200 min-h-[34px]">
+          <span class="text-[10px] font-extrabold text-sky-800 shrink-0">🎒 ▼あいての持ち駒:</span>
+          <div id="handGote" class="flex flex-wrap items-center gap-1 justify-end flex-1"></div>
+        </div>
+      </div>
+
+      <!-- Check / Review Mode Banner (Compact Overlay Strip) -->
+      <div id="checkBanner" class="hidden w-full py-1 px-2.5 rounded-xl bg-gradient-to-r from-red-500 via-orange-500 to-amber-500 text-white font-extrabold text-center text-xs shadow-sm animate-pulse shrink-0">
+        ⚡ 王手（おうて）！ 王様をにがすか、攻めてきた駒を守ろう！ ⚡
+      </div>
+
+      <!-- Post-Checkmate Review Mode (Hanseikai) Control Bar -->
+      <div id="reviewModeBanner" class="hidden w-full bg-gradient-to-r from-amber-100 via-yellow-100 to-orange-100 border-2 border-orange-400 rounded-2xl px-2.5 py-1.5 shadow-md flex-col gap-1 shrink-0">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-xs font-extrabold text-orange-900 flex items-center gap-1">
+            <span>🔍</span><span>はんせい会モード（詰みの盤面を確認中）</span>
+          </span>
+          <span id="reviewStepLabel" class="text-[11px] font-extrabold bg-orange-500 text-white px-2 py-0.5 rounded-full">最終手</span>
+        </div>
+        <div class="flex items-center justify-between gap-1">
+          <div class="flex items-center gap-1">
+            <button id="btnReviewPrev" class="px-2.5 py-1 rounded-lg bg-white hover:bg-orange-50 text-orange-800 font-extrabold text-xs border border-orange-300 shadow-sm">
+              ◀ 1手もどす
+            </button>
+            <button id="btnReviewNext" class="px-2.5 py-1 rounded-lg bg-white hover:bg-orange-50 text-orange-800 font-extrabold text-xs border border-orange-300 shadow-sm">
+              1手すすむ ▶
+            </button>
+            <button id="btnReviewLatest" class="px-2 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-900 font-extrabold text-[11px]">
+              ⏭ 詰み局面
+            </button>
+          </div>
+          <button id="btnReopenResultModal" class="px-2.5 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-sm">
+            🏆 結果画面へ
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Center Fixed Board Container (Maximized to fill available space) -->
+      <div id="boardAreaWrap" class="relative w-full flex-1 min-h-0 flex items-center justify-center my-0.5">
+        <div id="shogiBoard" class="board-fit-box rounded-2xl p-1.5 sm:p-2 shadow-md border-4" style="background-color: var(--board-bg); border-color: var(--board-grid);">
+          <!-- Grid dynamically rendered here -->
+        </div>
+      </div>
+
+      <!-- 3. Compact Player Hand + Selected Piece Mini Guide + Controls (Fixed Bottom) -->
+      <div class="w-full bg-white/95 rounded-2xl px-2.5 py-1.5 shadow-sm border-2 border-orange-400 flex flex-col gap-1 shrink-0">
+        <!-- Player Captured Pieces (Mochi-goma) -->
+        <div class="flex items-center justify-between gap-1.5 bg-orange-50 rounded-xl px-2 py-1 border border-orange-300 min-h-[36px]">
+          <span class="text-[10px] font-extrabold text-orange-800 shrink-0">🎒 ▲じぶんの持ち駒:</span>
+          <div id="handSente" class="flex flex-wrap items-center gap-1 justify-end flex-1"></div>
+        </div>
+
+        <!-- Compact 1-Line Live Piece Movement Bar (Tap piece to view details) -->
+        <div class="flex items-center justify-between gap-2 bg-amber-50/90 rounded-xl px-2 py-1 border border-amber-200">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <div id="miniRadarGrid" class="w-9 h-9 shrink-0 bg-white rounded-lg p-0.5 border border-amber-300 grid grid-cols-3 grid-rows-3 gap-[1px]"></div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1">
+                <span id="guideName" class="font-extrabold text-xs text-orange-800 truncate">王将</span>
+                <span id="guideKana" class="text-[10px] font-bold text-amber-700 truncate">（おうしょう）</span>
+                <span id="guidePromoBadge" class="hidden text-[9px] bg-orange-100 text-orange-800 px-1 rounded">動き</span>
+              </div>
+              <p id="guideDesc" class="text-[10px] text-gray-600 truncate">まわりの8方向すべてに1マスずつ動けるリーダーの駒！</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <span id="guideEmoji" class="hidden">👑</span>
+            <button id="btnPreviewPromoted" class="px-2 py-1 rounded-lg bg-white hover:bg-orange-50 text-orange-700 font-extrabold text-[10px] border border-orange-300 shadow-sm">
+              🔄 成った動きを見る
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Action Bar (Turn Indicator, Undo, Hint) -->
+        <div class="flex items-center justify-between gap-1.5">
+          <div id="turnIndicatorBox" class="px-2.5 py-1 rounded-xl bg-orange-500 text-white font-extrabold text-xs shadow-sm flex items-center gap-1 truncate">
+            <span>🌻</span>
+            <span id="turnStatusText" class="truncate">▲ あなたの番だよ！</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnUndoMove" class="px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-xs border border-amber-400 shadow-sm transition active:scale-95 flex items-center gap-1">
+              <span>⏪</span><span>まった！</span>
+            </button>
+            <button id="btnShowHint" class="px-2.5 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-extrabold text-xs border border-emerald-400 shadow-sm transition active:scale-95 flex items-center gap-1">
+              <span>💡</span><span>ヒント</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ================= MODAL 1: PROMOTION (NARU) CHOICE ================= -->
+  <div id="modalPromote" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 border-4 border-orange-400 shadow-2xl text-center pop-in flex flex-col gap-4">
+      <div class="text-xs font-extrabold text-orange-700 bg-amber-100 rounded-full py-1 px-3 inline-block mx-auto">
+        ✨ キラキラ・パワーアップチャンス！ ✨
+      </div>
+      <h3 class="text-lg sm:text-xl font-extrabold text-orange-800">
+        こまを「成る（パワーアップ）」しますか？
+      </h3>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btnPromoteYes" class="p-3 rounded-2xl bg-gradient-to-b from-yellow-400 to-orange-500 text-white font-extrabold shadow-lg hover:scale-105 transition flex flex-col items-center gap-1">
+          <span id="promoYesIcon" class="text-3xl font-black">🦄</span>
+          <span id="promoYesTitle" class="text-base">成る！</span>
+          <span class="text-[11px] bg-white/25 px-2 py-0.5 rounded-full">パワーアップ✨</span>
+        </button>
+        <button id="btnPromoteNo" class="p-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-extrabold border-2 border-gray-300 transition flex flex-col items-center gap-1">
+          <span id="promoNoIcon" class="text-3xl font-black">🍓</span>
+          <span id="promoNoTitle" class="text-base">そのまま</span>
+          <span class="text-[11px] text-gray-500">まだ成らない</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 2: MAGIC RULEBOOK ================= -->
+  <div id="modalRules" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 z-40">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-4 sm:p-6 border-4 border-amber-400 shadow-2xl pop-in flex flex-col gap-4 max-h-[90vh]">
+      <div class="flex items-center justify-between border-b-2 border-amber-100 pb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📖</span>
+          <h3 class="text-base sm:text-xl font-extrabold text-orange-800">魔法のルールブック（5つの基本ルール）</h3>
+        </div>
+        <button id="btnCloseRules" class="w-8 h-8 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold">✕</button>
+      </div>
+
+      <!-- Rule Tabs -->
+      <div class="flex flex-wrap gap-1.5" id="ruleStepTabs">
+        <button data-rstep="0" class="rule-tab-btn px-2.5 py-1 rounded-full text-xs font-extrabold bg-orange-500 text-white">① ゴール</button>
+        <button data-rstep="1" class="rule-tab-btn px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">② 矢印の見かた</button>
+        <button data-rstep="2" class="rule-tab-btn px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">③ 持ち駒をつかう</button>
+        <button data-rstep="3" class="rule-tab-btn px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">④ 成る（変身）</button>
+        <button data-rstep="4" class="rule-tab-btn px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">⑤ 反則も安心</button>
+      </div>
+
+      <!-- Rule Content Slide -->
+      <div id="ruleSlideContent" class="bg-amber-50/70 rounded-2xl p-4 border-2 border-amber-200 overflow-y-auto flex-1 text-sm leading-relaxed">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="flex items-center justify-between">
+        <button id="btnPrevRule" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 font-bold text-xs sm:text-sm">◀ まえへ</button>
+        <span id="rulePageIndicator" class="text-xs font-extrabold text-orange-700">1 / 5</span>
+        <button id="btnNextRule" class="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs sm:text-sm">つぎへ ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 3: PIECE ENCYCLOPEDIA (ZUKAN) ================= -->
+  <div id="modalZukan" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 z-40">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-4 sm:p-6 border-4 border-orange-300 shadow-2xl pop-in flex flex-col gap-4 max-h-[90vh]">
+      <div class="flex items-center justify-between border-b-2 border-orange-100 pb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">✨</span>
+          <h3 class="text-base sm:text-xl font-extrabold text-orange-800">キラキラ★こまの動き図鑑（全14種類）</h3>
+        </div>
+        <button id="btnCloseZukan" class="w-8 h-8 rounded-full bg-orange-100 hover:bg-orange-200 text-orange-800 font-extrabold">✕</button>
+      </div>
+
+      <p class="text-xs text-gray-600">
+        知りたいこまをタップすると、動けるマスとパワーアップ（成り）後の姿が見られるよ！対局中いつでも見返せます♪
+      </p>
+
+      <!-- Piece Selector Grid -->
+      <div id="zukanListGrid" class="grid grid-cols-4 sm:grid-cols-7 gap-1.5 overflow-y-auto p-1">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Selected Piece Detail Box -->
+      <div id="zukanDetailBox" class="bg-gradient-to-r from-yellow-50 to-orange-50 rounded-2xl p-3 sm:p-4 border-2 border-amber-300 flex flex-col sm:flex-row items-center gap-4">
+        <div id="zukanRadar" class="w-28 h-28 bg-white rounded-2xl p-1.5 border-2 border-orange-300 grid grid-cols-5 grid-rows-5 gap-0.5 shrink-0"></div>
+        <div class="flex-1 text-left">
+          <div class="flex items-center gap-2">
+            <span id="zukanEmoji" class="text-2xl font-black text-orange-700 bg-amber-100 w-10 h-10 rounded-xl flex items-center justify-center border border-amber-300">王</span>
+            <div>
+              <div id="zukanTitle" class="font-extrabold text-base sm:text-lg text-orange-900">王将（おうしょう）</div>
+              <div id="zukanSub" class="text-xs font-bold text-orange-600">別名：玉将（ぎょくしょう）</div>
+            </div>
+          </div>
+          <p id="zukanDesc" class="text-xs sm:text-sm text-gray-700 mt-2 leading-relaxed"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 4: STAMP BOOK & REWARDS ================= -->
+  <div id="modalStamp" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 z-40">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 border-4 border-emerald-300 shadow-2xl pop-in flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b-2 border-emerald-100 pb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">💮</span>
+          <h3 class="text-base sm:text-xl font-extrabold text-emerald-800">ごほうびスタンプ帳＆きせかえ</h3>
+        </div>
+        <button id="btnCloseStamp" class="w-8 h-8 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-extrabold">✕</button>
+      </div>
+
+      <div class="bg-emerald-50 rounded-2xl p-3 border border-emerald-200 text-center">
+        <div class="text-xs font-bold text-emerald-700">あつめたキラキラスタンプ</div>
+        <div class="text-2xl font-extrabold text-orange-600 mt-0.5"><span id="stampCountText">0</span> 個 💮</div>
+        <p class="text-[11px] text-gray-600 mt-1">対局するとスタンプがもらえるよ！勝つと2個ゲット♪</p>
+      </div>
+
+      <div id="stampSlotsGrid" class="grid grid-cols-5 gap-2 bg-amber-50/70 p-3 rounded-2xl border border-amber-200">
+        <!-- 10 Stamp circles -->
+      </div>
+
+      <div class="bg-orange-50 rounded-2xl p-3 border border-orange-200 flex flex-col gap-2">
+        <div class="text-xs font-extrabold text-orange-800">🎨 盤面きせかえテーマを選ぼう：</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-set-theme="pastel" class="theme-pick-btn p-2 rounded-xl bg-yellow-100 border-2 border-amber-400 text-xs font-extrabold text-amber-900">🌸 パステル</button>
+          <button data-set-theme="sweets" class="theme-pick-btn p-2 rounded-xl bg-orange-100 border-2 border-orange-300 text-xs font-extrabold text-orange-900">🍮 スイーツ</button>
+          <button data-set-theme="magic" class="theme-pick-btn p-2 rounded-xl bg-amber-100 border-2 border-pink-300 text-xs font-extrabold text-rose-800">🦄 ゆめかわ魔法</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 5: GAME RESULT (WIN / LOSE + REVIEW BOARD) ================= -->
+  <div id="modalResult" class="fixed inset-0 bg-black/55 backdrop-blur-sm hidden items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 border-4 border-amber-400 shadow-2xl text-center pop-in flex flex-col gap-3.5">
+      <div id="resultEmoji" class="text-5xl animate-bounce">🎉👑🎉</div>
+      <h3 id="resultTitle" class="text-xl sm:text-2xl font-extrabold text-orange-600">やったー！あなたの勝ち！</h3>
+      <p id="resultMessage" class="text-xs sm:text-sm text-gray-700 bg-amber-50 p-3 rounded-2xl border border-amber-200 leading-relaxed">
+        見事に相手の王さまをつかまえたよ！ごほうびスタンプを2個ゲット💮💮
+      </p>
+
+      <!-- Button to inspect Checkmate board for reflection (Hanseikai) -->
+      <button id="btnInspectBoard" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-1.5">
+        <span>🔍</span><span>詰んだ盤面を見る（はんせい会モード）</span>
+      </button>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <button id="btnResultReplay" class="flex-1 py-2.5 rounded-2xl bg-orange-100 hover:bg-orange-200 text-orange-800 font-extrabold text-xs sm:text-sm border border-orange-300 transition">
+          🔄 もう1回あそぶ！
+        </button>
+        <button id="btnResultToTitle" class="flex-1 py-2.5 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-extrabold text-xs sm:text-sm transition">
+          🏠 トップ画面へもどる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 6: ANDROID PWA HOME SCREEN GUIDE ================= -->
+  <div id="modalPwaGuide" class="fixed inset-0 bg-black/55 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 z-40">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 border-4 border-emerald-400 shadow-2xl pop-in flex flex-col gap-3.5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b-2 border-emerald-100 pb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📱</span>
+          <h3 class="text-base sm:text-lg font-extrabold text-emerald-900">Androidスマホのホーム画面に配置する方法</h3>
+        </div>
+        <button id="btnClosePwaGuide" class="w-8 h-8 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-extrabold">✕</button>
+      </div>
+
+      <div class="text-xs sm:text-sm text-gray-700 space-y-3 leading-relaxed">
+        <div class="bg-emerald-50 p-3 rounded-2xl border border-emerald-200">
+          <div class="font-extrabold text-emerald-800 mb-1">🌟 方法①：1ファイルHTMLとしてスマホに保存して開く（おすすめ）</div>
+          <ol class="list-decimal list-inside space-y-1">
+            <li>下の<b>「📥 アプリ用HTMLを保存・コピー」</b>ボタン、またはGemini Canvas右上のダウンロードからこのHTMLファイルを保存します。</li>
+            <li>Androidの<b>Chromeブラウザ</b>で保存したファイル（または無料ホスティングURL）を開きます。</li>
+            <li>Chrome右上のメニュー<b>「︙」</b>をタップし、<b>「ホーム画面に追加」</b>（または「アプリをインストール」）を選ぶと、専用アイコン付きでホーム画面に配置されます！</li>
+          </ol>
+        </div>
+
+        <div class="bg-amber-50 p-3 rounded-2xl border border-amber-200">
+          <div class="font-extrabold text-orange-800 mb-1">🚀 方法②：全画面アプリ（アドレスバーなし）で起動するには</div>
+          <p class="text-xs text-gray-600">
+            このファイルにはPWA設定（Web App Manifest・アイコン・全画面固定設定）が組み込まれています。GitHub PagesやNetlify Drop、Googleドライブ経由のWeb公開URLをChromeで開いて「ホーム画面に追加」すると、本物のAndroidアプリのようにアドレスバーなしの全画面で起動します♪
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button id="btnDownloadSelfHtml" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm shadow transition flex items-center justify-center gap-1.5">
+          <span>📥</span><span>アプリ用HTMLをダウンロード</span>
+        </button>
+        <button id="btnClosePwaGuideBottom" class="py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-extrabold text-xs sm:text-sm">
+          とじる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Message for Gentle Foul Prevention & Notifications -->
+  <div id="gentleToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-orange-950/95 text-white px-4 py-2 rounded-2xl shadow-xl border-2 border-amber-300 text-xs sm:text-sm font-bold hidden items-center gap-2 z-50 max-w-sm text-center">
+    <span>🪄</span>
+    <span id="gentleToastText"></span>
+  </div>
+
+  <script>
+    /**************************************************************
+     * 1. PIECE DEFINITIONS (8 Base + 6 Promoted = 14 Types)
+     **************************************************************/
+    const PIECE_DEFS = {
+      OU: {
+        code: 'OU', kanji: '王', fullKanji: '王将', kana: 'おう', fullKana: 'おうしょう',
+        emoji: '👑', color: '#9a3412', canPromote: false, value: 10000,
+        steps: [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]], slides: [],
+        desc: 'まわりの8方向すべてに1マスずつ動ける、いちばん大切なリーダーのこまだよ！'
+      },
+      HI: {
+        code: 'HI', kanji: '飛', fullKanji: '飛車', kana: 'ひしゃ', fullKana: 'ひしゃ',
+        emoji: '🚀', color: '#9a3412', canPromote: true, promotedCode: 'RYU', value: 900,
+        steps: [], slides: [[-1,0],[1,0],[0,-1],[0,1]],
+        desc: 'タテとヨコに、こまにぶつかるまでどこまでもビューン！と進める大わざのこまだよ。'
+      },
+      RYU: {
+        code: 'RYU', kanji: '竜', fullKanji: '竜王（成飛）', kana: 'りゅう', fullKana: 'りゅうおう',
+        emoji: '🐉', color: '#b91c1c', isPromoted: true, baseCode: 'HI', value: 1150,
+        steps: [[-1,-1],[-1,1],[1,-1],[1,1]], slides: [[-1,0],[1,0],[0,-1],[0,1]],
+        desc: '飛車がパワーアップした姿！タテ・ヨコどこまでも＋ナナメにも1マス動ける最強クラスのこま！'
+      },
+      KAKU: {
+        code: 'KAKU', kanji: '角', fullKanji: '角行', kana: 'かく', fullKana: 'かくぎょう',
+        emoji: '🦄', color: '#9a3412', canPromote: true, promotedCode: 'UMA', value: 800,
+        steps: [], slides: [[-1,-1],[-1,1],[1,-1],[1,1]],
+        desc: 'ナナメ4方向に、どこまでもシューッ！と進めるこまだよ。'
+      },
+      UMA: {
+        code: 'UMA', kanji: '馬', fullKanji: '竜馬（成角）', kana: 'うま', fullKana: 'りゅうま',
+        emoji: '🎠', color: '#b91c1c', isPromoted: true, baseCode: 'KAKU', value: 1050,
+        steps: [[-1,0],[1,0],[0,-1],[0,1]], slides: [[-1,-1],[-1,1],[1,-1],[1,1]],
+        desc: '角がパワーアップした姿！ナナメどこまでも＋タテ・ヨコ1マスの動きがプラスされたよ！'
+      },
+      KIN: {
+        code: 'KIN', kanji: '金', fullKanji: '金将', kana: 'きん', fullKana: 'きんしょう',
+        emoji: '🍮', color: '#9a3412', canPromote: false, value: 500,
+        steps: [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,0]], slides: [],
+        desc: '後ろのナナメ以外の6方向に1マス動けるよ！守りにも攻めにも大活躍♪'
+      },
+      GIN: {
+        code: 'GIN', kanji: '銀', fullKanji: '銀将', kana: 'ぎん', fullKana: 'ぎんしょう',
+        emoji: '🐱', color: '#9a3412', canPromote: true, promotedCode: 'NGIN', value: 450,
+        steps: [[-1,-1],[-1,0],[-1,1],[1,-1],[1,1]], slides: [],
+        desc: 'まえ3方向と、うしろナナメ2方向の合計5マスに動ける、攻めが得意なこまだよ！'
+      },
+      NGIN: {
+        code: 'NGIN', kanji: '全', fullKanji: '成銀', kana: 'なりぎん', fullKana: 'なりぎん',
+        emoji: '👑', color: '#b91c1c', isPromoted: true, baseCode: 'GIN', value: 510,
+        steps: [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,0]], slides: [],
+        desc: '銀がパワーアップして「金」と同じ6方向の動きになったよ！'
+      },
+      KEI: {
+        code: 'KEI', kanji: '桂', fullKanji: '桂馬', kana: 'けい', fullKana: 'けいま',
+        emoji: '🐰', color: '#9a3412', canPromote: true, promotedCode: 'NKEI', value: 320,
+        steps: [[-2,-1],[-2,1]], slides: [], isJump: true,
+        desc: '他のこまを飛びこえて、2つ前の左右にピョン！とジャンプできる特別なこまだよ！'
+      },
+      NKEI: {
+        code: 'NKEI', kanji: '圭', fullKanji: '成桂', kana: 'なりけい', fullKana: 'なりけい',
+        emoji: '🌟', color: '#b91c1c', isPromoted: true, baseCode: 'KEI', value: 500,
+        steps: [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,0]], slides: [],
+        desc: '桂馬がパワーアップして「金」と同じ6方向に1マスずつ動けるようになったよ！'
+      },
+      KYO: {
+        code: 'KYO', kanji: '香', fullKanji: '香車', kana: 'きょう', fullKana: 'きょうしゃ',
+        emoji: '🍭', color: '#9a3412', canPromote: true, promotedCode: 'NKYO', value: 300,
+        steps: [], slides: [[-1,0]],
+        desc: 'まっすぐ前にだけ、どこまでも一直線にすすめるこまだよ！（後ろには戻れないよ）'
+      },
+      NKYO: {
+        code: 'NKYO', kanji: '杏', fullKanji: '成香', kana: 'なりきょう', fullKana: 'なりきょう',
+        emoji: '💝', color: '#b91c1c', isPromoted: true, baseCode: 'KYO', value: 500,
+        steps: [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,0]], slides: [],
+        desc: '香車がパワーアップして「金」と同じ6方向に動けるようになったよ！'
+      },
+      FU: {
+        code: 'FU', kanji: '歩', fullKanji: '歩兵', kana: 'ふ', fullKana: 'ふひょう',
+        emoji: '🍓', color: '#9a3412', canPromote: true, promotedCode: 'TO', value: 100,
+        steps: [[-1,0]], slides: [],
+        desc: 'まえに1マスずつ進むこま！相手の陣地に入ると「と金」に大変身するよ！'
+      },
+      TO: {
+        code: 'TO', kanji: 'と', fullKanji: 'と金（成歩）', kana: 'ときん', fullKana: 'ときん',
+        emoji: '🍰', color: '#b91c1c', isPromoted: true, baseCode: 'FU', value: 520,
+        steps: [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,0]], slides: [],
+        desc: '歩がパワーアップした姿！「金」とまったく同じ6方向に動ける強いこまだよ♪'
+      }
+    };
+
+    const CPU_CHARS = {
+      1: {
+        name: 'うさぎのモモちゃん', emoji: '🐰',
+        startMsg: '「わぁ〜い！いっしょに楽しく将棋を指そうね♪」',
+        thinkMsg: ['「えっとねぇ、どこに動かそうかな〜🍓」', '「ぴょんぴょん！こっちにいってみよう♪」'],
+        captureMsg: ['「あっ！こまをもらっちゃった♪えへへ🐰」', '「やった〜！1歩リードかな？」'],
+        capturedMsg: ['「わわっ！とられちゃった〜💦つよいね！」', '「すごーい！上手にとったね✨」'],
+        checkMsg: ['「おっ！王手（おうて）だよ〜！気をつけてね♪」'],
+        winMsg: '「モモの勝ち〜！でもすごくいい勝負だったね、もう1回あそぼ♪」',
+        loseMsg: '「まいりました〜！あなたの作戦、とってもすごかったよ🎉」'
+      },
+      2: {
+        name: 'こねこのミント先輩', emoji: '🐱',
+        startMsg: '「ふふっ、ミントと楽しく練習しましょうね🎀」',
+        thinkMsg: ['「なるほど…ここはしっかり守っておこうかしら🐾」', '「いい手ね！ミントも負けていられないわ♪」'],
+        captureMsg: ['「よしっ、このこまはミントがいただくわね🎀」', '「すきあり！持ち駒にしちゃうわよ♪」'],
+        capturedMsg: ['「にゃっ！？そこを狙っていたなんて、やるわね…！」', '「うまい手ね！感心しちゃったわ✨」'],
+        checkMsg: ['「王手よ！王さまをしっかり守ってね🐾」'],
+        winMsg: '「ふふっ、ミント先輩の勝ちね♪次はもっと強くなれるわよ！」',
+        loseMsg: '「まいりました…！ミントに勝つなんて、すっかり将棋名人ね👑」'
+      },
+      3: {
+        name: 'ユニコーンのステラ姫', emoji: '🦄',
+        startMsg: '「魔法の国のステラよ✨ あなたの素敵な一手を見せてちょうだい♪」',
+        thinkMsg: ['「星たちの導きが見えるわ…この一手よ✨」', '「ふふ、なかなか手ごわい攻めね…！」'],
+        captureMsg: ['「きらめく一撃よ！このこまはいただくわね🦄」', '「華麗に決まったわ✨」'],
+        capturedMsg: ['「まあ！私の魔法を見破るなんて素晴らしいわ！」', '「なんて鋭い一手なの…！ドキドキするわ✨」'],
+        checkMsg: ['「覚悟はいいかしら？キラキラ王手よ✨」'],
+        winMsg: '「ステラの勝利よ✨ でも最後まであきらめない姿、とても素敵だったわ！」',
+        loseMsg: '「お見事よ！プリンセスの私に勝つなんて、あなたは真の魔法の棋士ね👑✨」'
+      }
+    };
+
+    const RULEBOOK_PAGES = [
+      {
+        title: '① 将棋のゴールは「相手の王さまをつかまえること！」',
+        html: `
+          <div class="flex flex-col gap-2">
+            <div class="text-base font-extrabold text-orange-700 flex items-center gap-2">
+              <span class="text-2xl">👑</span><span>王さま（おうしょう）はチームのリーダー！</span>
+            </div>
+            <p>あなたと相手が<b>交互（こうご）に1回ずつ</b>こまを動かします。先に相手の<b>「王」</b>を逃げられないように追い詰めた人（詰ませた人）の勝ちです！</p>
+            <div class="bg-white p-3 rounded-xl border border-amber-300 text-xs mt-1">
+              💡 <b>詰んだあとの「はんせい会モード」：</b><br>
+              勝負がついたあとに<b>「🔍詰んだ盤面を見る」</b>を押すと、1手ずつ前後に戻して「どこで詰んだのか・どう守ればよかったか」を家族で振り返ることができます！
+            </div>
+          </div>
+        `
+      },
+      {
+        title: '② じぶんと相手のこまの見分け方＆矢印ガイド',
+        html: `
+          <div class="flex flex-col gap-2">
+            <div class="text-base font-extrabold text-orange-700 flex items-center gap-2">
+              <span class="text-2xl">🧭</span><span>色と向きと大きな漢字でひと目でわかる！</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="bg-orange-50 p-2.5 rounded-xl border-2 border-orange-400">
+                <b class="text-orange-700">▲ じぶんの駒（オレンジ＆上向き）</b><br>
+                あたたかい黄色・オレンジ色の枠で、とんがった先が<b>上（相手の方）</b>を向いています！
+              </div>
+              <div class="bg-sky-50 p-2.5 rounded-xl border-2 border-sky-400">
+                <b class="text-sky-700">▼ あいての駒（ブルー＆下向き）</b><br>
+                さわやかな水色・青色の枠で、とんがった先が<b>下（あなたの方）</b>を向いています！
+              </div>
+            </div>
+            <p class="text-xs mt-1">さらに、こまの周りにある<b>丸印（●）は1マス動ける方向</b>、<b>ダイヤ印（◆）はどこまでも進める方向</b>を表しているよ！</p>
+          </div>
+        `
+      },
+      {
+        title: '③ 取った相手のこまは「じぶんの仲間（持ち駒）」になる！',
+        html: `
+          <div class="flex flex-col gap-2">
+            <div class="text-base font-extrabold text-emerald-700 flex items-center gap-2">
+              <span class="text-2xl">🎒</span><span>将棋だけの超楽しいルール「持ち駒（もちごま）」</span>
+            </div>
+            <p>相手のブルーのこまがいるマスに自分のこまを進めると、そのこまを<b>ゲット</b>できます！ゲットしたこまはオレンジ色の<b>「▲じぶんの持ち駒」</b>に変わります。</p>
+            <div class="bg-white p-3 rounded-xl border border-emerald-300 text-xs mt-1">
+              ✨ <b>持ち駒のつかい方（打つ）：</b><br>
+              自分の番のとき、盤の上のこまを動かすかわりに、<b>持ち駒をタップして空いている好きなマスにポン！と登場させる</b>ことができます！
+            </div>
+          </div>
+        `
+      },
+      {
+        title: '④ 相手陣地に入ると「成る（パワーアップ変身）」！',
+        html: `
+          <div class="flex flex-col gap-2">
+            <div class="text-base font-extrabold text-rose-600 flex items-center gap-2">
+              <span class="text-2xl">✨</span><span>「歩」が「と金」に大変身！</span>
+            </div>
+            <p>盤の上のほうにある<b>相手の陣地（オレンジ色のエリア）</b>にこまが入ると、こまを裏返して<b>パワーアップ（成る）</b>させることができます！</p>
+            <div class="bg-white p-3 rounded-xl border border-rose-200 text-xs mt-1">
+              <b>歩（ふ）</b> ➔ <b>と（と金）</b>：金の動きにパワーアップ！<br>
+              <b>飛（ひしゃ）</b> ➔ <b>竜（りゅう）</b>：ナナメ1マスも動けるように！<br>
+              <b>角（かく）</b> ➔ <b>馬（うま）</b>：タテ・ヨコ1マスも動けるように！
+            </div>
+          </div>
+        `
+      },
+      {
+        title: '⑤ まちがえても大丈夫！「まった！」と反則ガード',
+        html: `
+          <div class="flex flex-col gap-2">
+            <div class="text-base font-extrabold text-amber-800 flex items-center gap-2">
+              <span class="text-2xl">🪄</span><span>失敗してもいつでもやり直せるよ♪</span>
+            </div>
+            <p>「あっ、今のなしにしたい！」と思ったら<b>「⏪ まった！」ボタン</b>を押せば、いつでも前の手に戻せます。迷ったときは<b>「💡 ヒント」ボタン</b>がおすすめの手を光らせて教えてくれるよ！</p>
+            <div class="bg-white p-3 rounded-xl border border-amber-300 text-xs mt-1">
+              🛡️ <b>二歩（にふ）などの反則も自動でやさしくサポート：</b><br>
+              同じタテの列に「歩」を2枚並べてしまう反則（二歩）や、王さまが危ない場所はシステムが自動で優しく教えてくれるから安心だよ♪
+            </div>
+          </div>
+        `
+      }
+    ];
+
+    /**************************************************************
+     * 2. WEB AUDIO SYNTHESIZER (BGM & SFX, Zero External Files)
+     **************************************************************/
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.bgmTimer = null;
+        this.bgmStep = 0;
+        this.melody = [
+          523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 440.00,
+          523.25, 659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 523.25
+        ];
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, duration = 0.14, type = 'triangle', gainVal = 0.12, delay = 0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      sfxSelect() {
+        this.playTone(659.25, 0.09, 'sine', 0.12, 0);
+        this.playTone(880.00, 0.11, 'sine', 0.10, 0.04);
+      }
+
+      sfxMove() {
+        this.playTone(523.25, 0.08, 'triangle', 0.15, 0);
+        this.playTone(783.99, 0.12, 'triangle', 0.13, 0.05);
+      }
+
+      sfxCapture() {
+        this.playTone(587.33, 0.08, 'sine', 0.14, 0);
+        this.playTone(783.99, 0.08, 'sine', 0.14, 0.06);
+        this.playTone(1046.50, 0.18, 'triangle', 0.16, 0.12);
+      }
+
+      sfxPromote() {
+        const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+        notes.forEach((n, i) => this.playTone(n, 0.16, 'triangle', 0.14, i * 0.055));
+      }
+
+      sfxCheck() {
+        this.playTone(880.0, 0.14, 'square', 0.08, 0);
+        this.playTone(698.46, 0.14, 'square', 0.08, 0.12);
+        this.playTone(880.0, 0.22, 'square', 0.09, 0.24);
+      }
+
+      sfxWin() {
+        const fan = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        const times = [0, 0.12, 0.24, 0.36, 0.55, 0.70];
+        fan.forEach((n, i) => this.playTone(n, 0.22, 'triangle', 0.16, times[i]));
+      }
+
+      startBGM() {
+        this.stopBGM();
+        if (!this.enabled) return;
+        this.bgmTimer = setInterval(() => {
+          if (!this.enabled) return;
+          const freq = this.melody[this.bgmStep % this.melody.length];
+          this.playTone(freq, 0.28, 'sine', 0.035, 0);
+          if (this.bgmStep % 4 === 0) {
+            this.playTone(freq / 2, 0.45, 'triangle', 0.025, 0);
+          }
+          this.bgmStep++;
+        }, 420);
+      }
+
+      stopBGM() {
+        if (this.bgmTimer) {
+          clearInterval(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled) {
+          this.init();
+          this.sfxSelect();
+          if (gameState.screen === 'PLAYING') this.startBGM();
+        } else {
+          this.stopBGM();
+        }
+        return this.enabled;
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /**************************************************************
+     * 3. PARTICLE / SPARKLE FX ENGINE
+     **************************************************************/
+    const fxCanvas = document.getElementById('fxCanvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let particles = [];
+    let fxAnimId = null;
+
+    function resizeFxCanvas() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeFxCanvas);
+    resizeFxCanvas();
+
+    function spawnSparkles(x, y, count = 18) {
+      const colors = ['#f97316', '#fbbf24', '#eab308', '#38bdf8', '#fb7185'];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 2 + Math.random() * 5.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          size: 4 + Math.random() * 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          decay: 0.02 + Math.random() * 0.015
+        });
+      }
+      if (!fxAnimId) updateParticles();
+    }
+
+    function spawnConfetti() {
+      for (let i = 0; i < 65; i++) {
+        particles.push({
+          x: Math.random() * fxCanvas.width,
+          y: -10 - Math.random() * 100,
+          vx: (Math.random() - 0.5) * 3,
+          vy: 2.5 + Math.random() * 4,
+          size: 6 + Math.random() * 6,
+          color: ['#f97316', '#fbbf24', '#eab308', '#10b981', '#38bdf8'][i % 5],
+          alpha: 1,
+          decay: 0.006
+        });
+      }
+      if (!fxAnimId) updateParticles();
+    }
+
+    function updateParticles() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.alpha -= p.decay;
+        if (p.alpha > 0) {
+          fxCtx.save();
+          fxCtx.globalAlpha = Math.max(0, p.alpha);
+          fxCtx.fillStyle = p.color;
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          fxCtx.fill();
+          fxCtx.restore();
+        }
+      });
+      particles = particles.filter(p => p.alpha > 0 && p.y < fxCanvas.height + 30);
+      if (particles.length > 0) {
+        fxAnimId = requestAnimationFrame(updateParticles);
+      } else {
+        fxAnimId = null;
+      }
+    }
+
+    /**************************************************************
+     * 4. GAME STATE & STORAGE
+     **************************************************************/
+    const THEMES = ['pastel', 'sweets', 'magic'];
+    const THEME_NAMES = { pastel: 'パステル', sweets: 'スイーツ', magic: 'ゆめかわ' };
+
+    const gameState = {
+      screen: 'TITLE',       // 'TITLE' | 'PLAYING' | 'RESULT' | 'REVIEW'
+      boardMode: 'mini',     // 'mini' (5x5) | 'full' (9x9)
+      handicap: 'none',      // 'none' | 'gold2' | 'drop2' | 'drop6'
+      vsMode: 'cpu',         // 'cpu' | 'human'
+      cpuLevel: 1,           // 1 | 2 | 3
+      goteOrient: 'side',    // 'side' | 'face'
+      size: 5,
+      board: [],
+      hands: { sente: {}, gote: {} },
+      turn: 'sente',         // 'sente' | 'gote'
+      selected: null,
+      validMoves: [],
+      lastMove: null,
+      hintMove: null,
+      history: [],           // Stack of states before each move
+      reviewSnapshots: [],   // Full timeline including final checkmate state for Hanseikai
+      reviewIndex: 0,
+      pendingPromotion: null,
+      guidePieceCode: 'OU',
+      guideShowPromoted: false,
+      ruleStep: 0,
+      themeIndex: 0,
+      stamps: 0,
+      cpuTimer: null
+    };
+
+    function loadProgress() {
+      try {
+        const saved = localStorage.getItem('kirakira_shogi_save_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (typeof parsed.stamps === 'number') gameState.stamps = parsed.stamps;
+          if (typeof parsed.themeIndex === 'number') {
+            gameState.themeIndex = parsed.themeIndex % THEMES.length;
+            applyTheme(THEMES[gameState.themeIndex]);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem('kirakira_shogi_save_v1', JSON.stringify({
+          stamps: gameState.stamps,
+          themeIndex: gameState.themeIndex
+        }));
+      } catch (e) {}
+    }
+
+    function applyTheme(themeKey) {
+      document.body.setAttribute('data-theme', themeKey);
+      document.getElementById('themeLabel').textContent = THEME_NAMES[themeKey] || 'パステル';
+    }
+
+    /**************************************************************
+     * 5. BOARD INITIALIZATION & SHOGI ENGINE
+     **************************************************************/
+    function createEmptyBoard(size) {
+      return Array.from({ length: size }, () => Array(size).fill(null));
+    }
+
+    function setupInitialBoard() {
+      const isMini = gameState.boardMode === 'mini';
+      const size = isMini ? 5 : 9;
+      gameState.size = size;
+      const b = createEmptyBoard(size);
+      gameState.hands = {
+        sente: { HI: 0, KAKU: 0, KIN: 0, GIN: 0, KEI: 0, KYO: 0, FU: 0 },
+        gote:  { HI: 0, KAKU: 0, KIN: 0, GIN: 0, KEI: 0, KYO: 0, FU: 0 }
+      };
+
+      if (isMini) {
+        const goteRow0 = ['HI', 'KAKU', 'GIN', 'KIN', 'OU'];
+        goteRow0.forEach((code, c) => { b[0][c] = { code, owner: 'gote' }; });
+        b[1][4] = { code: 'FU', owner: 'gote' };
+
+        const senteRow4 = ['OU', 'KIN', 'GIN', 'KAKU', 'HI'];
+        senteRow4.forEach((code, c) => { b[4][c] = { code, owner: 'sente' }; });
+        b[3][0] = { code: 'FU', owner: 'sente' };
+
+        if (gameState.handicap === 'drop2' || gameState.handicap === 'drop6') {
+          b[0][0] = null;
+          b[0][1] = null;
+        } else if (gameState.handicap === 'gold2') {
+          gameState.hands.sente.KIN = 2;
+        }
+      } else {
+        const backRank = ['KYO', 'KEI', 'GIN', 'KIN', 'OU', 'KIN', 'GIN', 'KEI', 'KYO'];
+        backRank.forEach((code, c) => {
+          b[0][c] = { code, owner: 'gote' };
+          b[8][c] = { code, owner: 'sente' };
+        });
+        b[1][1] = { code: 'HI', owner: 'gote' };
+        b[1][7] = { code: 'KAKU', owner: 'gote' };
+        b[7][7] = { code: 'HI', owner: 'sente' };
+        b[7][1] = { code: 'KAKU', owner: 'sente' };
+
+        for (let c = 0; c < 9; c++) {
+          b[2][c] = { code: 'FU', owner: 'gote' };
+          b[6][c] = { code: 'FU', owner: 'sente' };
+        }
+
+        if (gameState.handicap === 'drop2') {
+          b[1][1] = null;
+          b[1][7] = null;
+        } else if (gameState.handicap === 'drop6') {
+          b[1][1] = null;
+          b[1][7] = null;
+          b[0][0] = null;
+          b[0][1] = null;
+          b[0][7] = null;
+          b[0][8] = null;
+        } else if (gameState.handicap === 'gold2') {
+          gameState.hands.sente.KIN = 2;
+        }
+      }
+
+      gameState.board = b;
+      gameState.turn = 'sente';
+      gameState.selected = null;
+      gameState.validMoves = [];
+      gameState.lastMove = null;
+      gameState.hintMove = null;
+      gameState.history = [];
+      gameState.reviewSnapshots = [];
+      gameState.reviewIndex = 0;
+    }
+
+    function cloneStateSnapshot() {
+      return JSON.parse(JSON.stringify({
+        board: gameState.board,
+        hands: gameState.hands,
+        turn: gameState.turn,
+        lastMove: gameState.lastMove
+      }));
+    }
+
+    function isInside(r, c, size) {
+      return r >= 0 && r < size && c >= 0 && c < size;
+    }
+
+    function isPromotionZone(r, owner, size) {
+      if (size === 5) {
+        return owner === 'sente' ? r === 0 : r === 4;
+      } else {
+        return owner === 'sente' ? r <= 2 : r >= 6;
+      }
+    }
+
+    function mustPiecePromote(code, toR, owner, size) {
+      if (code === 'FU' || code === 'KYO') {
+        return owner === 'sente' ? toR === 0 : toR === size - 1;
+      }
+      if (code === 'KEI') {
+        return owner === 'sente' ? toR <= 1 : toR >= size - 2;
+      }
+      return false;
+    }
+
+    function getBoardPieceMoves(board, r, c, size) {
+      const cell = board[r][c];
+      if (!cell) return [];
+      const def = PIECE_DEFS[cell.code];
+      const dir = cell.owner === 'sente' ? 1 : -1;
+      const moves = [];
+
+      def.steps.forEach(([dr, dc]) => {
+        const nr = r + dr * dir;
+        const nc = c + dc * dir;
+        if (isInside(nr, nc, size)) {
+          const target = board[nr][nc];
+          if (!target || target.owner !== cell.owner) {
+            const canPromo = def.canPromote && (isPromotionZone(r, cell.owner, size) || isPromotionZone(nr, cell.owner, size));
+            const mustPromo = canPromo && mustPiecePromote(cell.code, nr, cell.owner, size);
+            moves.push({ r: nr, c: nc, canPromote: canPromo, mustPromote: mustPromo });
+          }
+        }
+      });
+
+      def.slides.forEach(([dr, dc]) => {
+        let nr = r + dr * dir;
+        let nc = c + dc * dir;
+        while (isInside(nr, nc, size)) {
+          const target = board[nr][nc];
+          if (!target) {
+            const canPromo = def.canPromote && (isPromotionZone(r, cell.owner, size) || isPromotionZone(nr, cell.owner, size));
+            const mustPromo = canPromo && mustPiecePromote(cell.code, nr, cell.owner, size);
+            moves.push({ r: nr, c: nc, canPromote: canPromo, mustPromote: mustPromo });
+          } else {
+            if (target.owner !== cell.owner) {
+              const canPromo = def.canPromote && (isPromotionZone(r, cell.owner, size) || isPromotionZone(nr, cell.owner, size));
+              const mustPromo = canPromo && mustPiecePromote(cell.code, nr, cell.owner, size);
+              moves.push({ r: nr, c: nc, canPromote: canPromo, mustPromote: mustPromo });
+            }
+            break;
+          }
+          nr += dr * dir;
+          nc += dc * dir;
+        }
+      });
+
+      return moves;
+    }
+
+    function isKingInCheck(board, owner, size) {
+      let kingR = -1, kingC = -1;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const p = board[r][c];
+          if (p && p.owner === owner && p.code === 'OU') {
+            kingR = r;
+            kingC = c;
+            break;
+          }
+        }
+      }
+      if (kingR === -1) return true;
+
+      const enemy = owner === 'sente' ? 'gote' : 'sente';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const p = board[r][c];
+          if (p && p.owner === enemy) {
+            const enemyMoves = getBoardPieceMoves(board, r, c, size);
+            if (enemyMoves.some(m => m.r === kingR && m.c === kingC)) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    function getLegalBoardMoves(board, r, c, size) {
+      const cell = board[r][c];
+      if (!cell) return [];
+      const raw = getBoardPieceMoves(board, r, c, size);
+      return raw.filter(m => {
+        const nextB = board.map(row => row.map(cellItem => cellItem ? { ...cellItem } : null));
+        nextB[m.r][m.c] = { code: m.mustPromote ? PIECE_DEFS[cell.code].promotedCode : cell.code, owner: cell.owner };
+        nextB[r][c] = null;
+        return !isKingInCheck(nextB, cell.owner, size);
+      });
+    }
+
+    function getLegalHandDrops(board, owner, code, size) {
+      const drops = [];
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (board[r][c] !== null) continue;
+          if (mustPiecePromote(code, r, owner, size)) continue;
+
+          if (code === 'FU') {
+            let hasUnpromotedFu = false;
+            for (let rr = 0; rr < size; rr++) {
+              const p = board[rr][c];
+              if (p && p.owner === owner && p.code === 'FU') {
+                hasUnpromotedFu = true;
+                break;
+              }
+            }
+            if (hasUnpromotedFu) continue;
+          }
+
+          const nextB = board.map(row => row.map(cellItem => cellItem ? { ...cellItem } : null));
+          nextB[r][c] = { code, owner };
+          if (!isKingInCheck(nextB, owner, size)) {
+            drops.push({ r, c, canPromote: false, mustPromote: false });
+          }
+        }
+      }
+      return drops;
+    }
+
+    function getAllLegalActions(board, hands, owner, size) {
+      const actions = [];
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const p = board[r][c];
+          if (p && p.owner === owner) {
+            const lMoves = getLegalBoardMoves(board, r, c, size);
+            lMoves.forEach(m => {
+              if (m.canPromote) {
+                actions.push({ type: 'move', fromR: r, fromC: c, toR: m.r, toC: m.c, promote: true });
+                if (!m.mustPromote) {
+                  actions.push({ type: 'move', fromR: r, fromC: c, toR: m.r, toC: m.c, promote: false });
+                }
+              } else {
+                actions.push({ type: 'move', fromR: r, fromC: c, toR: m.r, toC: m.c, promote: false });
+              }
+            });
+          }
+        }
+      }
+      const ownerHand = hands[owner] || {};
+      Object.keys(ownerHand).forEach(code => {
+        if (ownerHand[code] > 0) {
+          const dMoves = getLegalHandDrops(board, owner, code, size);
+          dMoves.forEach(d => {
+            actions.push({ type: 'drop', code, toR: d.r, toC: d.c });
+          });
+        }
+      });
+      return actions;
+    }
+
+    /**************************************************************
+     * 6. MOVE EXECUTION, CAPTURE & TURN FLOW
+     **************************************************************/
+    function executeAction(action, cellElementRect = null) {
+      if (gameState.screen !== 'PLAYING') return;
+
+      gameState.history.push(cloneStateSnapshot());
+      gameState.hintMove = null;
+
+      const owner = gameState.turn;
+      const b = gameState.board;
+      let capturedPiece = null;
+      let promotedNow = false;
+
+      if (action.type === 'move') {
+        const moving = b[action.fromR][action.fromC];
+        capturedPiece = b[action.toR][action.toC];
+        let finalCode = moving.code;
+        if (action.promote && PIECE_DEFS[moving.code].canPromote) {
+          finalCode = PIECE_DEFS[moving.code].promotedCode;
+          promotedNow = true;
+        }
+        b[action.toR][action.toC] = { code: finalCode, owner };
+        b[action.fromR][action.fromC] = null;
+        gameState.lastMove = { r: action.toR, c: action.toC };
+        setGuidePiece(finalCode);
+      } else if (action.type === 'drop') {
+        gameState.hands[owner][action.code]--;
+        b[action.toR][action.toC] = { code: action.code, owner };
+        gameState.lastMove = { r: action.toR, c: action.toC };
+        setGuidePiece(action.code);
+      }
+
+      if (capturedPiece && capturedPiece.code !== 'OU') {
+        const def = PIECE_DEFS[capturedPiece.code];
+        const base = def.isPromoted ? def.baseCode : capturedPiece.code;
+        gameState.hands[owner][base] = (gameState.hands[owner][base] || 0) + 1;
+      }
+
+      if (cellElementRect) {
+        const cx = cellElementRect.left + cellElementRect.width / 2;
+        const cy = cellElementRect.top + cellElementRect.height / 2;
+        spawnSparkles(cx, cy, promotedNow ? 28 : 14);
+      }
+      if (promotedNow) {
+        sound.sfxPromote();
+      } else if (capturedPiece) {
+        sound.sfxCapture();
+      } else {
+        sound.sfxMove();
+      }
+
+      gameState.selected = null;
+      gameState.validMoves = [];
+
+      const nextOwner = owner === 'sente' ? 'gote' : 'sente';
+      gameState.turn = nextOwner;
+
+      const nextActions = getAllLegalActions(gameState.board, gameState.hands, nextOwner, gameState.size);
+      const inCheck = isKingInCheck(gameState.board, nextOwner, gameState.size);
+
+      renderGameScreen();
+
+      if ((capturedPiece && capturedPiece.code === 'OU') || nextActions.length === 0) {
+        finishGame(owner);
+        return;
+      }
+
+      if (inCheck) {
+        sound.sfxCheck();
+        document.getElementById('checkBanner').classList.remove('hidden');
+      } else {
+        document.getElementById('checkBanner').classList.add('hidden');
+      }
+
+      if (gameState.vsMode === 'cpu') {
+        const charObj = CPU_CHARS[gameState.cpuLevel];
+        if (nextOwner === 'gote') {
+          if (capturedPiece) {
+            setOpponentSpeech(randomPick(charObj.capturedMsg));
+          } else {
+            setOpponentSpeech(randomPick(charObj.thinkMsg));
+          }
+          document.getElementById('turnBadgeGote').classList.remove('hidden');
+          if (gameState.cpuTimer) clearTimeout(gameState.cpuTimer);
+          gameState.cpuTimer = setTimeout(() => runCpuTurn(), 650);
+        } else {
+          document.getElementById('turnBadgeGote').classList.add('hidden');
+          if (inCheck) {
+            setOpponentSpeech(randomPick(charObj.checkMsg));
+          } else if (capturedPiece) {
+            setOpponentSpeech(randomPick(charObj.captureMsg));
+          }
+        }
+      }
+    }
+
+    function randomPick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function setOpponentSpeech(text) {
+      const el = document.getElementById('oppSpeech');
+      el.textContent = text;
+    }
+
+    /**************************************************************
+     * 7. CPU AI & HINT GENERATOR
+     **************************************************************/
+    function evaluateBoardState(board, hands, perspective, size) {
+      let score = 0;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const p = board[r][c];
+          if (!p) continue;
+          const val = PIECE_DEFS[p.code].value;
+          if (p.owner === perspective) score += val;
+          else score -= val;
+        }
+      }
+      ['sente', 'gote'].forEach(own => {
+        const h = hands[own] || {};
+        Object.keys(h).forEach(code => {
+          const count = h[code] || 0;
+          if (count > 0) {
+            const val = PIECE_DEFS[code].value * 1.05 * count;
+            if (own === perspective) score += val;
+            else score -= val;
+          }
+        });
+      });
+      return score;
+    }
+
+    function simulateAction(board, hands, action, owner) {
+      const nextB = board.map(row => row.map(c => c ? { ...c } : null));
+      const nextH = JSON.parse(JSON.stringify(hands));
+
+      if (action.type === 'move') {
+        const moving = nextB[action.fromR][action.fromC];
+        const target = nextB[action.toR][action.toC];
+        if (target && target.code !== 'OU') {
+          const def = PIECE_DEFS[target.code];
+          const base = def.isPromoted ? def.baseCode : target.code;
+          nextH[owner][base] = (nextH[owner][base] || 0) + 1;
+        }
+        const finalCode = (action.promote && PIECE_DEFS[moving.code].canPromote)
+          ? PIECE_DEFS[moving.code].promotedCode
+          : moving.code;
+        nextB[action.toR][action.toC] = { code: finalCode, owner };
+        nextB[action.fromR][action.fromC] = null;
+      } else {
+        nextH[owner][action.code]--;
+        nextB[action.toR][action.toC] = { code: action.code, owner };
+      }
+      return { board: nextB, hands: nextH };
+    }
+
+    function pickBestAction(board, hands, owner, level, size) {
+      const actions = getAllLegalActions(board, hands, owner, size);
+      if (actions.length === 0) return null;
+
+      const enemy = owner === 'sente' ? 'gote' : 'sente';
+
+      const scored = actions.map(act => {
+        const sim = simulateAction(board, hands, act, owner);
+        let sc = evaluateBoardState(sim.board, sim.hands, owner, size);
+
+        if (act.promote) sc += 180;
+        if (isKingInCheck(sim.board, enemy, size)) sc += 120;
+
+        if (level >= 3) {
+          const enemyReplies = getAllLegalActions(sim.board, sim.hands, enemy, size);
+          if (enemyReplies.length === 0) {
+            sc += 50000;
+          } else {
+            let worstReplyScore = Infinity;
+            enemyReplies.forEach(rep => {
+              if (rep.type === 'move' && sim.board[rep.toR][rep.toC]) {
+                const targetVal = PIECE_DEFS[sim.board[rep.toR][rep.toC].code].value;
+                worstReplyScore = Math.min(worstReplyScore, sc - targetVal * 0.95);
+              }
+            });
+            if (worstReplyScore !== Infinity) sc = worstReplyScore;
+          }
+        }
+
+        const noise = level === 1 ? (Math.random() * 550 - 275)
+                    : level === 2 ? (Math.random() * 180 - 90)
+                    : (Math.random() * 35 - 17);
+        return { act, score: sc + noise };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      if (level === 1 && scored.length > 2 && Math.random() < 0.45) {
+        return scored[1].act;
+      }
+      return scored[0].act;
+    }
+
+    function runCpuTurn() {
+      if (gameState.screen !== 'PLAYING' || gameState.turn !== 'gote') return;
+      const chosen = pickBestAction(gameState.board, gameState.hands, 'gote', gameState.cpuLevel, gameState.size);
+      if (!chosen) {
+        finishGame('sente');
+        return;
+      }
+      const targetCell = document.querySelector(`[data-cell="${chosen.toR}-${chosen.toC}"]`);
+      const rect = targetCell ? targetCell.getBoundingClientRect() : null;
+      executeAction(chosen, rect);
+    }
+
+    /**************************************************************
+     * 8. UI RENDERING (BOLD KANJI-FIRST PIECES FOR SMARTPHONE)
+     **************************************************************/
+    function buildPieceArrowsHTML(def, owner, isSideGote) {
+      const mult = isSideGote ? -1 : 1;
+      const dirs = [
+        { dr: -1 * mult, dc: -1 * mult, pos: 'top-0.5 left-1.5' },
+        { dr: -1 * mult, dc:  0,        pos: 'top-0.5 left-1/2 -translate-x-1/2' },
+        { dr: -1 * mult, dc:  1 * mult, pos: 'top-0.5 right-1.5' },
+        { dr:  0,        dc: -1 * mult, pos: 'top-1/2 left-0.5 -translate-y-1/2' },
+        { dr:  0,        dc:  1 * mult, pos: 'top-1/2 right-0.5 -translate-y-1/2' },
+        { dr:  1 * mult, dc: -1 * mult, pos: 'bottom-0.5 left-1.5' },
+        { dr:  1 * mult, dc:  0,        pos: 'bottom-0.5 left-1/2 -translate-x-1/2' },
+        { dr:  1 * mult, dc:  1 * mult, pos: 'bottom-0.5 right-1.5' }
+      ];
+
+      const dotCls = owner === 'gote' ? 'dot-arrow-gote' : 'dot-arrow-sente';
+      const lineCls = owner === 'gote' ? 'line-arrow-gote' : 'line-arrow-sente';
+
+      let html = '';
+      dirs.forEach(d => {
+        const isSlide = def.slides.some(([r, c]) => r === d.dr && c === d.dc);
+        const isStep  = def.steps.some(([r, c]) => r === d.dr && c === d.dc);
+        if (isSlide) {
+          html += `<span class="${lineCls} absolute ${d.pos}"></span>`;
+        } else if (isStep) {
+          html += `<span class="${dotCls} absolute ${d.pos}"></span>`;
+        }
+      });
+
+      if (def.isJump) {
+        const jumpPos = isSideGote ? 'bottom-0' : 'top-0';
+        html += `<span class="absolute ${jumpPos} left-1.5 text-[7px] text-emerald-700 font-extrabold">⤴</span>`;
+        html += `<span class="absolute ${jumpPos} right-1.5 text-[7px] text-emerald-700 font-extrabold">⤵</span>`;
+      }
+      return html;
+    }
+
+    function createPieceHTML(code, owner, isSelected = false, isCompact = false) {
+      const def = PIECE_DEFS[code];
+      const isGote = owner === 'gote';
+      const isSideGote = isGote && gameState.goteOrient === 'side';
+      const rotateClass = (isGote && gameState.goteOrient === 'face') ? 'piece-gote-facing' : '';
+      const selClass = isSelected ? 'selected' : '';
+      const ownerWrapperCls = isGote ? 'owner-gote' : 'owner-sente';
+      const shapeCls = isSideGote ? 'shogi-piece-gote-down-shape' : 'shogi-piece-sente-shape';
+
+      // High-contrast Sente (Warm Sunny Orange) vs Gote (Cool Sky Blue) with NO animal emoji clutter so Kanji is ultra-clear!
+      let bgStyle = '';
+      let textColor = '';
+
+      if (!isGote) {
+        bgStyle = def.isPromoted
+          ? 'background: linear-gradient(180deg, #fef08a 0%, #fb923c 100%); border: 2px solid #c2410c;'
+          : 'background: linear-gradient(180deg, #fffbeb 0%, #fed7aa 100%); border: 2px solid #ea580c;';
+        textColor = def.isPromoted ? '#991b1b' : '#9a3412';
+      } else {
+        bgStyle = def.isPromoted
+          ? 'background: linear-gradient(180deg, #bae6fd 0%, #60a5fa 100%); border: 2px dashed #1d4ed8;'
+          : 'background: linear-gradient(180deg, #f0f9ff 0%, #bae6fd 100%); border: 2px dashed #0284c7;';
+        textColor = def.isPromoted ? '#1e3a8a' : '#0369a1';
+      }
+
+      // Large, smartphone-legible Kanji + Furigana layout (5x5 gets extra-large bold Kanji)
+      const kanaSizeCls = isCompact ? 'text-[7px] sm:text-[9px]' : 'text-[10px] sm:text-xs';
+      const kanjiSizeCls = isCompact ? 'text-base sm:text-xl leading-none' : 'text-2xl sm:text-3xl leading-none';
+
+      return `
+        <div class="shogi-piece-wrapper ${ownerWrapperCls} w-full h-full flex items-center justify-center p-[1px] ${rotateClass} ${selClass}">
+          <div class="${shapeCls} relative w-full h-full flex flex-col items-center justify-center rounded-sm shadow-inner" style="${bgStyle}">
+            ${isCompact ? '' : buildPieceArrowsHTML(def, owner, isSideGote)}
+            <span class="${kanaSizeCls} font-extrabold leading-none tracking-tighter" style="color:${textColor}">${def.kana}</span>
+            <span class="font-black ${kanjiSizeCls} mt-[1px]" style="color:${textColor}">${def.kanji}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function fitBoardToViewport() {
+      const wrap = document.getElementById('boardAreaWrap');
+      const boardEl = document.getElementById('shogiBoard');
+      if (!wrap || !boardEl || gameState.screen === 'TITLE') return;
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const side = Math.floor(Math.min(rect.width, rect.height));
+        boardEl.style.width = side + 'px';
+        boardEl.style.height = side + 'px';
+      }
+    }
+    window.addEventListener('resize', fitBoardToViewport);
+
+    function renderGameScreen() {
+      const boardEl = document.getElementById('shogiBoard');
+      const size = gameState.size;
+      const isCompact = size === 9;
+
+      boardEl.className = `board-fit-box rounded-2xl p-1.5 sm:p-2 shadow-md border-4 ${size === 5 ? 'board-grid-5' : 'board-grid-9'} ${size === 5 ? 'gap-1 sm:gap-1.5' : 'gap-0.5 sm:gap-1'}`;
+      requestAnimationFrame(fitBoardToViewport);
+
+      let cellsHTML = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const piece = gameState.board[r][c];
+          const isSel = gameState.selected && gameState.selected.type === 'board' && gameState.selected.r === r && gameState.selected.c === c;
+          const validMove = gameState.validMoves.find(m => m.r === r && m.c === c);
+          const isLast = gameState.lastMove && gameState.lastMove.r === r && gameState.lastMove.c === c;
+          const isHint = gameState.hintMove && (
+            (gameState.hintMove.toR === r && gameState.hintMove.toC === c) ||
+            (gameState.hintMove.fromR === r && gameState.hintMove.fromC === c)
+          );
+
+          const isSentePromoZone = isPromotionZone(r, 'sente', size);
+          const zoneBg = isSentePromoZone ? 'bg-orange-100/75' : 'bg-white/95';
+
+          let ownerCellTint = '';
+          if (piece) {
+            ownerCellTint = piece.owner === 'sente'
+              ? 'ring-1 ring-inset ring-orange-300'
+              : 'ring-1 ring-inset ring-sky-300';
+          }
+
+          let extraCellClasses = '';
+          if (validMove) extraCellClasses += ' valid-move-cell cursor-pointer';
+          if (isLast) extraCellClasses += ' last-move-cell';
+          if (isHint) extraCellClasses += ' hint-cell';
+
+          cellsHTML += `
+            <div data-cell="${r}-${c}" class="relative w-full h-full rounded-md border border-amber-300/90 flex items-center justify-center transition ${zoneBg} ${ownerCellTint} ${extraCellClasses}">
+              ${piece ? createPieceHTML(piece.code, piece.owner, isSel, isCompact) : ''}
+              ${validMove && !piece ? '<span class="w-3 h-3 rounded-full bg-orange-500/85 animate-ping pointer-events-none"></span>' : ''}
+            </div>
+          `;
+        }
+      }
+      boardEl.innerHTML = cellsHTML;
+
+      boardEl.querySelectorAll('[data-cell]').forEach(cellEl => {
+        cellEl.addEventListener('click', () => {
+          const [r, c] = cellEl.getAttribute('data-cell').split('-').map(Number);
+          onBoardCellClick(r, c, cellEl);
+        });
+      });
+
+      renderHand('sente', 'handSente');
+      renderHand('gote', 'handGote');
+
+      const statusBox = document.getElementById('turnIndicatorBox');
+      const statusText = document.getElementById('turnStatusText');
+      if (gameState.screen === 'REVIEW') {
+        statusBox.className = 'px-2.5 py-1 rounded-xl bg-amber-600 text-white font-extrabold text-xs shadow-sm flex items-center gap-1 truncate';
+        statusText.textContent = '🔍 はんせい会モード（駒をタップで動き確認）';
+      } else if (gameState.turn === 'sente') {
+        statusBox.className = 'px-2.5 py-1 rounded-xl bg-orange-500 text-white font-extrabold text-xs shadow-sm flex items-center gap-1 truncate';
+        statusText.textContent = gameState.vsMode === 'human'
+          ? '▲ 1P（オレンジ）の番だよ！'
+          : '▲ あなたの番だよ！（オレンジの駒）';
+      } else {
+        statusBox.className = 'px-2.5 py-1 rounded-xl bg-sky-600 text-white font-extrabold text-xs shadow-sm flex items-center gap-1 truncate';
+        statusText.textContent = gameState.vsMode === 'human'
+          ? '▼ 2P（ブルー）の番だよ！'
+          : '💭 あいて（ブルー）が考え中…';
+      }
+    }
+
+    function renderHand(owner, containerId) {
+      const container = document.getElementById(containerId);
+      const handObj = gameState.hands[owner] || {};
+      const order = ['HI', 'KAKU', 'KIN', 'GIN', 'KEI', 'KYO', 'FU'];
+      const isGote = owner === 'gote';
+      let html = '';
+
+      order.forEach(code => {
+        const count = handObj[code] || 0;
+        if (count > 0) {
+          const def = PIECE_DEFS[code];
+          const isSel = gameState.selected && gameState.selected.type === 'hand' && gameState.selected.owner === owner && gameState.selected.code === code;
+          const isHint = gameState.hintMove && gameState.hintMove.handCode === code && gameState.turn === owner;
+
+          const baseBtnStyle = isGote
+            ? (isSel ? 'bg-sky-200 border-sky-600 scale-105 ring-2 ring-sky-400 text-sky-900' : 'bg-white hover:bg-sky-50 border-sky-400 text-sky-900')
+            : (isSel ? 'bg-orange-200 border-orange-600 scale-105 ring-2 ring-orange-400 text-orange-900' : 'bg-white hover:bg-orange-50 border-orange-400 text-orange-900');
+
+          const countBadgeStyle = isGote ? 'bg-sky-600 text-white' : 'bg-orange-500 text-white';
+
+          html += `
+            <button data-hand="${owner}-${code}" class="relative px-2 py-0.5 rounded-lg border-2 flex items-center gap-0.5 transition shadow-sm ${baseBtnStyle} ${isHint ? 'ring-2 ring-emerald-400' : ''}">
+              <span class="text-[9px] font-extrabold">${isGote ? '▼' : '▲'}</span>
+              <span class="font-black text-xs sm:text-sm">${def.kanji}</span>
+              <span class="text-[9px] font-extrabold ${countBadgeStyle} rounded-full px-1">×${count}</span>
+            </button>
+          `;
+        }
+      });
+
+      if (!html) {
+        html = `<span class="text-[10px] text-gray-400 pr-1">なし</span>`;
+      }
+      container.innerHTML = html;
+
+      container.querySelectorAll('[data-hand]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [own, code] = btn.getAttribute('data-hand').split('-');
+          onHandPieceClick(own, code);
+        });
+      });
+    }
+
+    /**************************************************************
+     * 9. INTERACTION HANDLERS & POST-CHECKMATE REVIEW MODE
+     **************************************************************/
+    function onBoardCellClick(r, c, cellEl) {
+      const clickedPiece = gameState.board[r][c];
+      if (clickedPiece) {
+        setGuidePiece(clickedPiece.code);
+      }
+
+      // In Review (Hanseikai) mode, tapping any piece shows its attack squares without moving it
+      if (gameState.screen === 'REVIEW') {
+        if (clickedPiece) {
+          sound.sfxSelect();
+          gameState.selected = { type: 'board', r, c };
+          gameState.validMoves = getBoardPieceMoves(gameState.board, r, c, gameState.size);
+          renderGameScreen();
+        } else {
+          gameState.selected = null;
+          gameState.validMoves = [];
+          renderGameScreen();
+        }
+        return;
+      }
+
+      if (gameState.screen !== 'PLAYING') return;
+      if (gameState.vsMode === 'cpu' && gameState.turn === 'gote') return;
+
+      const destMove = gameState.validMoves.find(m => m.r === r && m.c === c);
+      if (gameState.selected && destMove) {
+        const rect = cellEl.getBoundingClientRect();
+        if (gameState.selected.type === 'board') {
+          const fromR = gameState.selected.r;
+          const fromC = gameState.selected.c;
+          const movingPiece = gameState.board[fromR][fromC];
+
+          if (destMove.canPromote && !destMove.mustPromote) {
+            openPromotionModal(fromR, fromC, r, c, movingPiece.code, rect);
+            return;
+          }
+          executeAction({
+            type: 'move',
+            fromR, fromC,
+            toR: r, toC: c,
+            promote: destMove.mustPromote
+          }, rect);
+        } else if (gameState.selected.type === 'hand') {
+          executeAction({
+            type: 'drop',
+            code: gameState.selected.code,
+            toR: r, toC: c
+          }, rect);
+        }
+        return;
+      }
+
+      if (gameState.selected && gameState.selected.type === 'hand' && gameState.selected.code === 'FU' && !clickedPiece) {
+        let hasFuInCol = false;
+        for (let rr = 0; rr < gameState.size; rr++) {
+          const p = gameState.board[rr][c];
+          if (p && p.owner === gameState.turn && p.code === 'FU') hasFuInCol = true;
+        }
+        if (hasFuInCol) {
+          showGentleToast('🍓 そのタテの列にはもう「歩」があるよ！（二歩はできないルールだよ）');
+          return;
+        }
+      }
+
+      if (clickedPiece && clickedPiece.owner === gameState.turn) {
+        sound.sfxSelect();
+        gameState.selected = { type: 'board', r, c };
+        const rawMoves = getBoardPieceMoves(gameState.board, r, c, gameState.size);
+        const legalMoves = getLegalBoardMoves(gameState.board, r, c, gameState.size);
+        gameState.validMoves = legalMoves;
+
+        if (rawMoves.length > 0 && legalMoves.length === 0) {
+          showGentleToast('👑 そのこまを動かすと王さまが危なくなるから動かせないよ！');
+        }
+        renderGameScreen();
+      } else {
+        if (clickedPiece && clickedPiece.owner !== gameState.turn) {
+          showGentleToast('💡 みずいろの駒（▼）はあいての駒だよ！オレンジ色の駒（▲）をタップしてね♪');
+        }
+        gameState.selected = null;
+        gameState.validMoves = [];
+        renderGameScreen();
+      }
+    }
+
+    function onHandPieceClick(owner, code) {
+      setGuidePiece(code);
+      if (gameState.screen !== 'PLAYING') return;
+
+      if (owner !== gameState.turn) {
+        showGentleToast('🎒 それは相手の持ち駒だよ！オレンジ色の「▲じぶんの持ち駒」をタップしてね♪');
+        return;
+      }
+      if (gameState.vsMode === 'cpu' && gameState.turn === 'gote') return;
+
+      sound.sfxSelect();
+      gameState.selected = { type: 'hand', owner, code };
+      gameState.validMoves = getLegalHandDrops(gameState.board, owner, code, gameState.size);
+      renderGameScreen();
+    }
+
+    function openPromotionModal(fromR, fromC, toR, toC, baseCode, rect) {
+      const baseDef = PIECE_DEFS[baseCode];
+      const promoDef = PIECE_DEFS[baseDef.promotedCode];
+
+      document.getElementById('promoYesIcon').textContent = promoDef.kanji;
+      document.getElementById('promoYesTitle').textContent = `${promoDef.kanji}（${promoDef.kana}）に成る！`;
+      document.getElementById('promoNoIcon').textContent = baseDef.kanji;
+      document.getElementById('promoNoTitle').textContent = `${baseDef.kanji}のままにする`;
+
+      gameState.pendingPromotion = { fromR, fromC, toR, toC, rect };
+      const modal = document.getElementById('modalPromote');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function resolvePromotionChoice(promote) {
+      const pending = gameState.pendingPromotion;
+      const modal = document.getElementById('modalPromote');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (!pending) return;
+      gameState.pendingPromotion = null;
+      executeAction({
+        type: 'move',
+        fromR: pending.fromR,
+        fromC: pending.fromC,
+        toR: pending.toR,
+        toC: pending.toC,
+        promote
+      }, pending.rect);
+    }
+
+    /**************************************************************
+     * 10. LIVE PIECE RADAR GUIDE & ZUKAN (ENCYCLOPEDIA)
+     **************************************************************/
+    function setGuidePiece(code) {
+      gameState.guidePieceCode = code;
+      gameState.guideShowPromoted = false;
+      renderLiveGuideCard();
+    }
+
+    function renderLiveGuideCard() {
+      let code = gameState.guidePieceCode;
+      const baseDef = PIECE_DEFS[code];
+      if (gameState.guideShowPromoted && baseDef.canPromote) {
+        code = baseDef.promotedCode;
+      }
+      const def = PIECE_DEFS[code];
+
+      document.getElementById('guideEmoji').textContent = def.kanji;
+      document.getElementById('guideName').textContent = `${def.fullKanji}`;
+      document.getElementById('guideKana').textContent = `（${def.fullKana}）`;
+      document.getElementById('guideDesc').textContent = def.desc;
+
+      const btnPromo = document.getElementById('btnPreviewPromoted');
+      if (baseDef.canPromote) {
+        btnPromo.classList.remove('hidden');
+        btnPromo.textContent = gameState.guideShowPromoted ? '🔄 もとの姿を見る' : '🔄 成った動きを見る';
+      } else {
+        btnPromo.classList.add('hidden');
+      }
+
+      const radar = document.getElementById('miniRadarGrid');
+      let html = '';
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) {
+            html += `<div class="bg-orange-500 text-white rounded-[2px] flex items-center justify-center font-black text-[9px] leading-none">${def.kanji}</div>`;
+          } else {
+            const isSlide = def.slides.some(([r, c]) => r === dr && c === dc);
+            const isStep  = def.steps.some(([r, c]) => r === dr && c === dc);
+            if (isSlide) {
+              html += `<div class="bg-red-200 text-red-800 rounded-[2px] flex items-center justify-center font-extrabold text-[8px] leading-none">◆</div>`;
+            } else if (isStep) {
+              html += `<div class="bg-orange-200 text-orange-800 rounded-[2px] flex items-center justify-center font-extrabold text-[8px] leading-none">●</div>`;
+            } else if (def.isJump && dr === -1 && (dc === -1 || dc === 1)) {
+              html += `<div class="bg-emerald-200 text-emerald-800 rounded-[2px] flex items-center justify-center font-extrabold text-[7px] leading-none">⤴</div>`;
+            } else {
+              html += `<div class="bg-amber-50/70 rounded-[2px]"></div>`;
+            }
+          }
+        }
+      }
+      radar.innerHTML = html;
+    }
+
+    function renderZukanModal(selectedCode = 'OU') {
+      const listGrid = document.getElementById('zukanListGrid');
+      const allCodes = ['OU', 'HI', 'RYU', 'KAKU', 'UMA', 'KIN', 'GIN', 'NGIN', 'KEI', 'NKEI', 'KYO', 'NKYO', 'FU', 'TO'];
+
+      listGrid.innerHTML = allCodes.map(code => {
+        const d = PIECE_DEFS[code];
+        const active = code === selectedCode;
+        return `
+          <button data-zcode="${code}" class="p-2 rounded-xl border-2 flex flex-col items-center justify-center transition ${
+            active ? 'bg-orange-100 border-orange-500 scale-105 shadow-sm' : 'bg-white hover:bg-amber-50 border-amber-200'
+          }">
+            <span class="font-black text-base sm:text-lg" style="color:${d.color}">${d.kanji}</span>
+            <span class="text-[9px] text-gray-600 font-bold">${d.kana}</span>
+          </button>
+        `;
+      }).join('');
+
+      listGrid.querySelectorAll('[data-zcode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.sfxSelect();
+          renderZukanModal(btn.getAttribute('data-zcode'));
+        });
+      });
+
+      const def = PIECE_DEFS[selectedCode];
+      document.getElementById('zukanEmoji').textContent = def.kanji;
+      document.getElementById('zukanTitle').textContent = `${def.fullKanji}（${def.fullKana}）`;
+      document.getElementById('zukanSub').textContent = def.isPromoted
+        ? `✨ ${PIECE_DEFS[def.baseCode].fullKanji}がパワーアップした姿！`
+        : def.canPromote
+          ? `💡 相手陣地に入ると「${PIECE_DEFS[def.promotedCode].fullKanji}」にパワーアップ！`
+          : '👑 パワーアップ（成り）はない特別なこまだよ';
+      document.getElementById('zukanDesc').textContent = def.desc;
+
+      const radar5 = document.getElementById('zukanRadar');
+      let rhtml = '';
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          if (dr === 0 && dc === 0) {
+            rhtml += `<div class="bg-orange-500 text-white rounded flex items-center justify-center font-extrabold text-xs shadow">${def.kanji}</div>`;
+            continue;
+          }
+          const isStep = def.steps.some(([r, c]) => r === dr && c === dc);
+          const isSlide = def.slides.some(([sr, sc]) => {
+            for (let k = 1; k <= 2; k++) {
+              if (sr * k === dr && sc * k === dc) return true;
+            }
+            return false;
+          });
+
+          if (isSlide) {
+            rhtml += `<div class="bg-red-200 text-red-800 rounded flex items-center justify-center font-extrabold text-[10px]">◆</div>`;
+          } else if (isStep) {
+            rhtml += `<div class="bg-orange-200 text-orange-800 rounded flex items-center justify-center font-extrabold text-[10px]">●</div>`;
+          } else {
+            rhtml += `<div class="bg-gray-50 rounded border border-gray-100"></div>`;
+          }
+        }
+      }
+      radar5.innerHTML = rhtml;
+    }
+
+    /**************************************************************
+     * 11. RULEBOOK, STAMP BOOK, TOAST, RESULT & HANSEIKAI REVIEW
+     **************************************************************/
+    function renderRulebookSlide() {
+      const step = gameState.ruleStep;
+      const page = RULEBOOK_PAGES[step];
+      document.getElementById('ruleSlideContent').innerHTML = `
+        <h4 class="font-extrabold text-orange-900 text-sm sm:text-base mb-2">${page.title}</h4>
+        ${page.html}
+      `;
+      document.getElementById('rulePageIndicator').textContent = `${step + 1} / ${RULEBOOK_PAGES.length}`;
+
+      document.querySelectorAll('.rule-tab-btn').forEach((btn, idx) => {
+        btn.className = idx === step
+          ? 'rule-tab-btn px-2.5 py-1 rounded-full text-xs font-extrabold bg-orange-500 text-white shadow-sm'
+          : 'rule-tab-btn px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900 hover:bg-amber-200';
+      });
+    }
+
+    function renderStampModal() {
+      document.getElementById('stampCountText').textContent = gameState.stamps;
+      const grid = document.getElementById('stampSlotsGrid');
+      const icons = ['🌻', '🍓', '🐰', '🍰', '🐱', '🎀', '🍮', '🦄', '🌈', '👑'];
+      let html = '';
+      for (let i = 0; i < 10; i++) {
+        const unlocked = i < (gameState.stamps % 10) || (gameState.stamps >= 10 && i < 10);
+        html += `
+          <div class="aspect-square rounded-2xl border-2 flex flex-col items-center justify-center ${
+            unlocked ? 'bg-white border-orange-400 shadow-sm' : 'bg-white/40 border-dashed border-amber-300 text-gray-300'
+          }">
+            <span class="text-2xl">${unlocked ? icons[i] : '☆'}</span>
+            <span class="text-[9px] font-bold ${unlocked ? 'text-orange-600' : 'text-gray-400'}">${i + 1}</span>
+          </div>
+        `;
+      }
+      grid.innerHTML = html;
+    }
+
+    let toastTimeout = null;
+    function showGentleToast(msg) {
+      const t = document.getElementById('gentleToast');
+      document.getElementById('gentleToastText').textContent = msg;
+      t.classList.remove('hidden');
+      t.classList.add('flex');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        t.classList.add('hidden');
+        t.classList.remove('flex');
+      }, 3200);
+    }
+
+    function finishGame(winner) {
+      gameState.screen = 'RESULT';
+      if (gameState.cpuTimer) clearTimeout(gameState.cpuTimer);
+      document.getElementById('turnBadgeGote').classList.add('hidden');
+      document.getElementById('checkBanner').classList.add('hidden');
+
+      // Build full snapshot timeline including final checkmate board for Hanseikai review
+      gameState.reviewSnapshots = [...gameState.history, cloneStateSnapshot()];
+      gameState.reviewIndex = gameState.reviewSnapshots.length - 1;
+
+      const isPlayerWin = (gameState.vsMode === 'cpu' && winner === 'sente') || gameState.vsMode === 'human';
+      const gainedStamps = isPlayerWin ? 2 : 1;
+      gameState.stamps += gainedStamps;
+      saveProgress();
+
+      const modal = document.getElementById('modalResult');
+      const emojiEl = document.getElementById('resultEmoji');
+      const titleEl = document.getElementById('resultTitle');
+      const msgEl = document.getElementById('resultMessage');
+
+      if (gameState.vsMode === 'human') {
+        sound.sfxWin();
+        spawnConfetti();
+        emojiEl.textContent = '🎉👑🎉';
+        titleEl.textContent = winner === 'sente' ? '▲ 1P（オレンジ）の勝ち〜！' : '▼ 2P（ブルー）の勝ち〜！';
+        msgEl.textContent = `素敵な対局だったね！「🔍詰んだ盤面を見る」で最後の局面を振り返ってはんせい会ができるよ♪（スタンプ＋2個💮💮）`;
+      } else {
+        const charObj = CPU_CHARS[gameState.cpuLevel];
+        if (winner === 'sente') {
+          sound.sfxWin();
+          spawnConfetti();
+          emojiEl.textContent = '🎉👑✨';
+          titleEl.textContent = 'やったー！あなたの勝ち！';
+          msgEl.textContent = `${charObj.loseMsg} （ごほうびスタンプ＋2個ゲット💮💮）`;
+          setOpponentSpeech(charObj.loseMsg);
+        } else {
+          sound.sfxCheck();
+          emojiEl.textContent = '🌻🐰🌻';
+          titleEl.textContent = 'おしい！あいての勝ち！';
+          msgEl.textContent = `${charObj.winMsg} 「🔍詰んだ盤面を見る」でどう守ればよかったか確認してみよう！（スタンプ＋1個💮）`;
+          setOpponentSpeech(charObj.winMsg);
+        }
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function enterReviewMode() {
+      sound.sfxSelect();
+      document.getElementById('modalResult').classList.add('hidden');
+      document.getElementById('modalResult').classList.remove('flex');
+      gameState.screen = 'REVIEW';
+      const revBanner = document.getElementById('reviewModeBanner');
+      revBanner.classList.remove('hidden');
+      revBanner.classList.add('flex');
+      applyReviewSnapshot(gameState.reviewSnapshots.length - 1);
+      showGentleToast('🔍 はんせい会モード！「◀ 1手もどす」で詰む前の手を振り返れるよ♪');
+    }
+
+    function applyReviewSnapshot(idx) {
+      if (!gameState.reviewSnapshots.length) return;
+      const clamped = Math.max(0, Math.min(idx, gameState.reviewSnapshots.length - 1));
+      gameState.reviewIndex = clamped;
+      const snap = JSON.parse(JSON.stringify(gameState.reviewSnapshots[clamped]));
+      gameState.board = snap.board;
+      gameState.hands = snap.hands;
+      gameState.turn = snap.turn;
+      gameState.lastMove = snap.lastMove;
+      gameState.selected = null;
+      gameState.validMoves = [];
+
+      const total = gameState.reviewSnapshots.length - 1;
+      const label = document.getElementById('reviewStepLabel');
+      if (clamped === total) {
+        label.textContent = `詰み局面（${clamped}手目）`;
+      } else if (clamped === 0) {
+        label.textContent = `開始局面（0手目）`;
+      } else {
+        label.textContent = `${clamped} / ${total}手目（${ total - clamped }手まえ）`;
+      }
+      renderGameScreen();
+    }
+
+    /**************************************************************
+     * 12. EVENT LISTENERS & INITIALIZATION
+     **************************************************************/
+    function startMatch() {
+      sound.init();
+      sound.sfxPromote();
+      setupInitialBoard();
+      gameState.screen = 'PLAYING';
+      document.body.classList.add('play-locked');
+
+      document.getElementById('screenTitle').classList.add('hidden');
+      const playSec = document.getElementById('screenPlay');
+      playSec.classList.remove('hidden');
+      playSec.classList.add('flex');
+      document.getElementById('checkBanner').classList.add('hidden');
+      const revBanner = document.getElementById('reviewModeBanner');
+      revBanner.classList.add('hidden');
+      revBanner.classList.remove('flex');
+
+      if (gameState.vsMode === 'cpu') {
+        const cObj = CPU_CHARS[gameState.cpuLevel];
+        document.getElementById('oppAvatar').textContent = cObj.emoji;
+        document.getElementById('oppName').textContent = cObj.name;
+        setOpponentSpeech(cObj.startMsg);
+      } else {
+        document.getElementById('oppAvatar').textContent = '👭';
+        document.getElementById('oppName').textContent = '2P（おともだち・家族）';
+        setOpponentSpeech('「よろしくおねがいします♪ 交互にこまを動かそう！」');
+      }
+
+      setGuidePiece('OU');
+      renderGameScreen();
+      sound.startBGM();
+    }
+
+    function returnToTitle() {
+      if (gameState.cpuTimer) clearTimeout(gameState.cpuTimer);
+      sound.stopBGM();
+      gameState.screen = 'TITLE';
+      document.body.classList.remove('play-locked');
+      document.getElementById('screenPlay').classList.add('hidden');
+      document.getElementById('screenPlay').classList.remove('flex');
+      document.getElementById('screenTitle').classList.remove('hidden');
+      document.getElementById('modalResult').classList.add('hidden');
+      document.getElementById('modalResult').classList.remove('flex');
+      const revBanner = document.getElementById('reviewModeBanner');
+      revBanner.classList.add('hidden');
+      revBanner.classList.remove('flex');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadProgress();
+      renderLiveGuideCard();
+      renderRulebookSlide();
+      renderZukanModal('OU');
+
+      document.querySelectorAll('.mode-board-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.sfxSelect();
+          gameState.boardMode = btn.getAttribute('data-board-mode');
+          document.querySelectorAll('.mode-board-btn').forEach(b => {
+            const active = b.getAttribute('data-board-mode') === gameState.boardMode;
+            b.className = active
+              ? 'mode-board-btn p-2.5 rounded-2xl border-3 bg-white text-left transition flex flex-col gap-1 ring-4 ring-orange-400 border-orange-500 shadow-sm'
+              : 'mode-board-btn p-2.5 rounded-2xl border-2 bg-white/75 border-amber-200 text-left transition flex flex-col gap-1 hover:bg-white';
+          });
+        });
+      });
+
+      document.getElementById('selectHandicap').addEventListener('change', e => {
+        sound.sfxSelect();
+        gameState.handicap = e.target.value;
+      });
+
+      const tabCpu = document.getElementById('tabVsCpu');
+      const tabHuman = document.getElementById('tabVsHuman');
+      const cpuPanel = document.getElementById('cpuSelectPanel');
+      const humanPanel = document.getElementById('humanSelectPanel');
+
+      tabCpu.addEventListener('click', () => {
+        sound.sfxSelect();
+        gameState.vsMode = 'cpu';
+        gameState.goteOrient = 'side';
+        tabCpu.className = 'py-1.5 rounded-lg font-extrabold text-xs sm:text-sm bg-white text-orange-700 shadow-sm transition';
+        tabHuman.className = 'py-1.5 rounded-lg font-extrabold text-xs sm:text-sm text-orange-700 hover:bg-white/50 transition';
+        cpuPanel.classList.remove('hidden');
+        humanPanel.classList.add('hidden');
+        humanPanel.classList.remove('flex');
+      });
+
+      tabHuman.addEventListener('click', () => {
+        sound.sfxSelect();
+        gameState.vsMode = 'human';
+        tabHuman.className = 'py-1.5 rounded-lg font-extrabold text-xs sm:text-sm bg-white text-orange-700 shadow-sm transition';
+        tabCpu.className = 'py-1.5 rounded-lg font-extrabold text-xs sm:text-sm text-orange-700 hover:bg-white/50 transition';
+        cpuPanel.classList.add('hidden');
+        humanPanel.classList.remove('hidden');
+        humanPanel.classList.add('flex');
+      });
+
+      document.querySelectorAll('.cpu-card-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.sfxSelect();
+          gameState.cpuLevel = Number(btn.getAttribute('data-cpu'));
+          document.querySelectorAll('.cpu-card-btn').forEach(b => {
+            const active = Number(b.getAttribute('data-cpu')) === gameState.cpuLevel;
+            b.className = active
+              ? 'cpu-card-btn flex items-center gap-2.5 p-2 rounded-xl bg-white border-2 border-orange-400 ring-2 ring-orange-300 text-left transition'
+              : 'cpu-card-btn flex items-center gap-2.5 p-2 rounded-xl bg-white/80 border-2 border-amber-200 text-left transition hover:bg-white';
+          });
+        });
+      });
+
+      document.querySelectorAll('.orient-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.sfxSelect();
+          gameState.goteOrient = btn.getAttribute('data-orient');
+          document.querySelectorAll('.orient-btn').forEach(b => {
+            const active = b.getAttribute('data-orient') === gameState.goteOrient;
+            b.className = active
+              ? 'orient-btn p-2 rounded-xl border-2 border-orange-400 bg-orange-50 text-left'
+              : 'orient-btn p-2 rounded-xl border-2 border-gray-200 bg-white text-left';
+          });
+        });
+      });
+
+      document.getElementById('btnStartMatch').addEventListener('click', startMatch);
+      document.getElementById('btnBackTitle').addEventListener('click', () => {
+        sound.sfxSelect();
+        returnToTitle();
+      });
+
+      document.getElementById('btnFlipGoteMode').addEventListener('click', () => {
+        sound.sfxSelect();
+        gameState.goteOrient = gameState.goteOrient === 'face' ? 'side' : 'face';
+        renderGameScreen();
+        showGentleToast(gameState.goteOrient === 'face' ? '🪑 対面モード（相手のこまが逆さま向き）にしたよ！' : '💻 横並びモード（文字がまっすぐ＆形が下向き）にしたよ！');
+      });
+
+      // Undo (Matta!) Button (Also resumes play from Hanseikai review if desired!)
+      document.getElementById('btnUndoMove').addEventListener('click', () => {
+        if (gameState.screen === 'REVIEW') {
+          if (gameState.reviewSnapshots.length <= 1) return;
+          sound.sfxSelect();
+          // Allow resuming play from 2 plies before checkmate
+          const targetIdx = Math.max(0, gameState.reviewSnapshots.length - 3);
+          const snap = JSON.parse(JSON.stringify(gameState.reviewSnapshots[targetIdx]));
+          gameState.history = gameState.reviewSnapshots.slice(0, targetIdx);
+          gameState.board = snap.board;
+          gameState.hands = snap.hands;
+          gameState.turn = snap.turn;
+          gameState.lastMove = snap.lastMove;
+          gameState.selected = null;
+          gameState.validMoves = [];
+          gameState.screen = 'PLAYING';
+          const revBanner = document.getElementById('reviewModeBanner');
+          revBanner.classList.add('hidden');
+          revBanner.classList.remove('flex');
+          renderGameScreen();
+          showGentleToast('⏪ 詰む前の場面から対局を再開したよ！');
+          return;
+        }
+
+        if (gameState.history.length === 0) {
+          showGentleToast('⏪ これ以上まえの手には戻れないよ！');
+          return;
+        }
+        if (gameState.cpuTimer) clearTimeout(gameState.cpuTimer);
+        sound.sfxSelect();
+
+        let snap = gameState.history.pop();
+        if (gameState.vsMode === 'cpu' && snap.turn === 'gote' && gameState.history.length > 0) {
+          snap = gameState.history.pop();
+        }
+        gameState.board = snap.board;
+        gameState.hands = snap.hands;
+        gameState.turn = snap.turn;
+        gameState.lastMove = snap.lastMove;
+        gameState.selected = null;
+        gameState.validMoves = [];
+        gameState.hintMove = null;
+        document.getElementById('turnBadgeGote').classList.add('hidden');
+        document.getElementById('checkBanner').classList.add('hidden');
+        renderGameScreen();
+        showGentleToast('⏪ 「まった！」で前の手にもどしたよ♪');
+      });
+
+      document.getElementById('btnShowHint').addEventListener('click', () => {
+        if (gameState.screen !== 'PLAYING') return;
+        if (gameState.vsMode === 'cpu' && gameState.turn === 'gote') return;
+        sound.sfxSelect();
+
+        const best = pickBestAction(gameState.board, gameState.hands, gameState.turn, 3, gameState.size);
+        if (!best) return;
+
+        if (best.type === 'move') {
+          const piece = gameState.board[best.fromR][best.fromC];
+          const def = PIECE_DEFS[piece.code];
+          gameState.hintMove = { fromR: best.fromR, fromC: best.fromC, toR: best.toR, toC: best.toC };
+          gameState.selected = { type: 'board', r: best.fromR, c: best.fromC };
+          gameState.validMoves = getLegalBoardMoves(gameState.board, best.fromR, best.fromC, gameState.size);
+          renderGameScreen();
+          showGentleToast(`💡 ヒント：緑色に光っている「${def.kanji}」を動かしてみよう！`);
+        } else {
+          const def = PIECE_DEFS[best.code];
+          gameState.hintMove = { handCode: best.code, toR: best.toR, toC: best.toC };
+          gameState.selected = { type: 'hand', owner: gameState.turn, code: best.code };
+          gameState.validMoves = getLegalHandDrops(gameState.board, gameState.turn, best.code, gameState.size);
+          renderGameScreen();
+          showGentleToast(`💡 ヒント：持ち駒の「${def.kanji}」を緑色のマスに出してみよう！`);
+        }
+      });
+
+      // Review Mode (Hanseikai) Controls
+      document.getElementById('btnInspectBoard').addEventListener('click', enterReviewMode);
+      document.getElementById('btnReviewPrev').addEventListener('click', () => {
+        sound.sfxSelect();
+        applyReviewSnapshot(gameState.reviewIndex - 1);
+      });
+      document.getElementById('btnReviewNext').addEventListener('click', () => {
+        sound.sfxSelect();
+        applyReviewSnapshot(gameState.reviewIndex + 1);
+      });
+      document.getElementById('btnReviewLatest').addEventListener('click', () => {
+        sound.sfxSelect();
+        applyReviewSnapshot(gameState.reviewSnapshots.length - 1);
+      });
+      document.getElementById('btnReopenResultModal').addEventListener('click', () => {
+        sound.sfxSelect();
+        const modal = document.getElementById('modalResult');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.getElementById('btnPromoteYes').addEventListener('click', () => resolvePromotionChoice(true));
+      document.getElementById('btnPromoteNo').addEventListener('click', () => resolvePromotionChoice(false));
+
+      document.getElementById('btnPreviewPromoted').addEventListener('click', () => {
+        sound.sfxSelect();
+        gameState.guideShowPromoted = !gameState.guideShowPromoted;
+        renderLiveGuideCard();
+      });
+
+      const openRules = () => {
+        sound.sfxSelect();
+        renderRulebookSlide();
+        const m = document.getElementById('modalRules');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+      document.getElementById('btnOpenRules').addEventListener('click', openRules);
+      document.getElementById('btnHeroRule').addEventListener('click', openRules);
+      document.getElementById('btnCloseRules').addEventListener('click', () => {
+        const m = document.getElementById('modalRules');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+      document.getElementById('btnPrevRule').addEventListener('click', () => {
+        sound.sfxSelect();
+        gameState.ruleStep = (gameState.ruleStep - 1 + RULEBOOK_PAGES.length) % RULEBOOK_PAGES.length;
+        renderRulebookSlide();
+      });
+      document.getElementById('btnNextRule').addEventListener('click', () => {
+        sound.sfxSelect();
+        gameState.ruleStep = (gameState.ruleStep + 1) % RULEBOOK_PAGES.length;
+        renderRulebookSlide();
+      });
+      document.querySelectorAll('.rule-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.sfxSelect();
+          gameState.ruleStep = Number(btn.getAttribute('data-rstep'));
+          renderRulebookSlide();
+        });
+      });
+
+      const openZukan = () => {
+        sound.sfxSelect();
+        renderZukanModal(gameState.guidePieceCode || 'OU');
+        const m = document.getElementById('modalZukan');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+      document.getElementById('btnOpenZukan').addEventListener('click', openZukan);
+      document.getElementById('btnHeroZukan').addEventListener('click', openZukan);
+      document.getElementById('btnCloseZukan').addEventListener('click', () => {
+        const m = document.getElementById('modalZukan');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+
+      document.getElementById('btnOpenStamp').addEventListener('click', () => {
+        sound.sfxSelect();
+        renderStampModal();
+        const m = document.getElementById('modalStamp');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+      document.getElementById('btnCloseStamp').addEventListener('click', () => {
+        const m = document.getElementById('modalStamp');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+      document.getElementById('btnToggleTheme').addEventListener('click', () => {
+        sound.sfxSelect();
+        gameState.themeIndex = (gameState.themeIndex + 1) % THEMES.length;
+        applyTheme(THEMES[gameState.themeIndex]);
+        saveProgress();
+      });
+      document.querySelectorAll('.theme-pick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.sfxSelect();
+          const tKey = btn.getAttribute('data-set-theme');
+          gameState.themeIndex = Math.max(0, THEMES.indexOf(tKey));
+          applyTheme(tKey);
+          saveProgress();
+          showGentleToast(`🎨 きせかえテーマを「${THEME_NAMES[tKey]}」に変えたよ！`);
+        });
+      });
+
+      // PWA Guide Modal & Self HTML Download
+      const openPwaModal = () => {
+        sound.sfxSelect();
+        const m = document.getElementById('modalPwaGuide');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+      const closePwaModal = () => {
+        const m = document.getElementById('modalPwaGuide');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+      document.getElementById('btnOpenPwaGuide').addEventListener('click', openPwaModal);
+      document.getElementById('btnClosePwaGuide').addEventListener('click', closePwaModal);
+      document.getElementById('btnClosePwaGuideBottom').addEventListener('click', closePwaModal);
+
+      document.getElementById('btnDownloadSelfHtml').addEventListener('click', () => {
+        sound.sfxSelect();
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'kirakira_shogi.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showGentleToast('📥 kirakira_shogi.html をダウンロードしたよ！');
+      });
+
+      document.getElementById('btnToggleSound').addEventListener('click', () => {
+        const isOn = sound.toggle();
+        document.getElementById('soundIcon').textContent = isOn ? '🔊' : '🔇';
+        document.getElementById('soundLabel').textContent = isOn ? 'おとON' : 'おとOFF';
+      });
+
+      document.getElementById('btnResultReplay').addEventListener('click', () => {
+        document.getElementById('modalResult').classList.add('hidden');
+        document.getElementById('modalResult').classList.remove('flex');
+        startMatch();
+      });
+      document.getElementById('btnResultToTitle').addEventListener('click', returnToTitle);
+    });
+  </script>
+</body>
+</html>
