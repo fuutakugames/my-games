@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f97316" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="キラキラ将棋" />
+  <link id="pwaManifestLink" rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22%E3%82%AD%E3%83%A9%E3%82%AD%E3%83%A9%E2%98%85%E3%81%A9%E3%81%86%E3%81%B6%E3%81%A4%EF%BC%86%E3%82%B9%E3%82%A4%E3%83%BC%E3%83%84%E5%B0%86%E6%A3%8B%22%2C%22short_name%22%3A%22%E3%82%AD%E3%83%A9%E3%82%AD%E3%83%A9%E5%B0%86%E6%A3%8B%22%2C%22display%22%3A%22standalone%22%2C%22orientation%22%3A%22portrait%22%2C%22background_color%22%3A%22%23fef9c3%22%2C%22theme_color%22%3A%22%23f97316%22%7D" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%23f97316'/%3E%3Cpolygon points='60,12 104,32 94,106 26,106 16,32' fill='%23fffbeb' stroke='%23b45309' stroke-width='5'/%3E%3Ctext x='60' y='82' font-size='52' font-weight='900' text-anchor='middle' fill='%23c2410c' font-family='sans-serif'%3E%E7%8E%8B%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%23f97316'/%3E%3Cpolygon points='60,12 104,32 94,106 26,106 16,32' fill='%23fffbeb' stroke='%23b45309' stroke-width='5'/%3E%3Ctext x='60' y='82' font-size='52' font-weight='900' text-anchor='middle' fill='%23c2410c' font-family='sans-serif'%3E%E7%8E%8B%3C/text%3E%3C/svg%3E" />
+  <title>キラキラ★どうぶつ＆スイーツ将棋 〜魔法のルールブック〜</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Base Theme: Sunny Yellow & Warm Orange */
+      --bg-primary: #fef9c3;
+      --bg-secondary: #ffedd5;
+      --bg-tertiary: #fed7aa;
+      --accent-main: #f97316;
+      --accent-sub: #eab308;
+      --board-bg: #fffbeb;
+      --board-grid: #f59e0b;
+      --cell-sente: #ffffff;
+      --cell-gote: #f0f9ff;
+    }
+    [data-theme="sweets"] {
+      --bg-primary: #fff7ed;
+      --bg-secondary: #fed7aa;
+      --bg-tertiary: #fde68a;
+      --accent-main: #ea580c;
+      --accent-sub: #d97706;
+      --board-bg: #fef3c7;
+      --board-grid: #ea580c;
+    }
+    [data-theme="magic"] {
+      --bg-primary: #fef08a;
+      --bg-secondary: #ffedd5;
+      --bg-tertiary: #fbcfe8;
+      --accent-main: #f97316;
+      --accent-sub: #ec4899;
+      --board-bg: #fffbeb;
+      --board-grid: #fb923c;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'M PLUS Rounded 1c', 'Inter', sans-serif;
+      background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 55%, var(--bg-tertiary) 100%);
+      color: #431407;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+    /* When in PLAYING or REVIEW mode, lock viewport to 100dvh with zero scroll */
+    body.play-locked {
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+    }
+    /* Sente (Player) Piece points UP */
+    .shogi-piece-sente-shape {
+      clip-path: polygon(50% 2%, 95% 18%, 88% 98%, 12% 98%, 5% 18%);
+    }
+    /* Gote (Opponent) Piece in Side-by-Side mode points DOWN towards Player, while text stays upright */
+    .shogi-piece-gote-down-shape {
+      clip-path: polygon(12% 2%, 88% 2%, 95% 82%, 50% 98%, 5% 82%);
+    }
+    .shogi-piece-wrapper {
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.16s ease;
+    }
+    .shogi-piece-wrapper.owner-sente {
+      filter: drop-shadow(0 2px 3px rgba(234, 88, 12, 0.38));
+    }
+    .shogi-piece-wrapper.owner-gote {
+      filter: drop-shadow(0 2px 3px rgba(2, 132, 199, 0.38));
+    }
+    .shogi-piece-wrapper.selected {
+      transform: translateY(-3px) scale(1.08);
+      filter: drop-shadow(0 0 8px rgba(249, 115, 22, 0.9));
+      z-index: 10;
+    }
+    .piece-gote-facing {
+      transform: rotate(180deg);
+    }
+    .piece-gote-facing.selected {
+      transform: rotate(180deg) translateY(3px) scale(1.08);
+    }
+    .valid-move-cell {
+      background: radial-gradient(circle, rgba(250, 204, 21, 0.72) 0%, rgba(249, 115, 22, 0.44) 100%) !important;
+      box-shadow: inset 0 0 0 2px #f97316 !important;
+      animation: pulseCell 1.2s infinite ease-in-out;
+    }
+    .hint-cell {
+      box-shadow: inset 0 0 0 3px #10b981, 0 0 12px rgba(16, 185, 129, 0.75) !important;
+      background-color: rgba(167, 243, 208, 0.65) !important;
+    }
+    .last-move-cell {
+      background-color: rgba(253, 224, 71, 0.58) !important;
+      box-shadow: inset 0 0 0 2.5px #ea580c;
+    }
+    @keyframes pulseCell {
+      0%, 100% { transform: scale(0.97); opacity: 0.92; }
+      50% { transform: scale(1.0); opacity: 1; }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    /* Responsive Fixed Board Container that fits both width and viewport height */
+    .board-fit-box {
+      width: min(96vw, 58dvh, 520px);
+      height: min(96vw, 58dvh, 520px);
+      aspect-ratio: 1 / 1;
+    }
+    .board-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-rows: repeat(5, minmax(0, 1fr));
+      width: 100%;
+      height: 100%;
+    }
+    .board-grid-9 {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      grid-template-rows: repeat(9, minmax(0, 1fr));
+      width: 100%;
+      height: 100%;
+    }
+    .dot-arrow-sente {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background-color: #ea580c;
+    }
+    .line-arrow-sente {
+      width: 8px;
+      height: 8px;
+      background-color: #dc2626;
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+    }
+    .dot-arrow-gote {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background-color: #0284c7;
+    }
+    .line-arrow-gote {
+      width: 8px;
+      height: 8px;
+      background-color: #1d4ed8;
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #fb923c;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body data-theme="pastel" class="flex flex-col items-center justify-between min-h-screen p-1.5 sm:p-3">
+
+  <!-- Particle / Confetti Canvas -->
+  <canvas id="fxCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Top Header Navigation Bar (Compact in Play Mode) -->
+  <header class="w-full max-w-4xl bg-white/95 backdrop-blur-md rounded-2xl shadow-sm border-2 border-amber-300 px-2.5 py-1.5 flex items-center justify-between gap-1.5 z-20 shrink-0">
+    <div class="flex items-center gap-1.5 min-w-0">
+      <button id="btnBackTitle" class="px-2 py-1 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-800 font-extrabold text-xs flex items-center gap-1 transition shadow-sm border border-orange-300 shrink-0">
+        <span>🏠</span><span class="hidden xs:inline">トップへ</span>
+      </button>
+      <div class="flex items-center gap-1 truncate">
+        <span class="text-base sm:text-xl">👑</span>
+        <h1 class="text-xs sm:text-base font-extrabold bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500 bg-clip-text text-transparent truncate">
+          キラキラ★将棋
+        </h1>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      <button id="btnOpenRules" class="px-2 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px] sm:text-xs flex items-center gap-0.5 transition border border-amber-300">
+        <span>📖</span><span>ルール<span class="hidden sm:inline">ブック</span></span>
+      </button>
+      <button id="btnOpenZukan" class="px-2 py-1 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-900 font-bold text-[11px] sm:text-xs flex items-center gap-0.5 transition border border-orange-300">
+        <span>✨</span><span>こま図鑑</span>
+      </button>
+      <button id="btnOpenStamp" class="px-2 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-[11px] sm:text-xs flex items-center gap-0.5 transition border border-emerald-300">
+        <span>💮</span><span class="hidden sm:inline">スタンプ帳</span>
+      </button>
+      <button id="btnToggleTheme" class="px-2 py-1 rounded-xl bg-yellow-100 hover:bg-yellow-200 text-amber-900 font-bold text-[11px] sm:text-xs flex items-center gap-0.5 transition border border-amber-300" title="きせかえテーマ">
+        <span>🎨</span><span id="themeLabel" class="hidden md:inline">パステル</span>
+      </button>
+      <button id="btnToggleSound" class="px-2 py-1 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px] sm:text-xs flex items-center gap-0.5 transition border border-sky-300">
+        <span id="soundIcon">🔊</span><span id="soundLabel" class="hidden md:inline">おとON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="w-full max-w-4xl flex-1 flex flex-col items-center justify-center my-1 relative z-10 min-h-0">
+
+    <!-- ================= SCREEN 1: TITLE & SETUP ================= -->
+    <section id="screenTitle" class="w-full bg-white/95 backdrop-blur-md rounded-3xl shadow-xl border-4 border-amber-300 p-3.5 sm:p-6 flex flex-col gap-4">
+      <!-- Hero Banner -->
+      <div class="text-center bg-gradient-to-r from-yellow-100 via-amber-100 to-orange-100 rounded-2xl p-3.5 sm:p-4 border-2 border-amber-300 relative overflow-hidden">
+        <div class="text-xs sm:text-sm font-bold text-orange-600 mb-1">✨ 暗記ゼロで今日からすぐに指せる！魔法の将棋ゲーム ✨</div>
+        <h2 class="text-lg sm:text-3xl font-extrabold text-orange-700 drop-shadow-sm flex items-center justify-center gap-2">
+          <span>🐰🍰</span>
+          <span>キラキラ★どうぶつ＆スイーツ将棋</span>
+          <span>🦄🍓</span>
+        </h2>
+        <p class="text-xs sm:text-sm text-amber-900 mt-1 font-medium">
+          じぶんの駒は<b class="text-orange-600">「オレンジ＆上向き▲」</b>、あいての駒は<b class="text-sky-600">「ブルー＆下向き▼」</b>でクッキリ見やすい♪
+        </p>
+        <div class="mt-2.5 flex flex-wrap justify-center gap-2">
+          <button id="btnHeroRule" class="px-3.5 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs sm:text-sm shadow-md transition transform hover:scale-105 flex items-center gap-1">
+            <span>📖</span><span>3分でわかる！魔法のルールブックを見る</span>
+          </button>
+          <button id="btnHeroZukan" class="px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs sm:text-sm shadow-md transition transform hover:scale-105 flex items-center gap-1">
+            <span>🔍</span><span>こまの動き方・図鑑を見る</span>
+          </button>
+          <button id="btnOpenPwaGuide" class="px-3.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-sm shadow-md transition transform hover:scale-105 flex items-center gap-1">
+            <span>📱</span><span>Androidホーム画面に追加する方法</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Setup Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <!-- Step 1: Board Mode -->
+        <div class="bg-amber-50/90 rounded-2xl p-3.5 border-2 border-amber-300 flex flex-col gap-2.5">
+          <div class="flex items-center gap-2 font-extrabold text-orange-800 text-sm sm:text-base">
+            <span class="bg-orange-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs">1</span>
+            <span>盤面（ばんめん）モードをえらぼう！</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button data-board-mode="mini" class="mode-board-btn p-2.5 rounded-2xl border-3 bg-white text-left transition flex flex-col gap-1 ring-4 ring-orange-400 border-orange-500 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-base font-extrabold text-orange-700">🍓 5×5 ミニ将棋</span>
+                <span class="text-[10px] font-bold bg-orange-500 text-white px-2 py-0.5 rounded-full">おすすめ</span>
+              </div>
+              <p class="text-xs text-gray-600 leading-snug">5〜10分で決着！基本の6種類のこまで楽しく遊べる入門モード♪</p>
+            </button>
+
+            <button data-board-mode="full" class="mode-board-btn p-2.5 rounded-2xl border-2 bg-white/75 border-amber-200 text-left transition flex flex-col gap-1 hover:bg-white">
+              <div class="flex items-center justify-between">
+                <span class="text-base font-extrabold text-amber-800">👑 9×9 ほんもの将棋</span>
+                <span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">本格派</span>
+              </div>
+              <p class="text-xs text-gray-600 leading-snug">40枚のこまを使うほんものの将棋！やさしいハンデもつけられるよ。</p>
+            </button>
+          </div>
+
+          <!-- Handicap Selector -->
+          <div class="bg-white rounded-xl p-2.5 border border-amber-300">
+            <label for="selectHandicap" class="block text-xs font-extrabold text-orange-800 mb-1">
+              🎁 やさしいハンデ（応援パワー）設定：
+            </label>
+            <select id="selectHandicap" class="w-full text-xs sm:text-sm font-bold text-amber-950 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-400">
+              <option value="none">🌱 ハンデなし（おたがい同じこまでスタート）</option>
+              <option value="gold2">✨ 自分に「魔法の金2枚」プレゼント（初心者におすすめ！）</option>
+              <option value="drop2">🎀 相手の「飛・角」おやすみ（2枚落ち）</option>
+              <option value="drop6">🌸 相手の「飛・角・香・桂」おやすみ（6枚落ち・9×9専用）</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Step 2: Opponent Selection -->
+        <div class="bg-orange-50/90 rounded-2xl p-3.5 border-2 border-orange-300 flex flex-col gap-2.5">
+          <div class="flex items-center gap-2 font-extrabold text-orange-800 text-sm sm:text-base">
+            <span class="bg-amber-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs">2</span>
+            <span>だれとあそぶ？（対戦モード）</span>
+          </div>
+
+          <!-- Play Type Tabs -->
+          <div class="grid grid-cols-2 gap-2 bg-orange-100 p-1 rounded-xl border border-orange-200">
+            <button id="tabVsCpu" class="py-1.5 rounded-lg font-extrabold text-xs sm:text-sm bg-white text-orange-700 shadow-sm transition">
+              🤖 ひとりで遊ぶ（キャラ対戦）
+            </button>
+            <button id="tabVsHuman" class="py-1.5 rounded-lg font-extrabold text-xs sm:text-sm text-orange-700 hover:bg-white/50 transition">
+              👭 ふたりで遊ぶ（家族・友達）
+            </button>
+          </div>
+
+          <!-- CPU Character List -->
+          <div id="cpuSelectPanel" class="flex flex-col gap-1.5">
+            <button data-cpu="1" class="cpu-card-btn flex items-center gap-2.5 p-2 rounded-xl bg-white border-2 border-orange-400 ring-2 ring-orange-300 text-left transition">
+              <div class="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center text-xl shrink-0 border-2 border-orange-300">🐰</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-xs sm:text-sm text-orange-700">🌸 うさぎの「モモちゃん」</span>
+                  <span class="text-[10px] font-bold bg-green-100 text-green-700 px-2 py-0.5 rounded-full">★☆☆ やさしい</span>
+                </div>
+                <p class="text-[11px] text-gray-600 truncate">元気いっぱいでちょっぴりおっちょこちょい♪ 最初のお相手にぴったり！</p>
+              </div>
+            </button>
+
+            <button data-cpu="2" class="cpu-card-btn flex items-center gap-2.5 p-2 rounded-xl bg-white/80 border-2 border-amber-200 text-left transition hover:bg-white">
+              <div class="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center text-xl shrink-0 border-2 border-teal-300">🐱</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-xs sm:text-sm text-teal-700">🎀 こねこの「ミント先輩」</span>
+                  <span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">★★☆ ふつう</span>
+                </div>
+                <p class="text-[11px] text-gray-600 truncate">おしゃれでしっかり者！油断するとこまを取ってくる、ほどよい練習相手。</p>
+              </div>
+            </button>
+
+            <button data-cpu="3" class="cpu-card-btn flex items-center gap-2.5 p-2 rounded-xl bg-white/80 border-2 border-amber-200 text-left transition hover:bg-white">
+              <div class="w-10 h-10 rounded-full bg-sky-100 flex items-center justify-center text-xl shrink-0 border-2 border-sky-300">🦄</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-xs sm:text-sm text-sky-700">🦄 ユニコーンの「ステラ姫」</span>
+                  <span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">★★★ つよい</span>
+                </div>
+                <p class="text-[11px] text-gray-600 truncate">魔法の国のプリンセス！先の手を読んで攻めてくる本格派だよ。</p>
+              </div>
+            </button>
+          </div>
+
+          <!-- 2P Orientation Options -->
+          <div id="humanSelectPanel" class="hidden flex-col gap-2 bg-white rounded-xl p-2.5 border border-orange-200">
+            <div class="text-xs font-extrabold text-orange-800">📱 2P（相手側）のこまの向きを選ぼう：</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button data-orient="side" class="orient-btn p-2 rounded-xl border-2 border-orange-400 bg-orange-50 text-left">
+                <div class="font-extrabold text-xs text-orange-800">💻 横並びモード</div>
+                <div class="text-[11px] text-gray-600 mt-0.5">パソコンやスマホを隣同士で一緒に見るときに見やすい向き！</div>
+              </button>
+              <button data-orient="face" class="orient-btn p-2 rounded-xl border-2 border-gray-200 bg-white text-left">
+                <div class="font-extrabold text-xs text-orange-800">🪑 対面（向かい合い）</div>
+                <div class="text-[11px] text-gray-600 mt-0.5">タブレットを机に置いて向かい合って遊ぶ向き（2Pが逆さま）</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Game Button -->
+      <div class="flex flex-col items-center">
+        <button id="btnStartMatch" class="w-full sm:w-2/3 py-3 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-base sm:text-xl shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2 border-2 border-orange-300">
+          <span>✨</span>
+          <span>対局スタート！（よろしくおねがいします♪）</span>
+          <span>✨</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ================= SCREEN 2: FIXED SINGLE-SCREEN PLAY VIEW ================= -->
+    <section id="screenPlay" class="hidden w-full h-full flex-col items-center justify-between max-w-lg mx-auto gap-1 py-0.5 overflow-hidden">
+
+      <!-- 1. Compact Opponent Bar + Opponent Hand (Fixed Top) -->
+      <div class="w-full bg-white/95 rounded-2xl px-2.5 py-1.5 shadow-sm border-2 border-sky-300 flex flex-col gap-1 shrink-0">
+        <div class="flex items-center justify-between gap-1.5">
