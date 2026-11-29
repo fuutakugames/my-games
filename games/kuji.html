@@ -417,4 +417,724 @@
                 star.style.backgroundColor = Math.random() > 0.3 ? '#fff' : '#fde047';
                 star.style.position = 'absolute';
                 star.style.top = `${Math.random() * 100}%`;
-       
+                star.style.left = `${Math.random() * 100}%`;
+                star.style.animationDelay = `${Math.random() * 3}s`;
+                star.className = 'twinkle';
+                container.appendChild(star);
+            }
+        }
+
+        /* ==========================================
+         * 3. 共通状態管理（ルール＆ゲームモード）
+         * ========================================== */
+        let currentRule = 'split'; // 'split' (1人ずつ分かれる) or 'random' (2人一緒もあり)
+        let currentGame = 'stars'; // 'stars', 'amida', 'roulette'
+
+        const PARENT_DATA = {
+            papa: { name: 'パパ', icon: '👨🏻', bg: 'from-blue-500 to-indigo-600', border: 'border-blue-300', badgeBg: 'bg-blue-500/40' },
+            mama: { name: 'ママ', icon: '👩🏻', bg: 'from-rose-400 to-pink-600', border: 'border-pink-300', badgeBg: 'bg-pink-500/40' }
+        };
+
+        function setRule(rule) {
+            playPopSound();
+            currentRule = rule;
+            const splitBtn = document.getElementById('rule-split');
+            const randomBtn = document.getElementById('rule-random');
+
+            if (rule === 'split') {
+                splitBtn.className = 'pop-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 shadow-md';
+                randomBtn.className = 'pop-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 bg-white/10 text-indigo-200 hover:bg-white/20';
+            } else {
+                randomBtn.className = 'pop-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 shadow-md';
+                splitBtn.className = 'pop-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 bg-white/10 text-indigo-200 hover:bg-white/20';
+            }
+
+            resetCurrentGame();
+        }
+
+        function switchGame(game) {
+            playPopSound();
+            currentGame = game;
+
+            const games = ['stars', 'amida', 'roulette'];
+            const activeTabClass = 'pop-btn py-2.5 px-2 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 bg-gradient-to-b from-pink-500 to-rose-600 text-white shadow-lg border-2 border-pink-300';
+            const inactiveTabClass = 'pop-btn py-2.5 px-2 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 bg-white/10 text-indigo-200 border-2 border-transparent hover:bg-white/20';
+
+            games.forEach(g => {
+                const tab = document.getElementById(`tab-${g}`);
+                const panel = document.getElementById(`game-${g}`);
+                if (g === game) {
+                    tab.className = activeTabClass;
+                    panel.classList.remove('hidden');
+                    panel.classList.add('flex');
+                } else {
+                    tab.className = inactiveTabClass;
+                    panel.classList.add('hidden');
+                    panel.classList.remove('flex');
+                }
+            });
+
+            resetCurrentGame();
+        }
+
+        function resetCurrentGame() {
+            if (currentGame === 'stars') initStarsGame();
+            if (currentGame === 'amida') initAmidaGame();
+            if (currentGame === 'roulette') initRouletteGame();
+        }
+
+        // くじの結果ペアを生成する関数
+        function generateOutcome() {
+            if (currentRule === 'split') {
+                const fuukaPapa = Math.random() < 0.5;
+                return {
+                    fuuka: fuukaPapa ? 'papa' : 'mama',
+                    taku: fuukaPapa ? 'mama' : 'papa'
+                };
+            } else {
+                return {
+                    fuuka: Math.random() < 0.5 ? 'papa' : 'mama',
+                    taku: Math.random() < 0.5 ? 'papa' : 'mama'
+                };
+            }
+        }
+
+        /* ==========================================
+         * 4. ゲーム1: おほしさまタッチ
+         * ========================================== */
+        let starTurn = 'fuuka'; // 'fuuka' -> 'taku' -> 'done'
+        let starPickedOutcome = null;
+        let starCardsState = [];
+
+        const STAR_THEMES = [
+            { emoji: '🌟', label: 'きいろのお星さま', color: 'from-yellow-300 to-amber-500', border: 'border-yellow-200' },
+            { emoji: '💖', label: 'ピンクのお星さま', color: 'from-pink-400 to-rose-500', border: 'border-pink-200' },
+            { emoji: '💎', label: 'みずいろのお星さま', color: 'from-cyan-300 to-blue-500', border: 'border-cyan-200' },
+            { emoji: '🔮', label: 'むらさきのお星さま', color: 'from-purple-400 to-indigo-500', border: 'border-purple-200' }
+        ];
+
+        function initStarsGame() {
+            starTurn = 'fuuka';
+            starPickedOutcome = generateOutcome();
+            starCardsState = [false, false, false, false];
+            updateStarBanner();
+
+            const grid = document.getElementById('star-grid');
+            grid.innerHTML = '';
+
+            // テーマをシャッフル
+            const shuffledThemes = [...STAR_THEMES].sort(() => Math.random() - 0.5);
+
+            shuffledThemes.forEach((theme, idx) => {
+                const card = document.createElement('div');
+                card.id = `star-card-${idx}`;
+                card.className = `star-card cursor-pointer h-32 sm:h-36 select-none ${idx % 2 === 0 ? 'float-anim' : 'float-anim-delayed'}`;
+                card.onclick = () => onStarCardClick(idx);
+
+                card.innerHTML = `
+                    <div class="star-card-inner relative w-full h-full">
+                        <!-- おもて面（選ぶ前） -->
+                        <div class="star-card-front absolute inset-0 bg-gradient-to-br ${theme.color} ${theme.border} border-4 rounded-3xl shadow-xl flex flex-col items-center justify-center p-2 hover:brightness-110 transition">
+                            <div class="text-4xl sm:text-5xl drop-shadow mb-1">${theme.emoji}</div>
+                            <div class="text-xs sm:text-sm font-extrabold text-slate-900 bg-white/80 px-2.5 py-0.5 rounded-full shadow-sm">
+                                タッチ！
+                            </div>
+                        </div>
+                        <!-- うら面（選んだ後） -->
+                        <div id="star-card-back-${idx}" class="star-card-back absolute inset-0 bg-indigo-900 border-4 border-white rounded-3xl shadow-xl flex flex-col items-center justify-center p-2">
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function updateStarBanner() {
+            const banner = document.getElementById('star-turn-banner');
+            const text = document.getElementById('star-turn-text');
+
+            if (starTurn === 'fuuka') {
+                banner.className = 'w-full bg-pink-500/30 border-2 border-pink-300 rounded-2xl p-3 text-center shadow-inner transition-all duration-300';
+                text.innerHTML = `<span class="text-2xl animate-bounce">👧🏻</span><span>まずは <span class="text-yellow-300 underline">ふうかちゃん</span>！ すきなお星さまをえらんでね</span>`;
+            } else if (starTurn === 'taku') {
+                banner.className = 'w-full bg-cyan-500/30 border-2 border-cyan-300 rounded-2xl p-3 text-center shadow-inner transition-all duration-300';
+                text.innerHTML = `<span class="text-2xl animate-bounce">👦🏻</span><span>つぎは <span class="text-yellow-300 underline">たくちゃん</span>！ すきなお星さまをえらんでね</span>`;
+            } else {
+                banner.className = 'w-full bg-yellow-400/30 border-2 border-yellow-300 rounded-2xl p-3 text-center shadow-inner transition-all duration-300';
+                text.innerHTML = `<span>✨ けっか はっぴょう！ ✨</span>`;
+            }
+        }
+
+        function onStarCardClick(idx) {
+            if (starCardsState[idx] || starTurn === 'done') return;
+
+            starCardsState[idx] = true;
+            playSelectSound();
+
+            const card = document.getElementById(`star-card-${idx}`);
+            const back = document.getElementById(`star-card-back-${idx}`);
+
+            const isFuuka = starTurn === 'fuuka';
+            const childName = isFuuka ? 'ふうかちゃん' : 'たくちゃん';
+            const childEmoji = isFuuka ? '👧🏻' : '👦🏻';
+            const childBadgeColor = isFuuka ? 'bg-pink-500' : 'bg-cyan-500';
+
+            const parentKey = isFuuka ? starPickedOutcome.fuuka : starPickedOutcome.taku;
+            const parent = PARENT_DATA[parentKey];
+
+            back.className = `star-card-back absolute inset-0 bg-gradient-to-br ${parent.bg} ${parent.border} border-4 rounded-3xl shadow-xl flex flex-col items-center justify-center p-2`;
+            back.innerHTML = `
+                <div class="${childBadgeColor} text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full mb-1 shadow">
+                    ${childEmoji} ${childName}
+                </div>
+                <div class="text-3xl sm:text-4xl mb-0.5">${parent.icon}</div>
+                <div class="text-base sm:text-lg font-extrabold text-white drop-shadow">${parent.name}！</div>
+            `;
+
+            card.classList.add('flipped');
+
+            if (starTurn === 'fuuka') {
+                starTurn = 'taku';
+                updateStarBanner();
+            } else if (starTurn === 'taku') {
+                starTurn = 'done';
+                updateStarBanner();
+                setTimeout(() => {
+                    showResultModal(starPickedOutcome.fuuka, starPickedOutcome.taku);
+                }, 950);
+            }
+        }
+
+        /* ==========================================
+         * 5. ゲーム2: にじいろあみだくじ
+         * ========================================== */
+        let amidaBridges = []; // y座標 (0.15 ~ 0.85) の配列
+        let amidaGoals = { left: 'papa', right: 'mama' };
+        let amidaAnimating = false;
+
+        function initAmidaGame() {
+            amidaAnimating = false;
+            // 初期状態で3〜4本の橋をランダム配置
+            amidaBridges = [0.25, 0.5, 0.75];
+
+            // ゴール配置の設定
+            if (currentRule === 'split') {
+                const leftIsPapa = Math.random() < 0.5;
+                amidaGoals.left = leftIsPapa ? 'papa' : 'mama';
+                amidaGoals.right = leftIsPapa ? 'mama' : 'papa';
+            } else {
+                // 完全ランダムの場合は各ゴール自体もランダムにするか、あみだの性質上、2つのゴールをランダム生成
+                const outcome = generateOutcome();
+                amidaGoals.left = outcome.fuuka;
+                amidaGoals.right = outcome.taku;
+            }
+
+            renderAmidaGoals(false);
+            drawAmidaCanvas();
+
+            document.getElementById('amida-status').textContent = '✨ まんなかをタッチして「にじの橋」をふやせるよ！ ✨';
+            document.getElementById('amida-start-btn').disabled = false;
+            document.getElementById('amida-add-btn').disabled = false;
+            document.getElementById('amida-start-btn').classList.remove('opacity-50');
+            document.getElementById('amida-add-btn').classList.remove('opacity-50');
+        }
+
+        function renderAmidaGoals(revealed = false) {
+            const container = document.getElementById('amida-goals');
+            if (!revealed) {
+                container.innerHTML = `
+                    <div class="bg-indigo-800/80 border-2 border-yellow-300/60 rounded-2xl px-4 py-1.5 text-center shadow">
+                        <span class="text-lg">❓</span>
+                        <span class="font-extrabold text-xs sm:text-sm text-yellow-200">どっちかな？</span>
+                    </div>
+                    <div class="bg-indigo-800/80 border-2 border-yellow-300/60 rounded-2xl px-4 py-1.5 text-center shadow">
+                        <span class="text-lg">❓</span>
+                        <span class="font-extrabold text-xs sm:text-sm text-yellow-200">どっちかな？</span>
+                    </div>
+                `;
+            } else {
+                const leftP = PARENT_DATA[amidaGoals.left];
+                const rightP = PARENT_DATA[amidaGoals.right];
+                container.innerHTML = `
+                    <div class="bg-gradient-to-r ${leftP.bg} border-2 border-white rounded-2xl px-4 py-1.5 flex items-center gap-1.5 shadow-lg">
+                        <span class="text-xl">${leftP.icon}</span>
+                        <span class="font-extrabold text-sm text-white">${leftP.name}</span>
+                    </div>
+                    <div class="bg-gradient-to-r ${rightP.bg} border-2 border-white rounded-2xl px-4 py-1.5 flex items-center gap-1.5 shadow-lg">
+                        <span class="text-xl">${rightP.icon}</span>
+                        <span class="font-extrabold text-sm text-white">${rightP.name}</span>
+                    </div>
+                `;
+            }
+        }
+
+        function drawAmidaCanvas(progress = null, paths = null) {
+            const canvas = document.getElementById('amida-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const leftX = w * 0.25;
+            const rightX = w * 0.75;
+            const topY = 16;
+            const bottomY = h - 16;
+            const trackH = bottomY - topY;
+
+            // 左右の縦線
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.beginPath();
+            ctx.moveTo(leftX, topY);
+            ctx.lineTo(leftX, bottomY);
+            ctx.moveTo(rightX, topY);
+            ctx.lineTo(rightX, bottomY);
+            ctx.stroke();
+
+            // 横線（虹の橋）
+            const rainbowColors = ['#f472b6', '#facc15', '#38bdf8', '#a78bfa', '#4ade80'];
+            amidaBridges.forEach((b, i) => {
+                const y = topY + b * trackH;
+                ctx.strokeStyle = rainbowColors[i % rainbowColors.length];
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(leftX, y);
+                ctx.lineTo(rightX, y);
+                ctx.stroke();
+
+                // 橋の両端にキラキラ丸
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(leftX, y, 5, 0, Math.PI * 2);
+                ctx.arc(rightX, y, 5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // アニメーション中の軌跡とキャラクター描画
+            if (progress !== null && paths) {
+                drawCharacterOnPath(ctx, paths.fuuka, progress, '#f472b6', '👧🏻');
+                drawCharacterOnPath(ctx, paths.taku, progress, '#22d3ee', '👦🏻');
+            }
+        }
+
+        function drawCharacterOnPath(ctx, points, progress, color, emoji) {
+            // points: [{x, y}, ...]
+            // 全体の長さを計算
+            let totalLen = 0;
+            const segLens = [];
+            for (let i = 0; i < points.length - 1; i++) {
+                const dx = points[i + 1].x - points[i].x;
+                const dy = points[i + 1].y - points[i].y;
+                const d = Math.hypot(dx, dy);
+                segLens.push(d);
+                totalLen += d;
+            }
+
+            const targetDist = totalLen * progress;
+            let walked = 0;
+            let curX = points[0].x;
+            let curY = points[0].y;
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, points[0].y);
+
+            for (let i = 0; i < segLens.length; i++) {
+                if (walked + segLens[i] >= targetDist) {
+                    const remain = targetDist - walked;
+                    const ratio = segLens[i] === 0 ? 0 : remain / segLens[i];
+                    curX = points[i].x + (points[i + 1].x - points[i].x) * ratio;
+                    curY = points[i].y + (points[i + 1].y - points[i].y) * ratio;
+                    ctx.lineTo(curX, curY);
+                    break;
+                } else {
+                    walked += segLens[i];
+                    ctx.lineTo(points[i + 1].x, points[i + 1].y);
+                }
+            }
+            ctx.stroke();
+
+            // キャラクターアイコンの描画
+            ctx.font = '24px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(emoji, curX, curY);
+        }
+
+        // あみだキャンバスをタップして橋を追加
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('amida-canvas');
+            canvas.addEventListener('click', (e) => {
+                if (amidaAnimating || amidaBridges.length >= 7) return;
+                const rect = canvas.getBoundingClientRect();
+                const clickY = e.clientY - rect.top;
+                const ratio = clickY / rect.height;
+                const clamped = Math.max(0.12, Math.min(0.88, ratio));
+
+                // 既存の橋と近すぎないかチェック
+                const tooClose = amidaBridges.some(b => Math.abs(b - clamped) < 0.09);
+                if (!tooClose) {
+                    amidaBridges.push(clamped);
+                    amidaBridges.sort((a, b) => a - b);
+                    playPopSound();
+                    drawAmidaCanvas();
+                }
+            });
+        });
+
+        function addRandomAmidaBridge() {
+            if (amidaAnimating) return;
+            if (amidaBridges.length >= 7) {
+                amidaBridges = [0.25, 0.65]; // リセットして減らす
+            } else {
+                for (let tries = 0; tries < 20; tries++) {
+                    const candidate = 0.14 + Math.random() * 0.72;
+                    if (!amidaBridges.some(b => Math.abs(b - candidate) < 0.09)) {
+                        amidaBridges.push(candidate);
+                        amidaBridges.sort((a, b) => a - b);
+                        break;
+                    }
+                }
+            }
+            playPopSound();
+            drawAmidaCanvas();
+        }
+
+        function buildAmidaPath(startSide) {
+            const canvas = document.getElementById('amida-canvas');
+            const w = canvas.width;
+            const h = canvas.height;
+            const leftX = w * 0.25;
+            const rightX = w * 0.75;
+            const topY = 16;
+            const bottomY = h - 16;
+            const trackH = bottomY - topY;
+
+            const sorted = [...amidaBridges].sort((a, b) => a - b);
+            let side = startSide; // 'left' or 'right'
+            const pts = [{ x: side === 'left' ? leftX : rightX, y: topY }];
+
+            sorted.forEach(b => {
+                const y = topY + b * trackH;
+                const curX = side === 'left' ? leftX : rightX;
+                const nextX = side === 'left' ? rightX : leftX;
+                pts.push({ x: curX, y });
+                pts.push({ x: nextX, y });
+                side = side === 'left' ? 'right' : 'left';
+            });
+
+            pts.push({ x: side === 'left' ? leftX : rightX, y: bottomY });
+            return { points: pts, endSide: side };
+        }
+
+        function startAmida() {
+            if (amidaAnimating) return;
+            amidaAnimating = true;
+            playSelectSound();
+
+            document.getElementById('amida-start-btn').disabled = true;
+            document.getElementById('amida-add-btn').disabled = true;
+            document.getElementById('amida-start-btn').classList.add('opacity-50');
+            document.getElementById('amida-add-btn').classList.add('opacity-50');
+            document.getElementById('amida-status').textContent = '🏃‍♀️ ふうかちゃんと たくちゃんが すすんでいるよ…！';
+
+            renderAmidaGoals(true);
+
+            const fuukaRoute = buildAmidaPath('left');
+            const takuRoute = buildAmidaPath('right');
+
+            const paths = {
+                fuuka: fuukaRoute.points,
+                taku: takuRoute.points
+            };
+
+            let startTime = null;
+            const duration = 2200;
+            let lastStepSound = 0;
+
+            function step(timestamp) {
+                if (!startTime) startTime = timestamp;
+                const elapsed = timestamp - startTime;
+                const progress = Math.min(1, elapsed / duration);
+
+                if (elapsed - lastStepSound > 180 && progress < 1) {
+                    playStepSound();
+                    lastStepSound = elapsed;
+                }
+
+                drawAmidaCanvas(progress, paths);
+
+                if (progress < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    const fuukaRes = amidaGoals[fuukaRoute.endSide];
+                    const takuRes = amidaGoals[takuRoute.endSide];
+                    setTimeout(() => {
+                        showResultModal(fuukaRes, takuRes);
+                    }, 500);
+                }
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        /* ==========================================
+         * 6. ゲーム3: くるくるルーレット
+         * ========================================== */
+        let rouletteAngle = 0;
+        let rouletteSpeed = 0;
+        let rouletteState = 'idle'; // 'idle', 'spinning', 'stopping'
+        let rouletteAnimId = null;
+
+        function getRouletteSegments() {
+            if (currentRule === 'split') {
+                return [
+                    { label1: '👧🏻ふうか ➡ パパ', label2: '👦🏻たく ➡ ママ', fuuka: 'papa', taku: 'mama', color: '#ec4899' },
+                    { label1: '👧🏻ふうか ➡ ママ', label2: '👦🏻たく ➡ パパ', fuuka: 'mama', taku: 'papa', color: '#3b82f6' },
+                    { label1: '👧🏻ふうか ➡ パパ', label2: '👦🏻たく ➡ ママ', fuuka: 'papa', taku: 'mama', color: '#a855f7' },
+                    { label1: '👧🏻ふうか ➡ ママ', label2: '👦🏻たく ➡ パパ', fuuka: 'mama', taku: 'papa', color: '#06b6d4' }
+                ];
+            } else {
+                return [
+                    { label1: '👧🏻ふうか ➡ パパ', label2: '👦🏻たく ➡ ママ', fuuka: 'papa', taku: 'mama', color: '#ec4899' },
+                    { label1: '👧🏻ふうか ➡ ママ', label2: '👦🏻たく ➡ パパ', fuuka: 'mama', taku: 'papa', color: '#3b82f6' },
+                    { label1: '2人とも パパ👨🏻', label2: 'パパと いっしょ！', fuuka: 'papa', taku: 'papa', color: '#8b5cf6' },
+                    { label1: '2人とも ママ👩🏻', label2: 'ママと いっしょ！', fuuka: 'mama', taku: 'mama', color: '#f59e0b' }
+                ];
+            }
+        }
+
+        function initRouletteGame() {
+            if (rouletteAnimId) cancelAnimationFrame(rouletteAnimId);
+            rouletteState = 'idle';
+            rouletteAngle = 0;
+            rouletteSpeed = 0;
+            drawRouletteWheel();
+
+            const btn = document.getElementById('roulette-btn');
+            btn.innerHTML = '<span>🌀</span> ルーレットを まわす！';
+            btn.className = 'pop-btn w-full bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 text-white font-extrabold py-3.5 px-6 rounded-2xl text-lg shadow-xl border-2 border-pink-200 flex items-center justify-center gap-2';
+            document.getElementById('roulette-status').textContent = '🎡 ルーレットをまわして「ストップ！」をおしてね';
+        }
+
+        function drawRouletteWheel() {
+            const canvas = document.getElementById('roulette-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const r = w / 2 - 4;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const segments = getRouletteSegments();
+            const arc = (Math.PI * 2) / segments.length;
+
+            segments.forEach((seg, i) => {
+                const start = rouletteAngle + i * arc;
+                const end = start + arc;
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, r, start, end);
+                ctx.closePath();
+                ctx.fillStyle = seg.color;
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                // テキスト描画
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(start + arc / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px "M PLUS Rounded 1c", sans-serif';
+                ctx.fillText(seg.label1, r - 14, -6);
+                ctx.fillText(seg.label2, r - 14, 12);
+                ctx.restore();
+            });
+        }
+
+        function toggleRoulette() {
+            const btn = document.getElementById('roulette-btn');
+
+            if (rouletteState === 'idle') {
+                playSelectSound();
+                rouletteState = 'spinning';
+                rouletteSpeed = 0.26;
+                btn.innerHTML = '<span>🛑</span> ストップ！！';
+                btn.className = 'pop-btn w-full bg-gradient-to-r from-amber-400 to-red-500 text-white font-extrabold py-3.5 px-6 rounded-2xl text-lg shadow-xl border-2 border-yellow-200 flex items-center justify-center gap-2 animate-pulse';
+                document.getElementById('roulette-status').textContent = '🌟 好きなタイミングで「ストップ！！」をおしてね！';
+                animateRoulette();
+            } else if (rouletteState === 'spinning') {
+                playPopSound();
+                rouletteState = 'stopping';
+                // ランダムな少しの余韻を足す
+                rouletteSpeed = 0.18 + Math.random() * 0.08;
+                btn.innerHTML = '<span>⏳</span> とまっています…';
+                btn.className = 'pop-btn w-full bg-slate-600 text-slate-200 font-extrabold py-3.5 px-6 rounded-2xl text-lg shadow-xl border-2 border-slate-400 flex items-center justify-center gap-2 opacity-75 cursor-not-allowed';
+                document.getElementById('roulette-status').textContent = '👀 どっちに とまるかな…！？';
+            }
+        }
+
+        let lastTickSector = -1;
+        function animateRoulette() {
+            rouletteAngle = (rouletteAngle + rouletteSpeed) % (Math.PI * 2);
+
+            const segments = getRouletteSegments();
+            const arc = (Math.PI * 2) / segments.length;
+            // 上部の針は -Math.PI / 2 (つまり 3 * Math.PI / 2)
+            const pointerAngle = (Math.PI * 1.5 - rouletteAngle + Math.PI * 2) % (Math.PI * 2);
+            const currentSector = Math.floor(pointerAngle / arc);
+
+            if (currentSector !== lastTickSector) {
+                playTone(700, 0.04, 'sine', 0, 0.07);
+                lastTickSector = currentSector;
+            }
+
+            drawRouletteWheel();
+
+            if (rouletteState === 'stopping') {
+                rouletteSpeed *= 0.975;
+                if (rouletteSpeed < 0.0025) {
+                    rouletteSpeed = 0;
+                    rouletteState = 'done';
+                    const winner = segments[currentSector];
+                    setTimeout(() => {
+                        showResultModal(winner.fuuka, winner.taku);
+                    }, 500);
+                    return;
+                }
+            }
+
+            rouletteAnimId = requestAnimationFrame(animateRoulette);
+        }
+
+        /* ==========================================
+         * 7. 結果発表モーダル ＆ 紙吹雪エフェクト
+         * ========================================== */
+        function showResultModal(fuukaParentKey, takuParentKey) {
+            playFanfare();
+            startConfetti();
+
+            const fParent = PARENT_DATA[fuukaParentKey];
+            const tParent = PARENT_DATA[takuParentKey];
+
+            const fEl = document.getElementById('res-fuuka-parent');
+            const tEl = document.getElementById('res-taku-parent');
+
+            fEl.className = `flex items-center gap-2 bg-gradient-to-r ${fParent.bg} px-4 py-2 rounded-2xl border-2 border-white shadow-md`;
+            fEl.innerHTML = `<span class="text-3xl">${fParent.icon}</span><span class="text-xl font-extrabold text-white">${fParent.name}</span>`;
+
+            tEl.className = `flex items-center gap-2 bg-gradient-to-r ${tParent.bg} px-4 py-2 rounded-2xl border-2 border-white shadow-md`;
+            tEl.innerHTML = `<span class="text-3xl">${tParent.icon}</span><span class="text-xl font-extrabold text-white">${tParent.name}</span>`;
+
+            const msg = document.getElementById('res-message');
+            if (fuukaParentKey === takuParentKey) {
+                msg.textContent = `わぁ！こんやは 2人とも ${fParent.name}と いっしょだね！🌙✨`;
+            } else {
+                msg.textContent = `ふうかちゃんは${fParent.name}、たくちゃんは${tParent.name}！おやすみなさい🌙✨`;
+            }
+
+            const modal = document.getElementById('result-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModalAndReset() {
+            playPopSound();
+            stopConfetti();
+            const modal = document.getElementById('result-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            resetCurrentGame();
+        }
+
+        /* 紙吹雪＆お星さまシャワー */
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        function startConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            confettiParticles = [];
+
+            const colors = ['#f472b6', '#facc15', '#38bdf8', '#a78bfa', '#4ade80', '#fb7185'];
+            for (let i = 0; i < 65; i++) {
+                confettiParticles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    size: Math.random() * 8 + 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedY: Math.random() * 3 + 2,
+                    speedX: (Math.random() - 0.5) * 2,
+                    angle: Math.random() * 360,
+                    spin: (Math.random() - 0.5) * 8
+                });
+            }
+
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+            renderConfetti();
+        }
+
+        function renderConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            confettiParticles.forEach(p => {
+                p.y += p.speedY;
+                p.x += p.speedX;
+                p.angle += p.spin;
+
+                if (p.y > canvas.height) {
+                    p.y = -10;
+                    p.x = Math.random() * canvas.width;
+                }
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.angle * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+                ctx.restore();
+            });
+
+            confettiAnimId = requestAnimationFrame(renderConfetti);
+        }
+
+        function stopConfetti() {
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        /* ==========================================
+         * 8. 初期化処理
+         * ========================================== */
+        window.onload = function () {
+            createStarryBackground();
+            initStarsGame();
+        };
+
+        window.addEventListener('resize', () => {
+            const canvas = document.getElementById('confetti-canvas');
+            if (canvas) {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+        });
+    </script>
+</body>
+</html>
