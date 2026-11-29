@@ -1,0 +1,2447 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ぶーんと まわせ！ エンジン＆ファン だっしゅ</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #06090f;
+      color: #f8fafc;
+      font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Yu Gothic UI", "Meiryo", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .cockpit {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      height: 100dvh;
+      max-height: 980px;
+      background: linear-gradient(180deg, #0b0f17 0%, #101726 50%, #090d14 100%);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-left: 1px solid #1e293b;
+      border-right: 1px solid #1e293b;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
+      will-change: transform;
+    }
+
+    /* 紙吹雪キャンバス（リザルト用） */
+    .confetti-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    /* 上部HUDバー */
+    .hud-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      pointer-events: none;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(11, 15, 23, 0.84);
+      border: 1.5px solid #334155;
+      border-radius: 999px;
+      padding: 5px 12px;
+      backdrop-filter: blur(4px);
+    }
+
+    .timer-icon {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .timer-bar-wrap {
+      width: 84px;
+      height: 12px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #475569;
+    }
+
+    .timer-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #38bdf8, #22c55e);
+      transition: width 0.1s linear;
+    }
+
+    .timer-num {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      min-width: 30px;
+      text-align: right;
+      color: #f8fafc;
+    }
+
+    .hud-right {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid #475569;
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* 上段：ラジエーター＆ファンエリア */
+    .fan-section {
+      position: relative;
+      flex: 0 0 32%;
+      width: 100%;
+      background: #0a0e16;
+      border-bottom: 2px solid #263244;
+      overflow: hidden;
+      cursor: grab;
+    }
+
+    .fan-section:active {
+      cursor: grabbing;
+    }
+
+    /* 中段：計器盤エリア */
+    .gauge-section {
+      position: relative;
+      flex: 1 1 40%;
+      width: 100%;
+      background: radial-gradient(circle at 50% 45%, #161f31 0%, #0b0f17 80%);
+      border-bottom: 2px solid #263244;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 下段：操作パネルエリア */
+    .control-section {
+      flex: 0 0 28%;
+      min-height: 144px;
+      width: 100%;
+      background: linear-gradient(180deg, #111827 0%, #080c13 100%);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+      align-items: stretch;
+    }
+
+    /* ファンボタン */
+    .ctrl-fan {
+      position: relative;
+      border-radius: 22px;
+      border: 3px solid #334155;
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 80%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.1), 0 6px 16px rgba(0, 0, 0, 0.65);
+      transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ctrl-fan.active {
+      transform: scale(0.96) translateY(3px);
+      border-color: #38bdf8;
+      background: radial-gradient(circle at 50% 40%, #0c4a6e 0%, #082f49 85%);
+      box-shadow: 0 0 26px rgba(56, 189, 248, 0.7), inset 0 0 18px rgba(56, 189, 248, 0.45);
+    }
+
+    .ctrl-fan.urgent:not(.active) {
+      animation: fanPulse 0.55s infinite alternate;
+    }
+
+    @keyframes fanPulse {
+      from {
+        border-color: #0284c7;
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+      }
+      to {
+        border-color: #38bdf8;
+        box-shadow: 0 0 30px rgba(56, 189, 248, 0.95), inset 0 0 16px rgba(56, 189, 248, 0.4);
+      }
+    }
+
+    .fan-btn-ring {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 3px solid #38bdf8;
+      background: #0b1220;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    }
+
+    .fan-svg {
+      width: 50px;
+      height: 50px;
+      fill: #38bdf8;
+    }
+
+    .ctrl-fan.active .fan-svg {
+      animation: spinIcon 0.25s linear infinite;
+      fill: #e0f2fe;
+    }
+
+    @keyframes spinIcon {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .ctrl-label {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #e2e8f0;
+    }
+
+    /* アクセルペダル */
+    .ctrl-accel {
+      position: relative;
+      border-radius: 22px;
+      border: 3px solid #3f4d63;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 40%, #0f172a 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px 10px;
+      cursor: pointer;
+      box-shadow: inset 0 3px 6px rgba(255, 255, 255, 0.2), 0 8px 18px rgba(0, 0, 0, 0.75);
+      transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .pedal-grip {
+      width: 76%;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .pedal-slot {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #0b0f17;
+      border: 1px solid #475569;
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .accel-icon {
+      font-size: 28px;
+      line-height: 1;
+      filter: drop-shadow(0 0 6px rgba(34, 197, 94, 0.5));
+    }
+
+    .ctrl-accel.active {
+      transform: scale(0.95) translateY(5px);
+      border-color: #22c55e;
+      background: linear-gradient(180deg, #14532d 0%, #166534 45%, #052e16 100%);
+      box-shadow: 0 0 28px rgba(34, 197, 94, 0.7), inset 0 0 18px rgba(34, 197, 94, 0.4);
+    }
+
+    .ctrl-accel.overheat-hint {
+      border-color: #ef4444;
+    }
+
+    /* オーバーレイ（タイトル・一時停止・リザルト） */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(7, 10, 16, 0.78);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .title-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 36px;
+    }
+
+    .title-text {
+      font-size: 25px;
+      font-weight: 900;
+      line-height: 1.35;
+      color: #f8fafc;
+      text-shadow: 0 2px 14px rgba(56, 189, 248, 0.55);
+    }
+
+    /* モード切替スイッチ */
+    .mode-switch {
+      display: flex;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      padding: 6px;
+      border-radius: 999px;
+      border: 2px solid #334155;
+    }
+
+    .mode-btn {
+      border: 2px solid transparent;
+      border-radius: 999px;
+      padding: 10px 18px;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.selected {
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+    }
+
+    .best-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1.5px solid #f59e0b;
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #fde68a;
+    }
+
+    .best-badge.hidden {
+      display: none;
+    }
+
+    /* エンジンスタートボタン */
+    .start-engine-btn {
+      width: 168px;
+      height: 168px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 6px solid #64748b;
+      background: radial-gradient(circle at 38% 30%, #f87171 0%, #dc2626 55%, #7f1d1d 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 0 0 5px #1e293b, 0 0 34px rgba(239, 68, 68, 0.65), inset 0 4px 10px rgba(255, 255, 255, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    .start-engine-btn:active {
+      transform: scale(0.93);
+    }
+
+    .start-play-icon {
+      font-size: 48px;
+      line-height: 1;
+      margin-left: 6px;
+    }
+
+    .start-label {
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+
+    /* リザルトカード */
+    .result-card {
+      width: 100%;
+      max-width: 360px;
+      background: linear-gradient(180deg, #162033 0%, #0d1320 100%);
+      border: 2px solid #38bdf8;
+      border-radius: 24px;
+      padding: 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+    }
+
+    .new-record-badge {
+      display: inline-flex;
+      align-self: center;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(90deg, #f59e0b, #eab308);
+      color: #0f172a;
+      border-radius: 999px;
+      padding: 4px 16px;
+      font-size: 16px;
+      font-weight: 900;
+      box-shadow: 0 0 16px rgba(250, 204, 21, 0.65);
+      animation: popPulse 0.8s ease-in-out infinite alternate;
+    }
+
+    .new-record-badge.hidden {
+      display: none;
+    }
+
+    @keyframes popPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    .result-stars {
+      font-size: 44px;
+      letter-spacing: 6px;
+      filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.65));
+    }
+
+    .result-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(11, 15, 23, 0.75);
+      border: 1px solid #2a3444;
+      border-radius: 14px;
+      padding: 10px 14px;
+    }
+
+    .result-row-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .result-row-icon {
+      font-size: 26px;
+    }
+
+    .result-row-val {
+      font-size: 26px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #38bdf8;
+    }
+
+    .big-action-btn {
+      min-width: 230px;
+      padding: 15px 26px;
+      border-radius: 999px;
+      border: 3px solid #38bdf8;
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      font-size: 21px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(2, 132, 199, 0.5);
+    }
+
+    .big-action-btn:active {
+      transform: scale(0.95);
+    }
+
+    .big-action-btn.secondary {
+      border-color: #64748b;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .big-action-btn.gold {
+      border-color: #facc15;
+      background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+      box-shadow: 0 6px 18px rgba(217, 119, 6, 0.45);
+    }
+
+    .big-action-btn.hidden {
+      display: none;
+    }
+
+    /* 音声アイコン表示（発話中インジケーター） */
+    .voice-pill {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid #38bdf8;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e0f2fe;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+      max-width: 92%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .voice-pill.visible {
+      opacity: 1;
+    }
+
+    /* 低身長画面・横画面時のコンパクト保護 */
+    @media (max-height: 620px) {
+      .control-section {
+        min-height: 112px;
+        padding: 8px 14px 10px;
+      }
+      .fan-btn-ring {
+        width: 54px;
+        height: 54px;
+      }
+      .fan-svg {
+        width: 36px;
+        height: 36px;
+      }
+      .pedal-slot {
+        height: 7px;
+      }
+      .accel-icon {
+        font-size: 22px;
+      }
+      .ctrl-label {
+        font-size: 14px;
+      }
+      .overlay {
+        gap: 10px;
+        padding: 12px;
+      }
+      .title-badge {
+        font-size: 26px;
+      }
+      .title-text {
+        font-size: 20px;
+      }
+      .start-engine-btn {
+        width: 124px;
+        height: 124px;
+      }
+      .start-play-icon {
+        font-size: 36px;
+      }
+      .start-label {
+        font-size: 17px;
+      }
+      .result-card {
+        padding: 12px 14px;
+        gap: 8px;
+      }
+      .result-stars {
+        font-size: 32px;
+      }
+      .result-row {
+        padding: 7px 12px;
+      }
+      .result-row-val {
+        font-size: 21px;
+      }
+      .big-action-btn {
+        padding: 11px 22px;
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="cockpit" id="cockpit">
+    <!-- 紙吹雪オーバーレイ -->
+    <canvas class="confetti-canvas" id="confettiCanvas"></canvas>
+
+    <!-- 上部HUD -->
+    <div class="hud-bar">
+      <div class="hud-left" id="timerBox">
+        <span class="timer-icon" id="timerIcon">⏱️</span>
+        <div class="timer-bar-wrap" id="timerBarWrap">
+          <div class="timer-bar-fill" id="timerBarFill"></div>
+        </div>
+        <span class="timer-num" id="timerNum">60</span>
+      </div>
+      <div class="hud-right">
+        <button type="button" class="icon-btn" id="btnMute" aria-label="おと">🔊</button>
+        <button type="button" class="icon-btn" id="btnPause" aria-label="いちじていし">⏸️</button>
+      </div>
+    </div>
+
+    <!-- 上段：ラジエーター＆ファン -->
+    <div class="fan-section" id="fanSection">
+      <canvas id="fanCanvas"></canvas>
+      <div class="voice-pill" id="voicePill">🔊</div>
+    </div>
+
+    <!-- 中段：コックピット計器盤 -->
+    <div class="gauge-section" id="gaugeSection">
+      <canvas id="gaugeCanvas"></canvas>
+    </div>
+
+    <!-- 下段：操作パネル -->
+    <div class="control-section">
+      <button type="button" class="ctrl-fan" id="btnFan" aria-label="ファン">
+        <div class="fan-btn-ring">
+          <svg class="fan-svg" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="12" />
+            <path d="M50 38 C42 20, 56 6, 68 14 C76 20, 66 36, 56 42 Z" />
+            <path d="M50 38 C42 20, 56 6, 68 14 C76 20, 66 36, 56 42 Z" transform="rotate(60 50 50)" />
+            <path d="M50 38 C42 20, 56 6, 68 14 C76 20, 66 36, 56 42 Z" transform="rotate(120 50 50)" />
+            <path d="M50 38 C42 20, 56 6, 68 14 C76 20, 66 36, 56 42 Z" transform="rotate(180 50 50)" />
+            <path d="M50 38 C42 20, 56 6, 68 14 C76 20, 66 36, 56 42 Z" transform="rotate(240 50 50)" />
+            <path d="M50 38 C42 20, 56 6, 68 14 C76 20, 66 36, 56 42 Z" transform="rotate(300 50 50)" />
+          </svg>
+        </div>
+        <span class="ctrl-label">ファン</span>
+      </button>
+
+      <button type="button" class="ctrl-accel" id="btnAccel" aria-label="アクセル">
+        <div class="pedal-grip">
+          <div class="pedal-slot"></div>
+          <div class="pedal-slot"></div>
+          <div class="pedal-slot"></div>
+        </div>
+        <div class="accel-icon">🦶⚡</div>
+        <span class="ctrl-label">アクセル</span>
+      </button>
+    </div>
+
+    <!-- タイトル画面 -->
+    <div class="overlay" id="titleOverlay">
+      <div class="title-badge">🏎️ 🌡️ 🌀</div>
+      <div class="title-text">ぶーんと まわせ！<br>エンジン＆ファン だっしゅ</div>
+      <div class="mode-switch" role="group" aria-label="モード">
+        <button type="button" class="mode-btn selected" id="btnMode60">⏱️ 60びょう</button>
+        <button type="button" class="mode-btn" id="btnModeFree">∞ ずっと</button>
+      </div>
+      <button type="button" class="start-engine-btn" id="btnStart">
+        <span class="start-play-icon">▶</span>
+        <span class="start-label">はじめる</span>
+      </button>
+      <div class="best-badge hidden" id="bestBadge">🏆 さいこうそく <span id="bestSpeedText">0</span></div>
+    </div>
+
+    <!-- 一時停止画面 -->
+    <div class="overlay hidden" id="pauseOverlay">
+      <div class="title-text">おやすみ ちゅう</div>
+      <button type="button" class="big-action-btn" id="btnResume">▶ つづける</button>
+      <button type="button" class="big-action-btn gold hidden" id="btnFinishFree">🏁 きろくを みる</button>
+      <button type="button" class="big-action-btn secondary" id="btnBackTitle">↺ さいしょから</button>
+    </div>
+
+    <!-- リザルト画面 -->
+    <div class="overlay hidden" id="resultOverlay">
+      <div class="title-text">🏁 ゴール！</div>
+      <div class="result-card">
+        <div class="new-record-badge hidden" id="newRecordBadge">👑 しんきろく！</div>
+        <div class="result-stars" id="resultStars">⭐⭐⭐</div>
+        <div class="result-row">
+          <div class="result-row-left">
+            <span class="result-row-icon">🏎️</span>
+            <span>さいこうそく</span>
+          </div>
+          <div class="result-row-val"><span id="resMaxSpeed">0</span></div>
+        </div>
+        <div class="result-row">
+          <div class="result-row-left">
+            <span class="result-row-icon">🛣️</span>
+            <span>はしった きょり</span>
+          </div>
+          <div class="result-row-val"><span id="resDist">0</span>m</div>
+        </div>
+        <div class="result-row">
+          <div class="result-row-left">
+            <span class="result-row-icon">🌀</span>
+            <span>ひやした かいすう</span>
+          </div>
+          <div class="result-row-val"><span id="resCool">0</span></div>
+        </div>
+      </div>
+      <button type="button" class="big-action-btn" id="btnRetry">↺ もういっかい</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 定数・ゲームパラメータ
+      // ==========================================
+      const STATE = {
+        TITLE: 'TITLE',
+        PLAYING: 'PLAYING',
+        PAUSED: 'PAUSED',
+        RESULT: 'RESULT'
+      };
+
+      const MODE = {
+        TIMED: 'TIMED',
+        FREE: 'FREE'
+      };
+
+      const STORAGE_KEY = 'engine_fan_dash_best_v1';
+
+      const GAME_DURATION = 60;
+      const IDLE_RPM = 900;
+      const MAX_RPM = 8000;
+      const REDLINE_RPM = 6500;
+      const MAX_SPEED = 240;
+
+      const GEAR_MAX_SPEEDS = [0, 42, 78, 118, 158, 198, 240];
+
+      const TEMP_MIN = 50;
+      const TEMP_INIT = 60;
+      const TEMP_WARN = 100;
+      const TEMP_OVERHEAT = 120;
+      const TEMP_MAX = 130;
+      const TEMP_RECOVER = 90;
+
+      // ==========================================
+      // DOM 参照
+      // ==========================================
+      const cockpit = document.getElementById('cockpit');
+      const confettiCanvas = document.getElementById('confettiCanvas');
+      const confettiCtx = confettiCanvas.getContext('2d');
+      const fanCanvas = document.getElementById('fanCanvas');
+      const fanCtx = fanCanvas.getContext('2d');
+      const gaugeCanvas = document.getElementById('gaugeCanvas');
+      const gaugeCtx = gaugeCanvas.getContext('2d');
+
+      const fanSection = document.getElementById('fanSection');
+      const gaugeSection = document.getElementById('gaugeSection');
+
+      const timerIcon = document.getElementById('timerIcon');
+      const timerBarWrap = document.getElementById('timerBarWrap');
+      const timerBarFill = document.getElementById('timerBarFill');
+      const timerNum = document.getElementById('timerNum');
+      const voicePill = document.getElementById('voicePill');
+
+      const btnMute = document.getElementById('btnMute');
+      const btnPause = document.getElementById('btnPause');
+      const btnFan = document.getElementById('btnFan');
+      const btnAccel = document.getElementById('btnAccel');
+      const btnStart = document.getElementById('btnStart');
+      const btnMode60 = document.getElementById('btnMode60');
+      const btnModeFree = document.getElementById('btnModeFree');
+      const bestBadge = document.getElementById('bestBadge');
+      const bestSpeedText = document.getElementById('bestSpeedText');
+
+      const btnResume = document.getElementById('btnResume');
+      const btnFinishFree = document.getElementById('btnFinishFree');
+      const btnBackTitle = document.getElementById('btnBackTitle');
+      const btnRetry = document.getElementById('btnRetry');
+
+      const titleOverlay = document.getElementById('titleOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const resultOverlay = document.getElementById('resultOverlay');
+
+      const newRecordBadge = document.getElementById('newRecordBadge');
+      const resultStars = document.getElementById('resultStars');
+      const resMaxSpeed = document.getElementById('resMaxSpeed');
+      const resDist = document.getElementById('resDist');
+      const resCool = document.getElementById('resCool');
+
+      // ==========================================
+      // 互換角丸ヘルパー（古いWebView対策）
+      // ==========================================
+      function drawRoundRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      // ==========================================
+      // ベスト記録保存 (localStorage + try-catch)
+      // ==========================================
+      function loadBestRecord() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { bestSpeed: 0, bestDist: 0 };
+          const parsed = JSON.parse(raw);
+          return {
+            bestSpeed: Number(parsed.bestSpeed) || 0,
+            bestDist: Number(parsed.bestDist) || 0
+          };
+        } catch (_) {
+          return { bestSpeed: 0, bestDist: 0 };
+        }
+      }
+
+      function saveBestRecord(bestSpeed, bestDist) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ bestSpeed, bestDist }));
+        } catch (_) {}
+      }
+
+      let bestRecord = loadBestRecord();
+
+      function refreshBestBadge() {
+        if (bestRecord.bestSpeed > 0) {
+          bestSpeedText.textContent = String(bestRecord.bestSpeed);
+          bestBadge.classList.remove('hidden');
+        } else {
+          bestBadge.classList.add('hidden');
+        }
+      }
+
+      // ==========================================
+      // 音声ガイド (Web Speech API)
+      // ==========================================
+      class SpeechGuide {
+        constructor() {
+          this.muted = false;
+          this.supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+          this.jaVoice = null;
+          this.cooldowns = {};
+          this.pillTimer = null;
+
+          if (this.supported) {
+            this.loadVoices();
+            if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+              window.speechSynthesis.onvoiceschanged = () => this.loadVoices();
+            }
+          }
+        }
+
+        loadVoices() {
+          try {
+            const voices = window.speechSynthesis.getVoices() || [];
+            this.jaVoice =
+              voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('ja')) || null;
+          } catch (_) {
+            this.jaVoice = null;
+          }
+        }
+
+        showPill(text) {
+          voicePill.textContent = '🔊 ' + text;
+          voicePill.classList.add('visible');
+          if (this.pillTimer) clearTimeout(this.pillTimer);
+          this.pillTimer = setTimeout(() => {
+            voicePill.classList.remove('visible');
+          }, 3400);
+        }
+
+        speak(text, key, { priority = 'normal', cooldownMs = 6000 } = {}) {
+          const now = performance.now();
+          if (key && this.cooldowns[key] && now - this.cooldowns[key] < cooldownMs) {
+            return;
+          }
+          if (key) this.cooldowns[key] = now;
+
+          this.showPill(text);
+          if (this.muted || !this.supported) return;
+
+          try {
+            if (priority === 'high') {
+              window.speechSynthesis.cancel();
+            } else if (window.speechSynthesis.speaking) {
+              return;
+            }
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'ja-JP';
+            u.pitch = 1.12;
+            u.rate = 1.0;
+            u.volume = 1.0;
+            if (this.jaVoice) u.voice = this.jaVoice;
+            window.speechSynthesis.speak(u);
+          } catch (_) {}
+        }
+
+        stop() {
+          if (this.supported) {
+            try {
+              window.speechSynthesis.cancel();
+            } catch (_) {}
+          }
+        }
+
+        setMuted(muted) {
+          this.muted = muted;
+          if (muted) this.stop();
+        }
+      }
+
+      // ==========================================
+      // シンセ効果音 (Web Audio API)
+      // ==========================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.initialized = false;
+          this.masterGain = null;
+          this.noiseBuffer = null;
+
+          this.engOsc1 = null;
+          this.engOsc2 = null;
+          this.engFilter = null;
+          this.engGain = null;
+
+          this.fanSource = null;
+          this.fanFilter = null;
+          this.fanGain = null;
+        }
+
+        init() {
+          if (this.initialized) {
+            this.resume();
+            return;
+          }
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.muted ? 0 : 0.72;
+            this.masterGain.connect(this.ctx.destination);
+
+            this.engOsc1 = this.ctx.createOscillator();
+            this.engOsc1.type = 'sawtooth';
+            this.engOsc1.frequency.value = 50;
+
+            this.engOsc2 = this.ctx.createOscillator();
+            this.engOsc2.type = 'triangle';
+            this.engOsc2.frequency.value = 100;
+
+            this.engFilter = this.ctx.createBiquadFilter();
+            this.engFilter.type = 'lowpass';
+            this.engFilter.frequency.value = 260;
+            this.engFilter.Q.value = 2.1;
+
+            this.engGain = this.ctx.createGain();
+            this.engGain.gain.value = 0.0;
+
+            this.engOsc1.connect(this.engFilter);
+            this.engOsc2.connect(this.engFilter);
+            this.engFilter.connect(this.engGain);
+            this.engGain.connect(this.masterGain);
+
+            this.engOsc1.start();
+            this.engOsc2.start();
+
+            const bufferSize = this.ctx.sampleRate * 2;
+            this.noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = this.noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = Math.random() * 2 - 1;
+            }
+
+            this.fanSource = this.ctx.createBufferSource();
+            this.fanSource.buffer = this.noiseBuffer;
+            this.fanSource.loop = true;
+
+            this.fanFilter = this.ctx.createBiquadFilter();
+            this.fanFilter.type = 'bandpass';
+            this.fanFilter.frequency.value = 240;
+            this.fanFilter.Q.value = 1.6;
+
+            this.fanGain = this.ctx.createGain();
+            this.fanGain.gain.value = 0.0;
+
+            this.fanSource.connect(this.fanFilter);
+            this.fanFilter.connect(this.fanGain);
+            this.fanGain.connect(this.masterGain);
+            this.fanSource.start();
+
+            this.initialized = true;
+          } catch (_) {
+            this.initialized = false;
+          }
+        }
+
+        resume() {
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        setMuted(muted) {
+          this.muted = muted;
+          if (!muted) this.resume();
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.72, this.ctx.currentTime, 0.03);
+          }
+        }
+
+        updateContinuous(active, rpm, fanSpeed, isAccel) {
+          if (!this.initialized || !this.ctx) return;
+          const t = this.ctx.currentTime;
+          if (!active) {
+            this.engGain.gain.setTargetAtTime(0, t, 0.06);
+            this.fanGain.gain.setTargetAtTime(0, t, 0.06);
+            return;
+          }
+
+          const rpmRatio = Math.max(0, Math.min(1, (rpm - IDLE_RPM) / (MAX_RPM - IDLE_RPM)));
+          const baseFreq = 46 + rpmRatio * 185;
+          this.engOsc1.frequency.setTargetAtTime(baseFreq, t, 0.04);
+          this.engOsc2.frequency.setTargetAtTime(baseFreq * 2.01, t, 0.04);
+          this.engFilter.frequency.setTargetAtTime(220 + rpmRatio * 1300 + (isAccel ? 280 : 0), t, 0.05);
+          this.engGain.gain.setTargetAtTime(0.08 + rpmRatio * 0.12 + (isAccel ? 0.045 : 0), t, 0.05);
+
+          const clampedFan = Math.max(0, Math.min(1.4, fanSpeed));
+          const fanFreq = 200 + clampedFan * 1050;
+          this.fanFilter.frequency.setTargetAtTime(fanFreq, t, 0.05);
+          this.fanGain.gain.setTargetAtTime(Math.min(0.32, clampedFan * 0.24), t, 0.05);
+        }
+
+        playBeep(freq, duration, type = 'sine', volume = 0.18) {
+          if (!this.initialized || !this.ctx || this.muted) return;
+          try {
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(volume, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(t);
+            osc.stop(t + duration);
+          } catch (_) {}
+        }
+
+        playEngineStart() {
+          if (!this.initialized || !this.ctx || this.muted) return;
+          try {
+            const t = this.ctx.currentTime;
+            for (let i = 0; i < 3; i++) {
+              const st = t + i * 0.11;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(110, st);
+              osc.frequency.exponentialRampToValueAtTime(165, st + 0.08);
+              gain.gain.setValueAtTime(0.11, st);
+              gain.gain.exponentialRampToValueAtTime(0.005, st + 0.095);
+              osc.connect(gain);
+              gain.connect(this.masterGain);
+              osc.start(st);
+              osc.stop(st + 0.1);
+            }
+            const revStart = t + 0.34;
+            const revOsc = this.ctx.createOscillator();
+            const revFilter = this.ctx.createBiquadFilter();
+            const revGain = this.ctx.createGain();
+            revOsc.type = 'sawtooth';
+            revOsc.frequency.setValueAtTime(65, revStart);
+            revOsc.frequency.exponentialRampToValueAtTime(195, revStart + 0.18);
+            revOsc.frequency.exponentialRampToValueAtTime(75, revStart + 0.55);
+            revFilter.type = 'lowpass';
+            revFilter.frequency.setValueAtTime(950, revStart);
+            revGain.gain.setValueAtTime(0.24, revStart);
+            revGain.gain.exponentialRampToValueAtTime(0.001, revStart + 0.58);
+            revOsc.connect(revFilter);
+            revFilter.connect(revGain);
+            revGain.connect(this.masterGain);
+            revOsc.start(revStart);
+            revOsc.stop(revStart + 0.6);
+          } catch (_) {}
+        }
+
+        playShiftUp(gear) {
+          if (!this.initialized || !this.ctx || this.muted) return;
+          try {
+            const t = this.ctx.currentTime;
+            if (this.noiseBuffer) {
+              const src = this.ctx.createBufferSource();
+              src.buffer = this.noiseBuffer;
+              const filt = this.ctx.createBiquadFilter();
+              filt.type = 'highpass';
+              filt.frequency.setValueAtTime(2200, t);
+              const g = this.ctx.createGain();
+              g.gain.setValueAtTime(0.14, t);
+              g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+              src.connect(filt);
+              filt.connect(g);
+              g.connect(this.masterGain);
+              src.start(t);
+              src.stop(t + 0.13);
+            }
+            this.playBeep(480 + gear * 55, 0.09, 'triangle', 0.14);
+          } catch (_) {}
+        }
+
+        playFanWhoosh() {
+          if (!this.initialized || !this.ctx || this.muted || !this.noiseBuffer) return;
+          try {
+            const t = this.ctx.currentTime;
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const filt = this.ctx.createBiquadFilter();
+            filt.type = 'bandpass';
+            filt.frequency.setValueAtTime(420, t);
+            filt.frequency.exponentialRampToValueAtTime(1400, t + 0.18);
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0.18, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+            src.connect(filt);
+            filt.connect(g);
+            g.connect(this.masterGain);
+            src.start(t);
+            src.stop(t + 0.24);
+          } catch (_) {}
+        }
+
+        playCoolSuccess() {
+          this.playBeep(523.25, 0.14, 'triangle', 0.22);
+          setTimeout(() => this.playBeep(659.25, 0.14, 'triangle', 0.22), 90);
+          setTimeout(() => this.playBeep(783.99, 0.24, 'triangle', 0.24), 180);
+        }
+
+        playGoalFanfare(isNewRecord) {
+          const notes = isNewRecord
+            ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+            : [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            setTimeout(() => this.playBeep(n, 0.28, 'triangle', 0.23), idx * 105);
+          });
+        }
+      }
+
+      const speech = new SpeechGuide();
+      const sound = new SoundEngine();
+
+      // ==========================================
+      // パーティクル＆フローティングテキスト管理
+      // ==========================================
+      const steamParticles = [];
+      const coolParticles = [];
+      const confettiParticles = [];
+      const floatingTexts = [];
+
+      function spawnSteam(x, y, intense) {
+        if (steamParticles.length > 55) return;
+        steamParticles.push({
+          x: x + (Math.random() - 0.5) * 90,
+          y: y + (Math.random() - 0.5) * 30,
+          vx: (Math.random() - 0.5) * 26,
+          vy: -(32 + Math.random() * (intense ? 55 : 28)),
+          r: 8 + Math.random() * (intense ? 14 : 9),
+          alpha: intense ? 0.58 : 0.36,
+          life: 0,
+          maxLife: 0.9 + Math.random() * 0.7
+        });
+      }
+
+      function spawnCoolParticle(cx, cy, radius, speedFactor) {
+        if (coolParticles.length > 65) return;
+        const angle = Math.random() * Math.PI * 2;
+        const dist = radius * (0.25 + Math.random() * 0.7);
+        const speed = 75 + speedFactor * 140 + Math.random() * 50;
+        coolParticles.push({
+          x: cx + Math.cos(angle) * dist,
+          y: cy + Math.sin(angle) * dist,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed * 0.65,
+          len: 8 + Math.random() * 14,
+          alpha: 0.75,
+          life: 0,
+          maxLife: 0.35 + Math.random() * 0.3
+        });
+      }
+
+      function spawnFloatingText(text, xRatio, yRatio, color) {
+        if (floatingTexts.length > 12) floatingTexts.shift();
+        floatingTexts.push({
+          text,
+          xRatio,
+          yRatio,
+          dy: 0,
+          color: color || '#38bdf8',
+          life: 0,
+          maxLife: 1.15
+        });
+      }
+
+      function spawnConfettiBurst() {
+        confettiParticles.length = 0;
+        const colors = ['#38bdf8', '#22c55e', '#facc15', '#f43f5e', '#a855f7', '#fb923c'];
+        const w = cockpit.clientWidth || 360;
+        for (let i = 0; i < 85; i++) {
+          confettiParticles.push({
+            x: Math.random() * w,
+            y: -20 - Math.random() * 260,
+            vx: (Math.random() - 0.5) * 70,
+            vy: 90 + Math.random() * 140,
+            size: 6 + Math.random() * 7,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 8,
+            color: colors[i % colors.length]
+          });
+        }
+      }
+
+      // ==========================================
+      // ゲーム状態変数
+      // ==========================================
+      let gameState = STATE.TITLE;
+      let gameMode = MODE.TIMED;
+      let rafId = null;
+      let lastTime = 0;
+      let lastStartClick = 0;
+
+      const activeAccelPointers = new Set();
+      const activeFanPointers = new Set();
+      const keysPressed = { accel: false, fan: false };
+
+      function clearAllInputs() {
+        activeAccelPointers.clear();
+        activeFanPointers.clear();
+        keysPressed.accel = false;
+        keysPressed.fan = false;
+        syncButtonVisuals();
+      }
+
+      function isAccelPressed() {
+        return activeAccelPointers.size > 0 || keysPressed.accel;
+      }
+
+      function isFanPressed() {
+        return activeFanPointers.size > 0 || keysPressed.fan;
+      }
+
+      const car = {
+        rpm: IDLE_RPM,
+        speed: 0,
+        gear: 1,
+        temp: TEMP_INIT,
+        overheated: false,
+        wasHotForCount: false,
+        fanSpeed: 0.15,
+        fanImpulse: 0,
+        fanAngle: 0,
+        distance: 0,
+        maxSpeed: 0,
+        coolCount: 0,
+        timeLeft: GAME_DURATION,
+        warnBeepTimer: 0,
+        spokenTenSec: false,
+        spokenFiveSec: false,
+        spokenFirstShift: false,
+        shiftFlash: 0,
+        shakeTime: 0,
+        shakeMag: 0,
+        lastMilestoneSpeed: 0
+      };
+
+      function triggerShake(magnitude, duration) {
+        car.shakeMag = Math.max(car.shakeMag, magnitude);
+        car.shakeTime = Math.max(car.shakeTime, duration);
+      }
+
+      function resetCarState() {
+        car.rpm = IDLE_RPM;
+        car.speed = 0;
+        car.gear = 1;
+        car.temp = TEMP_INIT;
+        car.overheated = false;
+        car.wasHotForCount = false;
+        car.fanSpeed = 0.15;
+        car.fanImpulse = 0;
+        car.distance = 0;
+        car.maxSpeed = 0;
+        car.coolCount = 0;
+        car.timeLeft = GAME_DURATION;
+        car.warnBeepTimer = 0;
+        car.spokenTenSec = false;
+        car.spokenFiveSec = false;
+        car.spokenFirstShift = false;
+        car.shiftFlash = 0;
+        car.shakeTime = 0;
+        car.shakeMag = 0;
+        car.lastMilestoneSpeed = 0;
+        steamParticles.length = 0;
+        coolParticles.length = 0;
+        floatingTexts.length = 0;
+        confettiParticles.length = 0;
+        cockpit.style.transform = '';
+        clearAllInputs();
+        syncHudMode();
+      }
+
+      function syncHudMode() {
+        if (gameMode === MODE.FREE) {
+          timerIcon.textContent = '∞';
+          timerBarWrap.style.display = 'none';
+          timerNum.textContent = 'ずっと';
+          btnFinishFree.classList.remove('hidden');
+        } else {
+          timerIcon.textContent = '⏱️';
+          timerBarWrap.style.display = '';
+          timerNum.textContent = String(Math.ceil(car.timeLeft));
+          timerBarFill.style.width = (car.timeLeft / GAME_DURATION) * 100 + '%';
+          btnFinishFree.classList.add('hidden');
+        }
+      }
+
+      function syncButtonVisuals() {
+        const accelOn = gameState === STATE.PLAYING && isAccelPressed();
+        const fanOn = gameState === STATE.PLAYING && isFanPressed();
+        btnAccel.classList.toggle('active', accelOn);
+        btnFan.classList.toggle('active', fanOn);
+        btnFan.classList.toggle('urgent', gameState === STATE.PLAYING && car.temp >= TEMP_WARN);
+        btnAccel.classList.toggle('overheat-hint', gameState === STATE.PLAYING && car.overheated);
+      }
+
+      // ==========================================
+      // 画面遷移
+      // ==========================================
+      function setGameState(next) {
+        gameState = next;
+        titleOverlay.classList.toggle('hidden', next !== STATE.TITLE);
+        pauseOverlay.classList.toggle('hidden', next !== STATE.PAUSED);
+        resultOverlay.classList.toggle('hidden', next !== STATE.RESULT);
+        btnPause.style.visibility = next === STATE.PLAYING || next === STATE.PAUSED ? 'visible' : 'hidden';
+
+        if (next === STATE.TITLE) {
+          refreshBestBadge();
+          confettiParticles.length = 0;
+          cockpit.style.transform = '';
+        }
+
+        if (next !== STATE.PLAYING) {
+          clearAllInputs();
+        } else {
+          syncButtonVisuals();
+        }
+      }
+
+      function startGame() {
+        const now = performance.now();
+        if (now - lastStartClick < 450) return;
+        lastStartClick = now;
+
+        sound.init();
+        resetCarState();
+        setGameState(STATE.PLAYING);
+        sound.playEngineStart();
+
+        if (gameMode === MODE.FREE) {
+          speech.speak('ずっと あそべる モードだよ！ すきなだけ アクセルと ファンを うごかしてね！', 'start_free', {
+            priority: 'high',
+            cooldownMs: 1000
+          });
+        } else {
+          speech.speak('エンジン スタート！ アクセルを おして はしろう！', 'start', {
+            priority: 'high',
+            cooldownMs: 1000
+          });
+        }
+      }
+
+      function finishGame() {
+        if (gameState === STATE.RESULT) return;
+        setGameState(STATE.RESULT);
+        sound.updateContinuous(false, IDLE_RPM, 0, false);
+
+        const maxSpd = Math.round(car.maxSpeed);
+        const distM = Math.round(car.distance);
+        resMaxSpeed.textContent = String(maxSpd);
+        resDist.textContent = String(distM);
+        resCool.textContent = String(car.coolCount);
+
+        const isNewRecord = maxSpd > 0 && maxSpd > bestRecord.bestSpeed;
+        if (isNewRecord || distM > bestRecord.bestDist) {
+          bestRecord = {
+            bestSpeed: Math.max(bestRecord.bestSpeed, maxSpd),
+            bestDist: Math.max(bestRecord.bestDist, distM)
+          };
+          saveBestRecord(bestRecord.bestSpeed, bestRecord.bestDist);
+        }
+        newRecordBadge.classList.toggle('hidden', !isNewRecord);
+
+        let stars = '⭐';
+        if (maxSpd >= 160 || distM >= 1500) stars = '⭐⭐⭐';
+        else if (maxSpd >= 90 || distM >= 700) stars = '⭐⭐';
+        resultStars.textContent = stars;
+
+        spawnConfettiBurst();
+        sound.playGoalFanfare(isNewRecord);
+
+        if (isNewRecord) {
+          speech.speak(
+            'ゴール！ さいこうそく ' + maxSpd + 'キロ！ しんきろく だよ！ すごいね！',
+            'goal_rec',
+            { priority: 'high', cooldownMs: 1000 }
+          );
+        } else {
+          speech.speak(
+            'ゴール！ さいこうそく ' + maxSpd + 'キロ！ すごく じょうずだったよ！',
+            'goal',
+            { priority: 'high', cooldownMs: 1000 }
+          );
+        }
+      }
+
+      // ==========================================
+      // Canvas リサイズ対応
+      // ==========================================
+      let fanW = 300, fanH = 180;
+      let gaugeW = 300, gaugeH = 260;
+      let confW = 360, confH = 640;
+
+      function resizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const fRect = fanSection.getBoundingClientRect();
+        fanW = Math.max(100, fRect.width);
+        fanH = Math.max(80, fRect.height);
+        fanCanvas.width = Math.round(fanW * dpr);
+        fanCanvas.height = Math.round(fanH * dpr);
+        fanCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const gRect = gaugeSection.getBoundingClientRect();
+        gaugeW = Math.max(100, gRect.width);
+        gaugeH = Math.max(120, gRect.height);
+        gaugeCanvas.width = Math.round(gaugeW * dpr);
+        gaugeCanvas.height = Math.round(gaugeH * dpr);
+        gaugeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const cRect = cockpit.getBoundingClientRect();
+        confW = Math.max(100, cRect.width);
+        confH = Math.max(200, cRect.height);
+        confettiCanvas.width = Math.round(confW * dpr);
+        confettiCanvas.height = Math.round(confH * dpr);
+        confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      // ==========================================
+      // コア物理・パーティクル更新
+      // ==========================================
+      function updateParticles(dt) {
+        for (let i = steamParticles.length - 1; i >= 0; i--) {
+          const p = steamParticles[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            steamParticles.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.r += 14 * dt;
+        }
+
+        for (let i = coolParticles.length - 1; i >= 0; i--) {
+          const p = coolParticles[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            coolParticles.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const f = floatingTexts[i];
+          f.life += dt;
+          if (f.life >= f.maxLife) {
+            floatingTexts.splice(i, 1);
+            continue;
+          }
+          f.dy -= 34 * dt;
+        }
+
+        if (gameState === STATE.RESULT && confettiParticles.length > 0) {
+          for (let i = 0; i < confettiParticles.length; i++) {
+            const c = confettiParticles[i];
+            c.x += c.vx * dt;
+            c.y += c.vy * dt;
+            c.rot += c.vRot * dt;
+            if (c.y > confH + 20) {
+              c.y = -15;
+              c.x = Math.random() * confW;
+            }
+          }
+        }
+      }
+
+      function updatePhysics(dt) {
+        if (car.fanImpulse > 0) {
+          car.fanImpulse = Math.max(0, car.fanImpulse - dt * 0.75);
+        }
+
+        if (gameState === STATE.TITLE) {
+          const effectiveFan = Math.min(1.2, 0.15 + car.fanImpulse);
+          car.fanAngle += dt * (2.5 + effectiveFan * 32);
+          car.rpm = IDLE_RPM + Math.sin(performance.now() * 0.005) * 60;
+          if (car.fanImpulse > 0.2 && Math.random() < dt * 28) {
+            const rad = Math.min(fanW * 0.34, fanH * 0.41);
+            spawnCoolParticle(fanW * 0.5, fanH * 0.56, rad, effectiveFan);
+          }
+          updateParticles(dt);
+          sound.updateContinuous(false, IDLE_RPM, 0, false);
+          return;
+        }
+
+        if (gameState !== STATE.PLAYING) {
+          updateParticles(dt);
+          sound.updateContinuous(false, IDLE_RPM, 0, false);
+          cockpit.style.transform = '';
+          return;
+        }
+
+        const accel = isAccelPressed();
+        const fanOn = isFanPressed();
+
+        if (gameMode === MODE.TIMED) {
+          car.timeLeft = Math.max(0, car.timeLeft - dt);
+          const secDisplay = Math.ceil(car.timeLeft);
+          timerNum.textContent = String(secDisplay);
+          timerBarFill.style.width = (car.timeLeft / GAME_DURATION) * 100 + '%';
+          if (car.timeLeft <= 10) {
+            timerBarFill.style.background = 'linear-gradient(90deg, #ef4444, #f59e0b)';
+          } else {
+            timerBarFill.style.background = 'linear-gradient(90deg, #38bdf8, #22c55e)';
+          }
+
+          if (car.timeLeft <= 10.0 && !car.spokenTenSec && car.timeLeft > 5.5) {
+            car.spokenTenSec = true;
+            speech.speak('もうすぐ ゴール！ さいごまで がんばろう！', 'ten_sec', {
+              priority: 'normal',
+              cooldownMs: 8000
+            });
+          }
+
+          if (car.timeLeft <= 5.0 && !car.spokenFiveSec && car.timeLeft > 0) {
+            car.spokenFiveSec = true;
+            speech.speak('あと 5びょう！', 'five_sec', {
+              priority: 'high',
+              cooldownMs: 5000
+            });
+          }
+
+          if (car.timeLeft <= 0) {
+            finishGame();
+            return;
+          }
+        }
+
+        const targetFan = fanOn ? 1.0 : 0.15;
+        const fanRate = fanOn ? dt / 0.55 : dt / 1.75;
+        car.fanSpeed += (targetFan - car.fanSpeed) * Math.min(1, fanRate * 3.0);
+        const totalFan = Math.min(1.35, car.fanSpeed + car.fanImpulse);
+        car.fanAngle += dt * (2.5 + totalFan * 35);
+
+        if (totalFan > 0.35 && Math.random() < dt * (totalFan * 48)) {
+          const rad = Math.min(fanW * 0.34, fanH * 0.41);
+          spawnCoolParticle(fanW * 0.5, fanH * 0.56, rad, totalFan);
+        }
+
+        const speedLimit = car.overheated ? 40 : MAX_SPEED;
+        if (accel) {
+          const gearAccel = Math.max(18, 48 - car.gear * 4.2);
+          if (car.speed < speedLimit) {
+            car.speed = Math.min(speedLimit, car.speed + gearAccel * dt);
+          } else {
+            car.speed = Math.max(speedLimit, car.speed - 36 * dt);
+          }
+        } else {
+          const drag = 14 + car.speed * 0.14;
+          car.speed = Math.max(0, car.speed - drag * dt);
+        }
+
+        let nextGear = 1;
+        for (let g = 1; g <= 6; g++) {
+          if (car.speed <= GEAR_MAX_SPEEDS[g] || g === 6) {
+            nextGear = g;
+            break;
+          }
+        }
+        if (nextGear > car.gear) {
+          car.gear = nextGear;
+          car.shiftFlash = 0.4;
+          triggerShake(2.8, 0.14);
+          sound.playShiftUp(car.gear);
+          spawnFloatingText('⬆️ ' + car.gear + 'そく', 0.255, 0.22, '#4ade80');
+          if (!car.spokenFirstShift && car.gear >= 3) {
+            car.spokenFirstShift = true;
+            speech.speak('はやいね！ どんどん かそく しよう！', 'fast', {
+              priority: 'normal',
+              cooldownMs: 12000
+            });
+          }
+        } else if (nextGear < car.gear && car.speed < GEAR_MAX_SPEEDS[car.gear - 1] - 4) {
+          car.gear = nextGear;
+        }
+
+        const gearMinSpd = car.gear === 1 ? 0 : GEAR_MAX_SPEEDS[car.gear - 1] - 12;
+        const gearMaxSpd = GEAR_MAX_SPEEDS[car.gear];
+        const ratioInGear = Math.max(
+          0,
+          Math.min(1, (car.speed - gearMinSpd) / Math.max(1, gearMaxSpd - gearMinSpd))
+        );
+        let targetRpm = IDLE_RPM + ratioInGear * (6900 - IDLE_RPM);
+        if (accel && car.speed >= MAX_SPEED - 1) {
+          targetRpm = 7450 + Math.sin(performance.now() * 0.04) * 190;
+        } else if (accel) {
+          targetRpm += 350;
+        }
+        car.rpm += (targetRpm - car.rpm) * Math.min(1, dt * 11);
+        car.rpm = Math.max(IDLE_RPM, Math.min(MAX_RPM, car.rpm));
+
+        car.distance += (car.speed / 3.6) * dt;
+        if (car.speed > car.maxSpeed) {
+          car.maxSpeed = car.speed;
+          const milestone = Math.floor(car.maxSpeed / 60) * 60;
+          if (milestone >= 120 && milestone > car.lastMilestoneSpeed) {
+            car.lastMilestoneSpeed = milestone;
+            triggerShake(3.2, 0.18);
+            spawnFloatingText('🔥 ' + milestone + '!', 0.745, 0.22, '#facc15');
+          }
+        }
+
+        const heatFromEngine = (car.rpm / MAX_RPM) * 14.5 + (accel && car.rpm > REDLINE_RPM ? 6.0 : 0);
+        const naturalCool = 2.4 + (car.speed / MAX_SPEED) * 1.8;
+        const fanCool = totalFan * 28.5;
+
+        car.temp += (heatFromEngine - naturalCool - fanCool) * dt;
+        car.temp = Math.max(TEMP_MIN, Math.min(TEMP_MAX, car.temp));
+
+        if (car.temp >= 95) {
+          const steamRate = car.overheated ? 28 : 11;
+          if (Math.random() < dt * steamRate) {
+            spawnSteam(fanW * 0.5, fanH * 0.62, car.overheated);
+          }
+        }
+
+        if (car.temp >= TEMP_WARN) {
+          car.wasHotForCount = true;
+          car.warnBeepTimer -= dt;
+          if (car.warnBeepTimer <= 0) {
+            sound.playBeep(880, 0.08, 'sine', 0.12);
+            car.warnBeepTimer = car.overheated ? 0.45 : 0.9;
+          }
+          if (!car.overheated) {
+            speech.speak('エンジンが あつくなってきたよ！ ファンを まわして ひやそう！', 'warn_hot', {
+              priority: 'normal',
+              cooldownMs: 8500
+            });
+          }
+        }
+
+        if (!car.overheated && car.temp >= TEMP_OVERHEAT) {
+          car.overheated = true;
+          triggerShake(4.5, 0.28);
+          spawnFloatingText('♨️ あつい！', 0.5, 0.58, '#ef4444');
+          speech.speak('あっつーい！ ファンを ながおし して ひやしてね！', 'overheat', {
+            priority: 'high',
+            cooldownMs: 7000
+          });
+        } else if (car.overheated && car.temp <= TEMP_RECOVER) {
+          car.overheated = false;
+          sound.playCoolSuccess();
+          spawnFloatingText('❄️ ひえた！', 0.5, 0.58, '#38bdf8');
+          speech.speak('ひえたよ！ また はしれるよ！', 'recovered', {
+            priority: 'high',
+            cooldownMs: 4000
+          });
+        }
+
+        if (car.wasHotForCount && car.temp <= 80) {
+          car.wasHotForCount = false;
+          car.coolCount += 1;
+          if (!car.overheated) {
+            sound.playCoolSuccess();
+            spawnFloatingText('❄️ ナイス！', 0.5, 0.58, '#38bdf8');
+            speech.speak('すずしくなったよ！ ナイス クーリング！', 'cool_ok', {
+              priority: 'normal',
+              cooldownMs: 6500
+            });
+          }
+        }
+
+        if (car.shiftFlash > 0) car.shiftFlash = Math.max(0, car.shiftFlash - dt);
+
+        if (car.shakeTime > 0) {
+          car.shakeTime = Math.max(0, car.shakeTime - dt);
+          const sx = (Math.random() - 0.5) * 2 * car.shakeMag;
+          const sy = (Math.random() - 0.5) * 2 * car.shakeMag;
+          cockpit.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)';
+          if (car.shakeTime <= 0) {
+            car.shakeMag = 0;
+            cockpit.style.transform = '';
+          }
+        }
+
+        updateParticles(dt);
+        syncButtonVisuals();
+        sound.updateContinuous(true, car.rpm, totalFan, accel);
+      }
+
+      // ==========================================
+      // 描画：ラジエーター＆7枚羽根冷却ファン
+      // ==========================================
+      function drawFanSection() {
+        const ctx = fanCtx;
+        const w = fanW;
+        const h = fanH;
+        ctx.clearRect(0, 0, w, h);
+
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+        bgGrad.addColorStop(0, '#121824');
+        bgGrad.addColorStop(0.5, '#1a2333');
+        bgGrad.addColorStop(1, '#0d121c');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 2;
+        for (let y = 8; y < h; y += 7) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        if (car.temp >= TEMP_WARN) {
+          const heatAlpha = Math.min(0.48, ((car.temp - TEMP_WARN) / 30) * 0.48);
+          const heatGrad = ctx.createRadialGradient(w * 0.5, h * 0.55, 10, w * 0.5, h * 0.55, h * 0.9);
+          heatGrad.addColorStop(0, 'rgba(239, 68, 68, ' + heatAlpha + ')');
+          heatGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = heatGrad;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        const cx = w * 0.5;
+        const cy = h * 0.56;
+        const radius = Math.min(w * 0.34, h * 0.41);
+        const totalFan = Math.min(1.35, car.fanSpeed + car.fanImpulse);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius + 9, 0, Math.PI * 2);
+        const bezelGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+        bezelGrad.addColorStop(0, '#475569');
+        bezelGrad.addColorStop(0.5, '#1e293b');
+        bezelGrad.addColorStop(1, '#64748b');
+        ctx.fillStyle = bezelGrad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius + 2, 0, Math.PI * 2);
+        ctx.fillStyle = '#070a10';
+        ctx.fill();
+
+        if (totalFan > 0.4) {
+          const blurAlpha = Math.min(0.55, (totalFan - 0.4) * 0.48);
+          const blurGrad = ctx.createRadialGradient(cx, cy, radius * 0.25, cx, cy, radius);
+          blurGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+          blurGrad.addColorStop(0.7, 'rgba(56, 189, 248, ' + blurAlpha + ')');
+          blurGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fillStyle = blurGrad;
+          ctx.fill();
+        }
+
+        ctx.translate(cx, cy);
+        ctx.rotate(car.fanAngle);
+        const bladeCount = 7;
+        for (let i = 0; i < bladeCount; i++) {
+          ctx.save();
+          ctx.rotate((i * Math.PI * 2) / bladeCount);
+          const bladeGrad = ctx.createLinearGradient(0, -radius * 0.2, radius * 0.3, -radius);
+          bladeGrad.addColorStop(0, '#334155');
+          bladeGrad.addColorStop(0.55, '#64748b');
+          bladeGrad.addColorStop(1, '#94a3b8');
+
+          ctx.beginPath();
+          ctx.moveTo(-4, -radius * 0.22);
+          ctx.quadraticCurveTo(-radius * 0.34, -radius * 0.62, -radius * 0.08, -radius * 0.94);
+          ctx.quadraticCurveTo(radius * 0.18, -radius * 0.98, radius * 0.28, -radius * 0.72);
+          ctx.quadraticCurveTo(radius * 0.24, -radius * 0.42, 7, -radius * 0.22);
+          ctx.closePath();
+          ctx.fillStyle = bladeGrad;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const hubR = radius * 0.25;
+        const hubGrad = ctx.createRadialGradient(-hubR * 0.3, -hubR * 0.3, 2, 0, 0, hubR);
+        hubGrad.addColorStop(0, '#cbd5e1');
+        hubGrad.addColorStop(0.6, '#475569');
+        hubGrad.addColorStop(1, '#1e293b');
+        ctx.beginPath();
+        ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+        ctx.fillStyle = hubGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        for (let b = 0; b < 3; b++) {
+          const ba = (b * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.arc(Math.cos(ba) * hubR * 0.56, Math.sin(ba) * hubR * 0.56, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#0f172a';
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+        ctx.lineWidth = 1.5;
+        [0.45, 0.72, 0.98].forEach((ratio) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius * ratio, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        for (let s = 0; s < 4; s++) {
+          const sa = (s * Math.PI) / 2 + Math.PI / 4;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(sa) * radius * 0.28, cy + Math.sin(sa) * radius * 0.28);
+          ctx.lineTo(cx + Math.cos(sa) * (radius + 6), cy + Math.sin(sa) * (radius + 6));
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        for (let i = 0; i < steamParticles.length; i++) {
+          const p = steamParticles[i];
+          const a = p.alpha * (1 - p.life / p.maxLife);
+          const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r);
+          g.addColorStop(0, 'rgba(241, 245, 249, ' + a.toFixed(3) + ')');
+          g.addColorStop(1, 'rgba(241, 245, 249, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < coolParticles.length; i++) {
+          const p = coolParticles[i];
+          const a = p.alpha * (1 - p.life / p.maxLife);
+          const mag = Math.hypot(p.vx, p.vy) || 1;
+          ctx.strokeStyle = 'rgba(125, 211, 252, ' + a.toFixed(3) + ')';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - (p.vx / mag) * p.len, p.y - (p.vy / mag) * p.len);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        if (totalFan > 0.35) {
+          const t = performance.now() * 0.008;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56, 189, 248, ' + Math.min(0.75, totalFan * 0.58) + ')';
+          ctx.lineWidth = 2.5;
+          ctx.lineCap = 'round';
+          for (let k = 0; k < 6; k++) {
+            const side = k % 2 === 0 ? -1 : 1;
+            const offset = ((t + k * 0.37) % 1);
+            const sx = cx + side * (radius + 14 + offset * 48);
+            const sy = cy + (Math.floor(k / 2) - 1) * (radius * 0.55);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + side * 22, sy);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      // ==========================================
+      // 描画：コックピット3連アナログ計器盤＋シフトLED
+      // ==========================================
+      function drawAnalogMeter(ctx, cx, cy, r, opts) {
+        const {
+          minVal,
+          maxVal,
+          value,
+          majorSteps,
+          minorPerMajor,
+          redStart,
+          labelFormatter,
+          accentColor,
+          jitter = 0
+        } = opts;
+
+        const startAngle = Math.PI * 0.75;
+        const endAngle = Math.PI * 2.25;
+        const sweep = endAngle - startAngle;
+
+        ctx.save();
+        const bezelGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+        bezelGrad.addColorStop(0, '#64748b');
+        bezelGrad.addColorStop(0.5, '#1e293b');
+        bezelGrad.addColorStop(1, '#475569');
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
+        ctx.fillStyle = bezelGrad;
+        ctx.fill();
+
+        const faceGrad = ctx.createRadialGradient(cx, cy - r * 0.25, r * 0.1, cx, cy, r);
+        faceGrad.addColorStop(0, '#182234');
+        faceGrad.addColorStop(1, '#0b0f17');
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = faceGrad;
+        ctx.fill();
+
+        if (typeof redStart === 'number') {
+          const redRatio = (redStart - minVal) / (maxVal - minVal);
+          const redAngle = startAngle + redRatio * sweep;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 0.84, redAngle, endAngle);
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+          ctx.lineWidth = Math.max(4, r * 0.085);
+          ctx.stroke();
+        }
+
+        const totalMinor = majorSteps * minorPerMajor;
+        for (let i = 0; i <= totalMinor; i++) {
+          const ratio = i / totalMinor;
+          const angle = startAngle + ratio * sweep;
+          const val = minVal + ratio * (maxVal - minVal);
+          const isMajor = i % minorPerMajor === 0;
+          const isRed = typeof redStart === 'number' && val >= redStart;
+
+          const inner = r * (isMajor ? 0.74 : 0.82);
+          const outer = r * 0.91;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+          ctx.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
+          ctx.strokeStyle = isRed ? '#ef4444' : isMajor ? '#f8fafc' : '#64748b';
+          ctx.lineWidth = isMajor ? 2.4 : 1.2;
+          ctx.stroke();
+
+          if (isMajor && labelFormatter) {
+            const textR = r * 0.58;
+            ctx.fillStyle = isRed ? '#fca5a5' : '#e2e8f0';
+            ctx.font = '800 ' + Math.max(10, Math.round(r * 0.16)) + 'px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(labelFormatter(val), cx + Math.cos(angle) * textR, cy + Math.sin(angle) * textR);
+          }
+        }
+
+        const clamped = Math.max(minVal, Math.min(maxVal, value));
+        const valRatio = (clamped - minVal) / (maxVal - minVal);
+        const needleAngle = startAngle + valRatio * sweep + (Math.random() - 0.5) * jitter;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(needleAngle);
+
+        ctx.shadowColor = accentColor || '#ef4444';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.16, -2.6);
+        ctx.lineTo(r * 0.82, -0.8);
+        ctx.lineTo(r * 0.82, 0.8);
+        ctx.lineTo(-r * 0.16, 2.6);
+        ctx.closePath();
+        ctx.fillStyle = accentColor || '#ef4444';
+        ctx.fill();
+        ctx.restore();
+
+        const capGrad = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, r * 0.13);
+        capGrad.addColorStop(0, '#94a3b8');
+        capGrad.addColorStop(1, '#0f172a');
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.13, 0, Math.PI * 2);
+        ctx.fillStyle = capGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.94, Math.PI * 1.05, Math.PI * 1.75);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = Math.max(3, r * 0.06);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawShiftLights(ctx, cx, y, width) {
+        const leds = 7;
+        const gap = width / (leds - 1);
+        const startX = cx - width / 2;
+        const rpmRatio = Math.max(0, Math.min(1, (car.rpm - 2500) / (7200 - 2500)));
+        const activeCount = Math.round(rpmRatio * leds);
+        const blinkRed = car.rpm >= REDLINE_RPM && Math.floor(performance.now() / 110) % 2 === 0;
+
+        for (let i = 0; i < leds; i++) {
+          const lx = startX + i * gap;
+          const isLit = i < activeCount;
+          let color = '#22c55e';
+          if (i >= 5) color = '#ef4444';
+          else if (i >= 3) color = '#facc15';
+
+          ctx.beginPath();
+          ctx.arc(lx, y, 4.2, 0, Math.PI * 2);
+          if (isLit && !(i >= 5 && blinkRed)) {
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 9;
+          } else {
+            ctx.fillStyle = '#1e293b';
+            ctx.shadowBlur = 0;
+          }
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+
+      function drawGaugeSection() {
+        const ctx = gaugeCtx;
+        const w = gaugeW;
+        const h = gaugeH;
+        ctx.clearRect(0, 0, w, h);
+
+        const bigR = Math.min(w * 0.215, h * 0.34);
+        const topY = h * 0.43;
+        const tachoX = w * 0.255;
+        const speedX = w * 0.745;
+
+        const subR = Math.min(w * 0.135, h * 0.21);
+        const subX = w * 0.5;
+        const subY = h * 0.765;
+
+        drawShiftLights(ctx, w * 0.5, Math.max(12, topY - bigR * 0.88), Math.min(130, w * 0.34));
+
+        const rpmJitter = car.rpm > REDLINE_RPM ? 0.045 : 0.008;
+        drawAnalogMeter(ctx, tachoX, topY, bigR, {
+          minVal: 0,
+          maxVal: 8000,
+          value: car.rpm,
+          majorSteps: 8,
+          minorPerMajor: 2,
+          redStart: 6500,
+          labelFormatter: (v) => String(Math.round(v / 1000)),
+          accentColor: '#ef4444',
+          jitter: rpmJitter
+        });
+
+        const gearBoxW = bigR * 0.48;
+        const gearBoxH = bigR * 0.38;
+        const gearY = topY + bigR * 0.38;
+        ctx.fillStyle = '#070a10';
+        ctx.strokeStyle = car.shiftFlash > 0 ? '#22c55e' : '#38bdf8';
+        ctx.lineWidth = 2;
+        drawRoundRect(ctx, tachoX - gearBoxW / 2, gearY, gearBoxW, gearBoxH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = car.shiftFlash > 0 ? '#4ade80' : '#38bdf8';
+        ctx.font = '900 ' + Math.max(14, Math.round(bigR * 0.27)) + 'px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(car.gear), tachoX, gearY + gearBoxH / 2 + 1);
+
+        drawAnalogMeter(ctx, speedX, topY, bigR, {
+          minVal: 0,
+          maxVal: 240,
+          value: car.speed,
+          majorSteps: 6,
+          minorPerMajor: 4,
+          redStart: 200,
+          labelFormatter: (v) => String(Math.round(v)),
+          accentColor: '#38bdf8',
+          jitter: car.speed > 180 ? 0.02 : 0.004
+        });
+
+        const odoW = bigR * 0.92;
+        const odoH = bigR * 0.32;
+        const odoY = topY + bigR * 0.42;
+        ctx.fillStyle = '#070a10';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.5;
+        drawRoundRect(ctx, speedX - odoW / 2, odoY, odoW, odoH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 ' + Math.max(11, Math.round(bigR * 0.19)) + 'px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(Math.round(car.distance) + 'm', speedX, odoY + odoH / 2 + 1);
+
+        const isWarn = car.temp >= TEMP_WARN;
+        const blinkOn = Math.floor(performance.now() / 220) % 2 === 0;
+        drawAnalogMeter(ctx, subX, subY, subR, {
+          minVal: 50,
+          maxVal: 130,
+          value: car.temp,
+          majorSteps: 4,
+          minorPerMajor: 2,
+          redStart: 100,
+          labelFormatter: null,
+          accentColor: isWarn ? '#ef4444' : '#22c55e',
+          jitter: car.overheated ? 0.06 : 0.005
+        });
+
+        ctx.beginPath();
+        ctx.arc(subX, subY, subR * 0.84, Math.PI * 0.75, Math.PI * 1.15);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.lineWidth = Math.max(3, subR * 0.09);
+        ctx.stroke();
+
+        ctx.font = Math.max(14, Math.round(subR * 0.42)) + 'px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🌡️', subX, subY + subR * 0.48);
+
+        if (isWarn && blinkOn) {
+          ctx.beginPath();
+          ctx.arc(subX, subY - subR * 0.44, Math.max(5, subR * 0.14), 0, Math.PI * 2);
+          ctx.fillStyle = '#ef4444';
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 12;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        for (let i = 0; i < floatingTexts.length; i++) {
+          const f = floatingTexts[i];
+          const alpha = Math.max(0, 1 - f.life / f.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = '900 20px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.strokeStyle = '#070a10';
+          ctx.lineWidth = 4;
+          const fx = w * f.xRatio;
+          const fy = h * f.yRatio + f.dy;
+          ctx.strokeText(f.text, fx, fy);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, fx, fy);
+          ctx.restore();
+        }
+      }
+
+      function drawConfetti() {
+        confettiCtx.clearRect(0, 0, confW, confH);
+        if (gameState !== STATE.RESULT || confettiParticles.length === 0) return;
+
+        for (let i = 0; i < confettiParticles.length; i++) {
+          const c = confettiParticles[i];
+          confettiCtx.save();
+          confettiCtx.translate(c.x, c.y);
+          confettiCtx.rotate(c.rot);
+          confettiCtx.fillStyle = c.color;
+          confettiCtx.fillRect(-c.size / 2, -c.size * 0.35, c.size, c.size * 0.7);
+          confettiCtx.restore();
+        }
+      }
+
+      // ==========================================
+      // メインループ（多重起動防止）
+      // ==========================================
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const rawDt = (timestamp - lastTime) / 1000;
+        lastTime = timestamp;
+        const dt = Math.min(Math.max(rawDt, 0), 0.1);
+
+        updatePhysics(dt);
+        drawFanSection();
+        drawGaugeSection();
+        drawConfetti();
+
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function startLoop() {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        lastTime = 0;
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // ==========================================
+      // イベントリスナー＆エッジケース保護
+      // ==========================================
+      function bindHoldButton(el, pointerSet) {
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          sound.init();
+          if (gameState !== STATE.PLAYING) return;
+          pointerSet.add(e.pointerId);
+          if (el.setPointerCapture) {
+            try { el.setPointerCapture(e.pointerId); } catch (_) {}
+          }
+          syncButtonVisuals();
+        });
+
+        const release = (e) => {
+          pointerSet.delete(e.pointerId);
+          syncButtonVisuals();
+        };
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('lostpointercapture', release);
+      }
+
+      bindHoldButton(btnAccel, activeAccelPointers);
+      bindHoldButton(btnFan, activeFanPointers);
+
+      // 画面外での指離れ保険解放
+      const globalPointerRelease = (e) => {
+        if (activeAccelPointers.has(e.pointerId) || activeFanPointers.has(e.pointerId)) {
+          activeAccelPointers.delete(e.pointerId);
+          activeFanPointers.delete(e.pointerId);
+          syncButtonVisuals();
+        }
+      };
+      window.addEventListener('pointerup', globalPointerRelease);
+      window.addEventListener('pointercancel', globalPointerRelease);
+
+      // スマホ長押しコンテキストメニュー完全抑止
+      window.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
+
+      // バックグラウンド遷移・フォーカス喪失時の安全一時停止＆入力解除
+      function handleAppBackground() {
+        clearAllInputs();
+        speech.stop();
+        sound.updateContinuous(false, IDLE_RPM, 0, false);
+        if (gameState === STATE.PLAYING) {
+          setGameState(STATE.PAUSED);
+        }
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) handleAppBackground();
+      });
+      window.addEventListener('blur', handleAppBackground);
+
+      // ファン本体への直接タッチ回転ギミック
+      let lastFanTouchSound = 0;
+      function boostFanByTouch(e) {
+        if (gameState !== STATE.PLAYING && gameState !== STATE.TITLE) return;
+        e.preventDefault();
+        sound.init();
+        car.fanImpulse = Math.min(1.0, car.fanImpulse + 0.45);
+        const now = performance.now();
+        if (now - lastFanTouchSound > 240) {
+          lastFanTouchSound = now;
+          sound.playFanWhoosh();
+        }
+      }
+
+      fanCanvas.addEventListener('pointerdown', boostFanByTouch);
+      fanCanvas.addEventListener('pointermove', (e) => {
+        if (e.buttons > 0 || e.pointerType === 'touch') {
+          if (gameState !== STATE.PLAYING && gameState !== STATE.TITLE) return;
+          car.fanImpulse = Math.min(1.0, car.fanImpulse + 0.12);
+        }
+      });
+
+      // モード切替
+      btnMode60.addEventListener('click', () => {
+        sound.init();
+        gameMode = MODE.TIMED;
+        btnMode60.classList.add('selected');
+        btnModeFree.classList.remove('selected');
+        sound.playBeep(580, 0.08, 'triangle', 0.16);
+        speech.speak('60びょう チャレンジ！', 'mode_60', { priority: 'high', cooldownMs: 800 });
+        syncHudMode();
+      });
+
+      btnModeFree.addEventListener('click', () => {
+        sound.init();
+        gameMode = MODE.FREE;
+        btnModeFree.classList.add('selected');
+        btnMode60.classList.remove('selected');
+        sound.playBeep(660, 0.08, 'triangle', 0.16);
+        speech.speak('ずっと あそぶ モード！', 'mode_free', { priority: 'high', cooldownMs: 800 });
+        syncHudMode();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          if (gameState === STATE.PLAYING) {
+            sound.init();
+            keysPressed.accel = true;
+            syncButtonVisuals();
+          }
+        } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyF' || e.code === 'ArrowLeft') {
+          e.preventDefault();
+          if (gameState === STATE.PLAYING) {
+            sound.init();
+            keysPressed.fan = true;
+            syncButtonVisuals();
+          }
+        } else if (e.code === 'Escape' || e.code === 'KeyP') {
+          if (gameState === STATE.PLAYING) {
+            speech.stop();
+            setGameState(STATE.PAUSED);
+          } else if (gameState === STATE.PAUSED) {
+            sound.resume();
+            setGameState(STATE.PLAYING);
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          keysPressed.accel = false;
+          syncButtonVisuals();
+        } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyF' || e.code === 'ArrowLeft') {
+          keysPressed.fan = false;
+          syncButtonVisuals();
+        }
+      });
+
+      btnStart.addEventListener('click', () => startGame());
+      btnRetry.addEventListener('click', () => startGame());
+
+      btnPause.addEventListener('click', () => {
+        if (gameState === STATE.PLAYING) {
+          speech.stop();
+          setGameState(STATE.PAUSED);
+        } else if (gameState === STATE.PAUSED) {
+          sound.resume();
+          setGameState(STATE.PLAYING);
+        }
+      });
+
+      btnResume.addEventListener('click', () => {
+        sound.resume();
+        setGameState(STATE.PLAYING);
+      });
+
+      btnFinishFree.addEventListener('click', () => {
+        finishGame();
+      });
+
+      btnBackTitle.addEventListener('click', () => {
+        speech.stop();
+        resetCarState();
+        setGameState(STATE.TITLE);
+      });
+
+      btnMute.addEventListener('click', () => {
+        sound.init();
+        const nextMuted = !sound.muted;
+        sound.setMuted(nextMuted);
+        speech.setMuted(nextMuted);
+        btnMute.textContent = nextMuted ? '🔇' : '🔊';
+      });
+
+      window.addEventListener('resize', () => {
+        resizeCanvases();
+        drawFanSection();
+        drawGaugeSection();
+        drawConfetti();
+      });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+          resizeCanvases();
+        });
+        ro.observe(fanSection);
+        ro.observe(gaugeSection);
+      }
+
+      window.addEventListener('load', () => {
+        resizeCanvases();
+        refreshBestBadge();
+        syncHudMode();
+        setGameState(STATE.TITLE);
+        startLoop();
+      });
+    })();
+  </script>
+</body>
+</html>
