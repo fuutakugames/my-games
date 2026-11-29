@@ -482,4 +482,1357 @@
                     const oldWind = this.windNoiseNode;
                     setTimeout(() => {
                         try {
-                            if (oldMotor) { oldMotor.stop(); o
+                            if (oldMotor) { oldMotor.stop(); oldMotor.disconnect(); }
+                            if (oldWind) { oldWind.stop(); oldWind.disconnect(); }
+                        } catch(e) {}
+                    }, 280);
+                    this.motorNode = null;
+                    this.windNoiseNode = null;
+                    this.masterFanGain = null;
+                }
+            }
+
+            playFanfare() {
+                this.init();
+                if (!this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = freq;
+                    osc.connect(gain); gain.connect(this.ctx.destination);
+                    const st = this.ctx.currentTime + 0.055 * idx;
+                    gain.gain.setValueAtTime(0.28, st);
+                    gain.gain.exponentialRampToValueAtTime(0.01, st + 0.38);
+                    osc.start(st); osc.stop(st + 0.38);
+                });
+            }
+        }
+
+        const soundSystem = new RealSoundEngine();
+
+        let container, instruction, instructionSub, fanControlPanel;
+        let pointerGuide, pointerInner, pointerEmoji, pointerBadge;
+        let scene, camera, renderer;
+        let dirLight, fanSpotLight;
+        let particleSystem, particleGeo, particlePositions, particleVelocities;
+        const particleCount = 260;
+
+        let currentStageIndex = 0;
+        let activeStageGroup = null;
+        let animatedParts = [];
+        let rollingTires = []; // ステージ5でコロコロ転がるタイヤ用
+        let interactableTargets = [];
+        let currentPhase = 0;
+        let isStageCleared = false;
+        let theFans = []; // 複数のファンを同時に回せる配列
+        let currentStageData = null;
+
+        let fanSpeedMultiplier = 1.0;
+        let currentFanVelocity = 0;
+        let targetFanVelocity = 0.28;
+
+        let cameraSpherical = { radius: 15, theta: 0, phi: Math.PI / 2 };
+        let targetCameraSpherical = { radius: 15, theta: 0, phi: Math.PI / 2 };
+        let defaultCameraPos = { radius: 15, theta: 0, phi: Math.PI / 2 };
+        let isDraggingView = false;
+        let lastPointerX = 0, lastPointerY = 0;
+        let cameraLookTarget = new THREE.Vector3(0, 0, 0);
+        let targetLookAt = new THREE.Vector3(0, 0, 0);
+
+        // 回転がハッキリわかる「渦巻きスパイラルテクスチャ」
+        function createSpiralTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 16;
+            ctx.beginPath();
+            const cx = 128, cy = 128;
+            for (let a = 0; a < Math.PI * 4.5; a += 0.08) {
+                const r = a * 13;
+                const x = cx + Math.cos(a) * r;
+                const y = cy + Math.sin(a) * r;
+                if (a === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+            ctx.fill();
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // エアフィルター用の網目テクスチャ
+        function createMeshFilterTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            for (let i = 0; i <= 128; i += 16) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(128, i); ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        const spiralTexture = createSpiralTexture();
+        const filterTexture = createMeshFilterTexture();
+
+        const materials = {
+            darkPlastic: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.15 }),
+            bodyGray: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.2 }),
+            lightPlastic: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 }),
+            glossyWhite: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15, metalness: 0.05 }),
+            outdoorIvory: new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.4, metalness: 0.2 }),
+            fanBladeAqua: new THREE.MeshStandardMaterial({ color: 0x00b4d8, roughness: 0.2, metalness: 0.2, emissive: 0x002838 }),
+            fanBladeWhiteStripe: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, emissive: 0x222222 }),
+            fanBladeWarningYellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, emissive: 0x332200 }),
+            fanBladeAccentRed: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2, emissive: 0x330505 }),
+            fanBlackMatte: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.3 }),
+            hubSpiral: new THREE.MeshStandardMaterial({ map: spiralTexture, roughness: 0.2, metalness: 0.1 }),
+            chrome: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.1, metalness: 0.9 }),
+            copper: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.85 }),
+            goldNut: new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, metalness: 0.85, emissive: 0x2a1a00 }),
+            carMossGreen: new THREE.MeshStandardMaterial({ color: 0x2d5a43, roughness: 0.25, metalness: 0.45 }),
+            carWindowGlass: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.8, transparent: true, opacity: 0.85 }),
+            tireRubber: new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.85, metalness: 0.05 }),
+            brakeRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.25, metalness: 0.4 }),
+            clipRed: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2, emissive: 0x2b0404 }),
+            clipOrange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.2, emissive: 0x2b1100 }),
+            hepaWhite: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 }),
+            acFilterGrid: new THREE.MeshStandardMaterial({ map: filterTexture, roughness: 0.5, transparent: true, opacity: 0.92 }),
+            aluminumFin: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.8 }),
+            invisible: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        };
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let startX = 0, startY = 0, startTime = 0;
+        let hitObject = null;
+
+        window.addEventListener('DOMContentLoaded', initGame);
+
+        function initGame() {
+            container = document.getElementById('game-container');
+            instruction = document.getElementById('instruction');
+            instructionSub = document.getElementById('instruction-sub');
+            fanControlPanel = document.getElementById('fan-control-panel');
+            pointerGuide = document.getElementById('pointer-guide');
+            pointerInner = document.getElementById('pointer-inner');
+            pointerEmoji = document.getElementById('pointer-emoji');
+            pointerBadge = document.getElementById('pointer-badge');
+
+            scene = new THREE.Scene();
+
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 120);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.3;
+            container.appendChild(renderer.domElement);
+
+            // どの角度（裏側・側面）から見ても明るく立体的に見える全方向照明
+            const ambientLight = new THREE.AmbientLight(0xffffff, 1.05);
+            scene.add(ambientLight);
+
+            dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+            dirLight.position.set(10, 16, 14);
+            scene.add(dirLight);
+
+            const backDirLight = new THREE.DirectionalLight(0x93c5fd, 0.95);
+            backDirLight.position.set(-10, 8, -14);
+            scene.add(backDirLight);
+
+            fanSpotLight = new THREE.PointLight(0x38bdf8, 0, 28);
+            scene.add(fanSpotLight);
+
+            // 渦巻き気流パーティクル
+            particleGeo = new THREE.BufferGeometry();
+            particlePositions = new Float32Array(particleCount * 3);
+            particleVelocities = [];
+            for (let i = 0; i < particleCount; i++) {
+                particlePositions[i * 3] = (Math.random() - 0.5) * 6;
+                particlePositions[i * 3 + 1] = (Math.random() - 0.5) * 6;
+                particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 6;
+                particleVelocities.push({
+                    angle: Math.random() * Math.PI * 2,
+                    radius: Math.random() * 2.5 + 0.4,
+                    speed: Math.random() * 0.1 + 0.18
+                });
+            }
+            particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+            const particleMat = new THREE.PointsMaterial({
+                color: 0x7dd3fc, size: 0.3, transparent: true, opacity: 0, blending: THREE.AdditiveBlending
+            });
+            particleSystem = new THREE.Points(particleGeo, particleMat);
+            scene.add(particleSystem);
+
+            setupInputHandlers();
+            window.addEventListener('resize', handleResize);
+
+            loadStage(0);
+            animate();
+        }
+
+        function handleResize() {
+            if (!camera || !renderer) return;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        // スマホの縦長画面でも左右が絶対に見切れないスマートカメラ更新
+        function updateCameraPosition(immediate = false) {
+            if (immediate) {
+                cameraSpherical.radius = targetCameraSpherical.radius;
+                cameraSpherical.theta = targetCameraSpherical.theta;
+                cameraSpherical.phi = targetCameraSpherical.phi;
+                cameraLookTarget.copy(targetLookAt);
+            } else {
+                cameraSpherical.radius += (targetCameraSpherical.radius - cameraSpherical.radius) * 0.12;
+                cameraSpherical.theta += (targetCameraSpherical.theta - cameraSpherical.theta) * 0.12;
+                cameraSpherical.phi += (targetCameraSpherical.phi - cameraSpherical.phi) * 0.12;
+                cameraLookTarget.lerp(targetLookAt, 0.12);
+            }
+
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const aspect = w / h;
+            // 縦長画面では横幅が狭くなるため、アスペクト比に応じて距離を自動補正して見切れを100%防止
+            const responsiveMultiplier = aspect < 0.85 ? Math.min(1.55, 0.88 / Math.max(0.48, aspect)) : 1.0;
+            const finalRadius = cameraSpherical.radius * responsiveMultiplier;
+
+            camera.position.x = cameraLookTarget.x + finalRadius * Math.sin(cameraSpherical.phi) * Math.sin(cameraSpherical.theta);
+            camera.position.y = cameraLookTarget.y + finalRadius * Math.cos(cameraSpherical.phi);
+            camera.position.z = cameraLookTarget.z + finalRadius * Math.sin(cameraSpherical.phi) * Math.cos(cameraSpherical.theta);
+            camera.lookAt(cameraLookTarget);
+        }
+
+        // 3D空間のターゲット座標から画面上の2D位置を計算し、指さしマーク「👆」をピタッと表示
+        function updatePointerGuideUI() {
+            if (isStageCleared || interactableTargets.length === 0) {
+                pointerGuide.style.display = 'none';
+                return;
+            }
+
+            const activeTarget = interactableTargets[0];
+            if (!activeTarget) {
+                pointerGuide.style.display = 'none';
+                return;
+            }
+
+            const worldPos = new THREE.Vector3();
+            activeTarget.getWorldPosition(worldPos);
+            if (activeTarget.userData.guideOffset) {
+                worldPos.add(activeTarget.userData.guideOffset);
+            }
+
+            const projected = worldPos.clone().project(camera);
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const screenX = (projected.x * 0.5 + 0.5) * w;
+            const screenY = (-(projected.y * 0.5) + 0.5) * h;
+
+            pointerGuide.style.display = 'block';
+            pointerGuide.style.left = `${Math.max(40, Math.min(w - 40, screenX))}px`;
+            pointerGuide.style.top = `${Math.max(90, Math.min(h - 70, screenY + 28))}px`;
+        }
+
+        function setupInputHandlers() {
+            window.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('.ui-element')) return;
+                soundSystem.init();
+                startX = e.clientX; startY = e.clientY; startTime = Date.now();
+                lastPointerX = e.clientX; lastPointerY = e.clientY;
+
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                mouse.x = (e.clientX / w) * 2 - 1;
+                mouse.y = -(e.clientY / h) * 2 + 1;
+                raycaster.setFromCamera(mouse, camera);
+
+                if (!isStageCleared && interactableTargets.length > 0) {
+                    const intersects = raycaster.intersectObjects(interactableTargets, true);
+                    if (intersects.length > 0) {
+                        let cur = intersects[0].object;
+                        while (cur && !cur.userData.action && cur.parent) cur = cur.parent;
+                        hitObject = (cur && cur.userData.action) ? cur : null;
+                    } else {
+                        hitObject = null;
+                    }
+                } else {
+                    hitObject = null;
+                }
+
+                // パーツに当たっていない時、またはクリア後はドラッグで360度カメラ回転が可能
+                if (!hitObject || isStageCleared) {
+                    isDraggingView = true;
+                }
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (isDraggingView) {
+                    const dx = e.clientX - lastPointerX;
+                    const dy = e.clientY - lastPointerY;
+                    lastPointerX = e.clientX;
+                    lastPointerY = e.clientY;
+
+                    targetCameraSpherical.theta -= dx * 0.0085;
+                    targetCameraSpherical.phi = Math.max(0.2, Math.min(Math.PI - 0.2, targetCameraSpherical.phi - dy * 0.0085));
+                }
+            });
+
+            window.addEventListener('pointerup', (e) => {
+                isDraggingView = false;
+                if (isStageCleared || !hitObject) return;
+
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                const actionType = hitObject.userData.action;
+                const reqDir = hitObject.userData.dir;
+
+                // 5歳児向けに、タップでもスワイプでも気持ちよく反応する寛容な判定
+                if (actionType === 'tap') {
+                    if (dist < 45) {
+                        if (hitObject.userData.soundType === 'screw') soundSystem.playScrewSound();
+                        else soundSystem.playClipSnap();
+                        handleAction(hitObject);
+                    }
+                } else if (actionType === 'swipe') {
+                    const dirOk = !reqDir || (reqDir === 'up' && dy < -12) || (reqDir === 'down' && dy > 12);
+                    // スワイプはもちろん、小さな子が一生懸命タップした場合でも反応するようにサポート
+                    if ((dist > 14 && dirOk) || dist < 18) {
+                        soundSystem.playWhooshSound();
+                        handleAction(hitObject);
+                    }
+                } else if (actionType === 'tire_remove') {
+                    soundSystem.playWhooshSound();
+                    handleAction(hitObject);
+                }
+                hitObject = null;
+            });
+        }
+
+        function handleAction(obj) {
+            if (obj.userData.onRemoveCallback) {
+                obj.userData.onRemoveCallback();
+            } else {
+                animatedParts.push({
+                    mesh: obj.userData.parent || obj,
+                    targetPos: obj.userData.targetPos,
+                    targetRot: obj.userData.targetRot,
+                    speed: obj.userData.speed || 0.13
+                });
+            }
+
+            interactableTargets = interactableTargets.filter(t => t !== obj);
+
+            if (interactableTargets.length === 0) {
+                setTimeout(advancePhase, 320);
+            } else {
+                updateInstructionCount();
+            }
+        }
+
+        function updateInstructionCount() {
+            const phaseData = currentStageData.phases[currentPhase];
+            if (phaseData.countPrefix) {
+                instruction.textContent = phaseData.countPrefix;
+                instructionSub.textContent = `（あと ${interactableTargets.length} こ タップしよう！）`;
+            }
+        }
+
+        // 共通ヘルパー：立体プロペラファン生成（表からも裏からも横からも立体的！）
+        function create3DPropellerFan(bladeCount, radius, bladeWidth, mainMat, tipMat) {
+            const fanGroup = new THREE.Group();
+
+            // 立体スピンナー（表・裏どちらから見ても渦巻きが見える）
+            const hubCore = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.28, radius * 0.28, 0.55, 32), materials.hubSpiral);
+            hubCore.rotation.x = Math.PI / 2;
+            fanGroup.add(hubCore);
+
+            const noseCap = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.26, 24, 16), materials.hubSpiral);
+            noseCap.position.z = 0.2;
+            noseCap.scale.set(1, 1, 0.65);
+            fanGroup.add(noseCap);
+
+            for (let i = 0; i < bladeCount; i++) {
+                const pivot = new THREE.Group();
+                pivot.rotation.z = (i * Math.PI * 2) / bladeCount;
+
+                // 1枚だけ赤いブレードにして回転の視認性を最大化！
+                const bMat = (i === 0) ? materials.fanBladeAccentRed : mainMat;
+                const bladeLen = radius * 0.72;
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(bladeLen, 0.12, bladeWidth), bMat);
+                blade.position.set(radius * 0.22 + bladeLen * 0.5, 0, 0);
+                blade.rotation.x = Math.PI / 3.8; // 立体的なひねり角
+                pivot.add(blade);
+
+                // 先端ストライプ
+                const tip = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.18, 0.14, bladeWidth * 1.02), tipMat);
+                tip.position.set(radius * 0.92, 0, 0);
+                tip.rotation.x = Math.PI / 3.8;
+                pivot.add(tip);
+
+                fanGroup.add(pivot);
+            }
+            return fanGroup;
+        }
+
+        const stages = [
+            // ==========================================
+            // STAGE 1: サーキュレーター（完全立体・背面スリット付き・クリア時に拡大しすぎない）
+            // ==========================================
+            {
+                name: "STAGE 1: サーキュレーター",
+                targetDist: 14.5,
+                clearDist: 13.0, // 拡大しすぎず全体がしっかり見える距離！
+                lookTarget: new THREE.Vector3(0, -0.3, 0),
+                build: () => {
+                    const group = new THREE.Group();
+
+                    // 立体的な丸型台座と操作ボタン
+                    const baseDisk = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, 0.5, 36), materials.darkPlastic);
+                    baseDisk.position.set(0, -3.9, 0);
+                    group.add(baseDisk);
+
+                    // 台座のカラフルな電源ボタンディテール
+                    [-0.8, 0, 0.8].forEach((bx, idx) => {
+                        const btnMat = idx === 0 ? materials.clipRed : materials.fanBladeAqua;
+                        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.15, 16), btnMat);
+                        btn.position.set(bx, -3.6, 2.1);
+                        group.add(btn);
+                    });
+
+                    // 左右の立体サポートアーム（U字支柱）
+                    [-3.2, 3.2].forEach(sx => {
+                        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.2, 0.7), materials.bodyGray);
+                        arm.position.set(sx, -1.9, 0);
+                        group.add(arm);
+                        const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.55, 24), materials.chrome);
+                        joint.rotation.z = Math.PI / 2;
+                        joint.position.set(sx, 0, 0);
+                        group.add(joint);
+                    });
+                    const armBottom = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.45, 0.7), materials.bodyGray);
+                    armBottom.position.set(0, -3.6, 0);
+                    group.add(armBottom);
+
+                    // サーキュレーター外周ドラム（中身が前後から貫通して見えるオープンシリンダー！）
+                    const drumShell = new THREE.Mesh(
+                        new THREE.CylinderGeometry(3.05, 2.85, 2.4, 36, 1, true),
+                        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide })
+                    );
+                    drumShell.rotation.x = Math.PI / 2;
+                    group.add(drumShell);
+
+                    // 背面グリル＆中央モーターハウジング（裏から見てもファンがはっきり見える！）
+                    for (let r = 1.1; r <= 2.8; r += 0.55) {
+                        const backRing = new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 12, 36), materials.bodyGray);
+                        backRing.position.z = -1.2;
+                        group.add(backRing);
+                    }
+                    const motorHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.85, 1.3, 24), materials.copper);
+                    motorHousing.rotation.x = Math.PI / 2;
+                    motorHousing.position.z = -0.65;
+                    group.add(motorHousing);
+
+                    // 庫内ライト
+                    const innerLight = new THREE.PointLight(0x38bdf8, 2.2, 8);
+                    innerLight.position.set(0, 0, 0.8);
+                    group.add(innerLight);
+
+                    // ★主役：5枚羽プロペラファン
+                    const fanGroup = create3DPropellerFan(5, 2.65, 1.1, materials.fanBladeAqua, materials.fanBladeWhiteStripe);
+                    fanGroup.position.z = 0.25;
+                    group.add(fanGroup);
+
+                    // 前面ガード（立体ドーム型グリル）
+                    const guardGroup = new THREE.Group();
+                    guardGroup.position.z = 1.25;
+                    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(3.05, 0.14, 16, 48), materials.darkPlastic);
+                    guardGroup.add(outerRing);
+                    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.06, 12, 36), materials.darkPlastic);
+                    innerRing.position.z = 0.15;
+                    guardGroup.add(innerRing);
+                    for (let i = 0; i < 10; i++) {
+                        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 6.1, 8), materials.darkPlastic);
+                        spoke.rotation.z = (i * Math.PI) / 10;
+                        spoke.position.z = 0.1;
+                        guardGroup.add(spoke);
+                    }
+                    const guardHit = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 1.2, 24), materials.invisible);
+                    guardHit.rotation.x = Math.PI / 2;
+                    guardHit.userData = {
+                        action: 'swipe', dir: 'up', parent: guardGroup,
+                        targetPos: new THREE.Vector3(0, 13, 4), targetRot: new THREE.Vector3(Math.PI / 3, 0, 0)
+                    };
+                    guardGroup.add(guardHit);
+                    group.add(guardGroup);
+
+                    // 固定クリップ4個
+                    const clips = [];
+                    [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4].forEach(angle => {
+                        const clipHit = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 2.0), materials.invisible);
+                        const clipVis = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.65), materials.clipRed);
+                        clipHit.add(clipVis);
+                        clipHit.position.set(Math.cos(angle) * 3.05, Math.sin(angle) * 3.05, 1.25);
+                        clipHit.rotation.z = angle;
+                        clipHit.userData = {
+                            action: 'tap', parent: clipHit,
+                            targetPos: clipHit.position.clone().multiplyScalar(2.2).add(new THREE.Vector3(0, 0, 3))
+                        };
+                        clips.push(clipHit);
+                        group.add(clipHit);
+                    });
+
+                    fanSpotLight.position.set(0, 0, 3.8);
+                    fanSpotLight.color.setHex(0x38bdf8);
+
+                    return {
+                        group,
+                        fans: [{ mesh: fanGroup, axis: 'z', speed: -1 }],
+                        phases: [
+                            { instruction: "あかいクリップを 4つ タップしよう！", countPrefix: "あかいクリップを タップ！", hint: "tap", badge: "タップ！", targets: clips },
+                            { instruction: "まえの網カバーを 上へスワイプ！", hint: "up", badge: "上へスワイプ！", targets: [guardHit] }
+                        ]
+                    };
+                }
+            },
+
+            // ==========================================
+            // STAGE 2: 空気清浄機（クリップ外し復活・完全立体タワー構造）
+            // ==========================================
+            {
+                name: "STAGE 2: 空気清浄機",
+                targetDist: 14.5,
+                clearDist: 12.2,
+                lookTarget: new THREE.Vector3(0, -0.2, 0),
+                build: () => {
+                    const group = new THREE.Group();
+                    group.position.y = -0.3;
+
+                    // 立体的な空気清浄機ハウジング（背面・側面・天面ルーバー付き）
+                    const backPlate = new THREE.Mesh(new THREE.BoxGeometry(5.2, 7.6, 0.6), materials.darkPlastic);
+                    backPlate.position.z = -1.6;
+                    group.add(backPlate);
+
+                    // 背面からもファンが見える吸気窓リング
+                    const backVent = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.15, 16, 32), materials.chrome);
+                    backVent.position.set(0, 0.2, -1.92);
+                    group.add(backVent);
+
+                    // 左右の立体サイドウォール（横からファンが見える丸窓付き）
+                    [-2.45, 2.45].forEach(wx => {
+                        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 7.6, 2.8), materials.lightPlastic);
+                        wall.position.set(wx, 0, -0.5);
+                        group.add(wall);
+                    });
+                    const topHood = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.5, 2.8), materials.darkPlastic);
+                    topHood.position.set(0, 3.6, -0.5);
+                    group.add(topHood);
+                    const bottomBase = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.6, 3.2), materials.darkPlastic);
+                    bottomBase.position.set(0, -3.6, -0.4);
+                    group.add(bottomBase);
+
+                    // ★主役：立体シロッコファン（多翼円筒ファン）
+                    const fanGroup = new THREE.Group();
+                    fanGroup.position.set(0, 0.2, -0.55);
+
+                    const backDisk = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.95, 0.2, 32), materials.hubSpiral);
+                    backDisk.rotation.x = Math.PI / 2;
+                    backDisk.position.z = -0.6;
+                    fanGroup.add(backDisk);
+
+                    const centerCone = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 0.8, 24), materials.hubSpiral);
+                    centerCone.rotation.x = Math.PI / 2;
+                    centerCone.position.z = -0.1;
+                    fanGroup.add(centerCone);
+
+                    const frontRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.12, 16, 36), materials.fanBladeAqua);
+                    frontRing.position.z = 0.6;
+                    fanGroup.add(frontRing);
+
+                    for (let i = 0; i < 24; i++) {
+                        const angle = (i * Math.PI * 2) / 24;
+                        const finMat = (i === 0 || i === 12) ? materials.fanBladeAccentRed : (i % 3 === 0 ? materials.fanBladeWhiteStripe : materials.fanBladeAqua);
+                        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.38, 1.2), finMat);
+                        fin.position.set(Math.cos(angle) * 1.85, Math.sin(angle) * 1.85, 0);
+                        fin.rotation.z = angle + 0.45;
+                        fanGroup.add(fin);
+                    }
+                    group.add(fanGroup);
+
+                    // フィルターパック（白いHEPA＋黒いメッシュプレフィルター）
+                    const filterPackGroup = new THREE.Group();
+                    filterPackGroup.position.set(0, 0, 0.45);
+                    const hepaMesh = new THREE.Mesh(new THREE.BoxGeometry(4.3, 6.3, 0.4), materials.hepaWhite);
+                    filterPackGroup.add(hepaMesh);
+                    const preFilterMesh = new THREE.Mesh(new THREE.BoxGeometry(4.35, 6.35, 0.12), materials.acFilterGrid);
+                    preFilterMesh.position.z = 0.28;
+                    filterPackGroup.add(preFilterMesh);
+
+                    const filterHit = new THREE.Mesh(new THREE.BoxGeometry(4.8, 6.8, 1.0), materials.invisible);
+                    filterHit.userData = {
+                        action: 'swipe', dir: 'down', parent: filterPackGroup,
+                        targetPos: new THREE.Vector3(0, -14, 3), targetRot: new THREE.Vector3(-Math.PI / 3, 0, 0)
+                    };
+                    filterPackGroup.add(filterHit);
+                    group.add(filterPackGroup);
+
+                    // ★復活：フィルターを留めている4つのオレンジクリップ（ストッパー）
+                    const filterClips = [];
+                    [[-2.1, 2.0], [2.1, 2.0], [-2.1, -2.0], [2.1, -2.0]].forEach(([cx, cy]) => {
+                        const cHit = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.9, 1.8), materials.invisible);
+                        const cVis = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.5, 0.45), materials.clipOrange);
+                        cHit.add(cVis);
+                        cHit.position.set(cx, cy, 0.85);
+                        cHit.userData = {
+                            action: 'tap', parent: cHit,
+                            targetPos: new THREE.Vector3(cx * 2.5, cy * 1.5, 4)
+                        };
+                        filterClips.push(cHit);
+                        group.add(cHit);
+                    });
+
+                    // ツヤのある白いフロントパネル
+                    const frontPanelGroup = new THREE.Group();
+                    frontPanelGroup.position.set(0, 0, 1.25);
+                    const panelVis = new THREE.Mesh(new THREE.BoxGeometry(5.0, 7.1, 0.28), materials.glossyWhite);
+                    const panelAccent = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.32, 24), materials.fanBladeAqua);
+                    panelAccent.rotation.x = Math.PI / 2;
+                    panelAccent.position.set(0, 2.2, 0);
+                    frontPanelGroup.add(panelVis);
+                    frontPanelGroup.add(panelAccent);
+
+                    const panelHit = new THREE.Mesh(new THREE.BoxGeometry(5.4, 7.5, 0.9), materials.invisible);
+                    panelHit.userData = {
+                        action: 'swipe', dir: 'up', parent: frontPanelGroup,
+                        targetPos: new THREE.Vector3(0, 14, 3)
+                    };
+                    frontPanelGroup.add(panelHit);
+                    group.add(frontPanelGroup);
+
+                    fanSpotLight.position.set(0, 0.2, 3.0);
+                    fanSpotLight.color.setHex(0x10b981);
+
+                    return {
+                        group,
+                        fans: [{ mesh: fanGroup, axis: 'z', speed: -1.1 }],
+                        phases: [
+                            { instruction: "しろいパネルを 上へスワイプ！", hint: "up", badge: "上へスワイプ！", targets: [panelHit] },
+                            { instruction: "オレンジのクリップを 4つ タップ！", countPrefix: "クリップを タップ！", hint: "tap", badge: "タップ！", targets: filterClips },
+                            { instruction: "フィルターを 下へスワイプして抜こう！", hint: "down", badge: "下へスワイプ！", targets: [filterHit] }
+                        ]
+                    };
+                }
+            },
+
+            // ==========================================
+            // STAGE 3: エアコン室内機（カバー指さし＋フィルター外し復活＋完全立体）
+            // ==========================================
+            {
+                name: "STAGE 3: エアコン室内機",
+                targetDist: 14.2,
+                clearDist: 11.8,
+                lookTarget: new THREE.Vector3(0, -0.1, 0),
+                build: () => {
+                    const group = new THREE.Group();
+
+                    // 立体的なエアコン筐体（背面・天面・左右サイドフレーム）
+                    const backWall = new THREE.Mesh(new THREE.BoxGeometry(8.6, 3.4, 0.5), materials.bodyGray);
+                    backWall.position.set(0, 0.2, -1.2);
+                    group.add(backWall);
+
+                    [-4.2, 4.2].forEach(sx => {
+                        const sideCap = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.4, 2.4), materials.lightPlastic);
+                        sideCap.position.set(sx, 0.2, -0.1);
+                        group.add(sideCap);
+                    });
+
+                    // 内部のアルミ熱交換器フィン＆銅配管
+                    const heatExchanger = new THREE.Mesh(new THREE.BoxGeometry(7.8, 1.5, 0.9), materials.aluminumFin);
+                    heatExchanger.position.set(0, 0.95, -0.3);
+                    heatExchanger.rotation.x = 0.28;
+                    group.add(heatExchanger);
+
+                    // 庫内LEDライト
+                    const innerFanLight = new THREE.PointLight(0x38bdf8, 2.5, 9);
+                    innerFanLight.position.set(0, -0.6, 1.4);
+                    group.add(innerFanLight);
+
+                    // ★主役：横長クロスフローファン（大径化＆スパイラルハブ付きで回転が超鮮明！）
+                    const fanGroup = new THREE.Group();
+                    fanGroup.position.set(0, -0.65, 0.25);
+
+                    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 7.8, 16), materials.chrome);
+                    shaft.rotation.z = Math.PI / 2;
+                    fanGroup.add(shaft);
+
+                    for (let d = 0; d < 8; d++) {
+                        const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.1, 24), materials.hubSpiral);
+                        disk.rotation.z = Math.PI / 2;
+                        disk.position.x = -3.5 + d * 1.0;
+                        fanGroup.add(disk);
+                    }
+
+                    for (let i = 0; i < 18; i++) {
+                        const angle = (i * Math.PI * 2) / 18;
+                        const bladeMat = (i === 0 || i === 9) ? materials.fanBladeAccentRed : (i % 3 === 0 ? materials.fanBladeWhiteStripe : materials.fanBladeAqua);
+                        const blade = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.08, 0.32), bladeMat);
+                        blade.position.set(0, Math.cos(angle) * 0.74, Math.sin(angle) * 0.74);
+                        blade.rotation.x = angle + 0.35;
+                        fanGroup.add(blade);
+                    }
+                    group.add(fanGroup);
+
+                    // ★復活：左右2枚のエアフィルター（網目フレーム）
+                    const filterGroup = new THREE.Group();
+                    filterGroup.position.set(0, 0.75, 0.65);
+                    [-1.95, 1.95].forEach(fx => {
+                        const fMesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.75, 0.12), materials.acFilterGrid);
+                        fMesh.position.x = fx;
+                        filterGroup.add(fMesh);
+                        const fBorder = new THREE.Mesh(new THREE.BoxGeometry(3.7, 1.82, 0.08), materials.fanBladeAqua);
+                        fBorder.position.set(fx, 0, -0.04);
+                        filterGroup.add(fBorder);
+                    });
+                    const filterHit = new THREE.Mesh(new THREE.BoxGeometry(8.0, 2.2, 0.9), materials.invisible);
+                    filterHit.userData = {
+                        action: 'swipe', dir: 'down', parent: filterGroup,
+                        targetPos: new THREE.Vector3(0, -12, 3), targetRot: new THREE.Vector3(-Math.PI / 4, 0, 0)
+                    };
+                    filterGroup.add(filterHit);
+                    group.add(filterGroup);
+
+                    // 前面カバーパネル（タップで上にパカッと開く！👆指さしガイド付き）
+                    const frontPanel = new THREE.Group();
+                    frontPanel.position.set(0, 1.85, 0.95);
+                    const panelVis = new THREE.Mesh(new THREE.BoxGeometry(8.4, 2.1, 0.22), materials.glossyWhite);
+                    panelVis.position.y = -1.05;
+                    const panelLine = new THREE.Mesh(new THREE.BoxGeometry(8.42, 0.18, 0.25), materials.fanBladeAqua);
+                    panelLine.position.y = -1.85;
+                    frontPanel.add(panelVis);
+                    frontPanel.add(panelLine);
+
+                    const panelHit = new THREE.Mesh(new THREE.BoxGeometry(8.6, 2.4, 0.9), materials.invisible);
+                    panelHit.position.y = -1.05;
+                    panelHit.userData = {
+                        action: 'tap', parent: frontPanel,
+                        guideOffset: new THREE.Vector3(0, -1.0, 0.2),
+                        targetRot: new THREE.Vector3(Math.PI / 1.85, 0, 0)
+                    };
+                    frontPanel.add(panelHit);
+                    group.add(frontPanel);
+
+                    // 下部吹き出し口ルーバー
+                    const louverGroup = new THREE.Group();
+                    louverGroup.position.set(0, -1.15, 0.95);
+                    const louverVis = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.85, 0.18), materials.glossyWhite);
+                    louverGroup.add(louverVis);
+                    const louverHit = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.6, 0.9), materials.invisible);
+                    louverHit.userData = {
+                        action: 'swipe', dir: 'down', parent: louverGroup,
+                        targetPos: new THREE.Vector3(0, -12, 4), targetRot: new THREE.Vector3(-Math.PI / 3, 0, 0)
+                    };
+                    louverGroup.add(louverHit);
+                    group.add(louverGroup);
+
+                    fanSpotLight.position.set(0, -0.6, 3.0);
+                    fanSpotLight.color.setHex(0x38bdf8);
+
+                    return {
+                        group,
+                        fans: [{ mesh: fanGroup, axis: 'x', speed: 1.15 }],
+                        phases: [
+                            { instruction: "しろいカバーを タップして開けよう！", hint: "tap", badge: "ここをタップ！", targets: [panelHit] },
+                            { instruction: "あみあみのフィルターを 下へスワイプ！", hint: "down", badge: "下へスワイプ！", targets: [filterHit] },
+                            { instruction: "下のふきだし口を 下へスワイプ！", hint: "down", badge: "下へスワイプ！", targets: [louverHit] }
+                        ]
+                    };
+                }
+            },
+
+            // ==========================================
+            // STAGE 4: エアコン室外機（見切れない全体表示・超目立つ特大ネジ・丸見えの大型プロペラ）
+            // ==========================================
+            {
+                name: "STAGE 4: エアコン室外機",
+                targetDist: 15.2,
+                clearDist: 13.0,
+                lookTarget: new THREE.Vector3(0, 0, 0),
+                build: () => {
+                    const group = new THREE.Group();
+
+                    // 立体的な室外機フレーム（前後に貫通してファンが裏からも前からも丸見え！）
+                    const topPlate = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.4, 3.0), materials.outdoorIvory);
+                    topPlate.position.set(0, 2.8, -0.3);
+                    group.add(topPlate);
+
+                    const bottomPlate = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.4, 3.0), materials.outdoorIvory);
+                    bottomPlate.position.set(0, -2.8, -0.3);
+                    group.add(bottomPlate);
+
+                    // 据付ブロック脚
+                    [-2.6, 2.6].forEach(lx => {
+                        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 3.4), materials.darkPlastic);
+                        leg.position.set(lx, -3.2, -0.3);
+                        group.add(leg);
+                    });
+
+                    // 右側の機械室（コンプレッサー＆銅管バルブ）と左側の外壁
+                    const rightBox = new THREE.Mesh(new THREE.BoxGeometry(2.1, 5.2, 2.8), materials.outdoorIvory);
+                    rightBox.position.set(2.65, 0, -0.3);
+                    group.add(rightBox);
+
+                    // 右側面の真鍮バルブ＆銅パイプ（横から見た時にカッコいい！）
+                    const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.4, 16), materials.copper);
+                    pipe1.position.set(3.85, -0.5, -0.2);
+                    group.add(pipe1);
+                    const pipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.4, 16), materials.copper);
+                    pipe2.position.set(3.85, -0.5, 0.3);
+                    group.add(pipe2);
+
+                    const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 5.2, 2.8), materials.outdoorIvory);
+                    leftPillar.position.set(-3.45, 0, -0.3);
+                    group.add(leftPillar);
+
+                    // 背面の放熱フィン＆モーターステー（裏から見てもファンが見える！）
+                    for (let y = -2.0; y <= 2.0; y += 0.8) {
+                        const backBar = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.12, 0.15), materials.aluminumFin);
+                        backBar.position.set(-0.75, y, -1.65);
+                        group.add(backBar);
+                    }
+                    const motorUnit = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.1, 24), materials.darkPlastic);
+                    motorUnit.rotation.x = Math.PI / 2;
+                    motorUnit.position.set(-0.75, 0, -0.9);
+                    group.add(motorUnit);
+
+                    // 室外機専用の超明るい作業ライト（ファンをくっきり照らす）
+                    const outdoorLight = new THREE.PointLight(0xffffff, 2.8, 12);
+                    outdoorLight.position.set(-0.75, 0, 2.2);
+                    group.add(outdoorLight);
+
+                    // ★主役：超大型3枚羽プロペラファン（鮮やかなアクアブルー＋1枚レッド＋イエロー先端！）
+                    const fanGroup = create3DPropellerFan(3, 2.35, 1.15, materials.fanBladeAqua, materials.fanBladeWarningYellow);
+                    fanGroup.position.set(-0.75, 0, -0.1);
+                    group.add(fanGroup);
+
+                    // 前面ファンガード（網カバー）
+                    const grillGroup = new THREE.Group();
+                    grillGroup.position.set(-0.75, 0, 0.85);
+                    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.14, 16, 48), materials.darkPlastic);
+                    grillGroup.add(outerRing);
+                    const midRing = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.06, 12, 36), materials.darkPlastic);
+                    grillGroup.add(midRing);
+                    for (let i = 0; i < 6; i++) {
+                        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 4.9, 8), materials.darkPlastic);
+                        spoke.rotation.z = (i * Math.PI) / 6;
+                        grillGroup.add(spoke);
+                    }
+                    const grillHit = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.8, 24), materials.invisible);
+                    grillHit.rotation.x = Math.PI / 2;
+                    grillHit.userData = {
+                        action: 'swipe', dir: 'up', parent: grillGroup,
+                        targetPos: new THREE.Vector3(-0.75, 14, 4), targetRot: new THREE.Vector3(Math.PI / 2.5, 0, 0)
+                    };
+                    grillGroup.add(grillHit);
+                    group.add(grillGroup);
+
+                    // ★絶対に見切れない＆超目立つ特大プラスネジ4本（黄色い光るワッシャー付き）
+                    const screws = [];
+                    const screwCoords = [
+                        [-2.6, 1.85], [1.1, 1.85],
+                        [-2.6, -1.85], [1.1, -1.85]
+                    ];
+                    screwCoords.forEach(([x, y]) => {
+                        const screwHit = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 2.1), materials.invisible);
+                        const screwVis = new THREE.Group();
+
+                        // 目立つ黄色い座金（ワッシャー）
+                        const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.14, 24), materials.fanBladeWarningYellow);
+                        washer.rotation.x = Math.PI / 2;
+                        screwVis.add(washer);
+
+                        // ピカピカの大きなシルバーネジ頭
+                        const head = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.32, 24), materials.chrome);
+                        head.rotation.x = Math.PI / 2;
+                        head.position.z = 0.12;
+                        screwVis.add(head);
+
+                        // 立体プラス溝
+                        const slot1 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.36), materials.clipRed);
+                        const slot2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.68, 0.36), materials.clipRed);
+                        slot1.position.z = 0.14; slot2.position.z = 0.14;
+                        screwVis.add(slot1); screwVis.add(slot2);
+
+                        screwHit.add(screwVis);
+                        screwHit.position.set(x, y, 1.05);
+                        screwHit.userData = {
+                            action: 'tap', soundType: 'screw', parent: screwHit,
+                            targetPos: screwHit.position.clone().add(new THREE.Vector3(0, 0, 6)),
+                            targetRot: new THREE.Vector3(0, 0, Math.PI * 6)
+                        };
+                        screws.push(screwHit);
+                        group.add(screwHit);
+                    });
+
+                    fanSpotLight.position.set(-0.75, 0, 3.5);
+                    fanSpotLight.color.setHex(0xf59e0b);
+
+                    return {
+                        group,
+                        fans: [{ mesh: fanGroup, axis: 'z', speed: -1.0 }],
+                        phases: [
+                            { instruction: "きいろい4つの ネジをタップしよう！", countPrefix: "ネジを タップ！", hint: "tap", badge: "ネジをタップ！", targets: screws },
+                            { instruction: "まえの網カバーを 上へスワイプ！", hint: "up", badge: "上へスワイプ！", targets: [grillHit] }
+                        ]
+                    };
+                }
+            },
+
+            // ==========================================
+            // STAGE 5: クルマ（モスグリーンのSUV全体表示・タイヤ分解＆コロコロ転がる演出＋冷却ターボファン！）
+            // ==========================================
+            {
+                name: "STAGE 5: クルマ（タイヤ分解＆ファン）",
+                targetDist: 16.5,
+                clearDist: 14.2,
+                lookTarget: new THREE.Vector3(0.4, -0.3, 0.5),
+                build: () => {
+                    const group = new THREE.Group();
+
+                    // --- モスグリーンの立体SUVボディ全体 ---
+                    const carBody = new THREE.Group();
+
+                    // ロアボディ（車体下部）
+                    const lowerChassis = new THREE.Mesh(new THREE.BoxGeometry(9.4, 1.8, 4.4), materials.carMossGreen);
+                    lowerChassis.position.set(0, 0.2, 0);
+                    carBody.add(lowerChassis);
+
+                    // キャビン（屋根・窓ガラス部分）
+                    const cabin = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.5, 3.9), materials.carMossGreen);
+                    cabin.position.set(-0.8, 1.75, 0);
+                    carBody.add(cabin);
+
+                    const windshield = new THREE.Mesh(new THREE.BoxGeometry(5.35, 1.25, 4.02), materials.carWindowGlass);
+                    windshield.position.set(-0.75, 1.7, 0);
+                    carBody.add(windshield);
+
+                    // 前後バンパー＆フェンダーアーチ
+                    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 4.55), materials.darkPlastic);
+                    frontBumper.position.set(4.6, -0.2, 0);
+                    carBody.add(frontBumper);
+
+                    const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 4.55), materials.darkPlastic);
+                    rearBumper.position.set(-4.6, -0.2, 0);
+                    carBody.add(rearBumper);
+
+                    // ヘッドライト（左右）
+                    [-1.6, 1.6].forEach(hz => {
+                        const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.45, 0.9), materials.fanBladeWarningYellow);
+                        headlight.position.set(4.68, 0.65, hz);
+                        carBody.add(headlight);
+                    });
+
+                    // フロントグリル奥のラジエーター電動ファン（前からも見える！）
+                    const frontGrillFan = create3DPropellerFan(6, 1.1, 0.35, materials.fanBladeAqua, materials.fanBladeWhiteStripe);
+                    frontGrillFan.rotation.y = Math.PI / 2;
+                    frontGrillFan.position.set(4.72, 0.25, 0);
+                    carBody.add(frontGrillFan);
+
+                    group.add(carBody);
+
+                    // 他の3輪（左後輪、右前輪、右後輪）の立体タイヤ配置
+                    const otherWheelCoords = [
+                        [-2.8, -0.85, 2.3, 0],         // 手前・後輪
+                        [2.6, -0.85, -2.3, Math.PI],   // 奥・前輪
+                        [-2.8, -0.85, -2.3, Math.PI]   // 奥・後輪
+                    ];
+                    otherWheelCoords.forEach(([wx, wy, wz, ry]) => {
+                        const wGroup = new THREE.Group();
+                        wGroup.position.set(wx, wy, wz);
+                        wGroup.rotation.y = ry;
+                        const tire = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.95, 28), materials.tireRubber);
+                        tire.rotation.x = Math.PI / 2;
+                        wGroup.add(tire);
+                        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.98, 20), materials.chrome);
+                        rim.rotation.x = Math.PI / 2;
+                        wGroup.add(rim);
+                        group.add(wGroup);
+                    });
+
+                    // ==================================================
+                    // ★手前・前輪（分解ターゲット）の奥にある「大型ブレーキ冷却ターボファン」！
+                    // ==================================================
+                    const hubPos = new THREE.Vector3(2.6, -0.85, 2.35);
+
+                    // ブレーキハウジング＆赤いスポーツキャリパー
+                    const brakeBacking = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.38, 0.3, 32), materials.darkPlastic);
+                    brakeBacking.rotation.x = Math.PI / 2;
+                    brakeBacking.position.set(hubPos.x, hubPos.y, hubPos.z - 0.35);
+                    group.add(brakeBacking);
+
+                    const redCaliper = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.65), materials.brakeRed);
+                    redCaliper.position.set(hubPos.x - 0.95, hubPos.y + 0.3, hubPos.z - 0.1);
+                    group.add(redCaliper);
+
+                    // ★主役ファン：タイヤを外すと出現する「大型ブレーキ冷却ターボファン」！
+                    const wheelTurboFan = create3DPropellerFan(7, 1.28, 0.45, materials.fanBladeAqua, materials.fanBladeWarningYellow);
+                    wheelTurboFan.position.set(hubPos.x, hubPos.y, hubPos.z - 0.05);
+                    group.add(wheelTurboFan);
+
+                    // --- 分解する前輪タイヤ＆ホイールアセンブリ ---
+                    const mainTireGroup = new THREE.Group();
+                    mainTireGroup.position.copy(hubPos);
+
+                    // 極太ゴムタイヤ＋トレッド溝リング
+                    const tireMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 1.05, 32), materials.tireRubber);
+                    tireMesh.rotation.x = Math.PI / 2;
+                    mainTireGroup.add(tireMesh);
+
+                    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.16, 16, 32), materials.chrome);
+                    rimRing.position.z = 0.45;
+                    mainTireGroup.add(rimRing);
+
+                    // 5本スポーク（隙間から奥の青いファンがチラッと見える！）
+                    for (let s = 0; s < 5; s++) {
+                        const spoke = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.24, 0.18), materials.chrome);
+                        spoke.rotation.z = (s * Math.PI) / 5;
+                        spoke.position.z = 0.42;
+                        mainTireGroup.add(spoke);
+                    }
+
+                    // タイヤ全体の当たり判定（フェーズ3でタップ/スワイプするとコロコロ転がる！）
+                    const tireHit = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.65, 1.4, 24), materials.invisible);
+                    tireHit.rotation.x = Math.PI / 2;
+                    tireHit.userData = {
+                        action: 'tire_remove',
+                        parent: mainTireGroup,
+                        onRemoveCallback: () => {
+                            soundSystem.playTireRollSound();
+                            // ★タイヤが手前に外れて地面をバウンドしながら右前へコロコロ転がっていく演出！
+                            rollingTires.push({
+                                mesh: mainTireGroup,
+                                vx: 0.15,
+                                vy: 0.18,
+                                vz: 0.11,
+                                gravity: -0.014,
+                                floorY: -1.15,
+                                spinSpeed: -0.26
+                            });
+                        }
+                    };
+                    mainTireGroup.add(tireHit);
+                    group.add(mainTireGroup);
+
+                    // フェーズ2：4つのゴールド・ホイールナット（ボルト）
+                    const wheelNuts = [];
+                    const nutOffsets = [
+                        [0.45, 0.45], [-0.45, 0.45],
+                        [-0.45, -0.45], [0.45, -0.45]
+                    ];
+                    nutOffsets.forEach(([nx, ny]) => {
+                        const nutHit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.4), materials.invisible);
+                        const nutVis = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.38, 6), materials.goldNut);
+                        nutVis.rotation.x = Math.PI / 2;
+                        nutHit.add(nutVis);
+                        nutHit.position.set(hubPos.x + nx, hubPos.y + ny, hubPos.z + 0.58);
+                        nutHit.userData = {
+                            action: 'tap', soundType: 'screw', parent: nutHit,
+                            targetPos: nutHit.position.clone().add(new THREE.Vector3(nx * 3, ny * 3, 5)),
+                            targetRot: new THREE.Vector3(0, 0, Math.PI * 6)
+                        };
+                        wheelNuts.push(nutHit);
+                        group.add(nutHit);
+                    });
+
+                    // フェーズ1：ホイール中央の赤いセンターキャップ
+                    const capHit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 1.6), materials.invisible);
+                    const capVis = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.25, 24), materials.clipRed);
+                    capVis.rotation.x = Math.PI / 2;
+                    const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.06, 12, 24), materials.chrome);
+                    capRing.position.z = 0.1;
+                    capHit.add(capVis);
+                    capHit.add(capRing);
+                    capHit.position.set(hubPos.x, hubPos.y, hubPos.z + 0.72);
+                    capHit.userData = {
+                        action: 'tap', parent: capHit,
+                        targetPos: capHit.position.clone().add(new THREE.Vector3(0, 2, 5))
+                    };
+                    group.add(capHit);
+
+                    fanSpotLight.position.set(hubPos.x, hubPos.y, hubPos.z + 2.8);
+                    fanSpotLight.color.setHex(0x38bdf8);
+
+                    return {
+                        group,
+                        fans: [
+                            { mesh: wheelTurboFan, axis: 'z', speed: -1.35 },
+                            { mesh: frontGrillFan, axis: 'z', speed: -1.2 }
+                        ],
+                        phases: [
+                            { instruction: "タイヤのまんなかの 赤いキャップをタップ！", hint: "tap", badge: "キャップをタップ！", targets: [capHit] },
+                            { instruction: "4つの 金色ナットをタップして外そう！", countPrefix: "ナットを タップ！", hint: "tap", badge: "ナットをタップ！", targets: wheelNuts },
+                            { instruction: "タイヤを タップかスワイプで外そう！", hint: "down", badge: "タイヤを外そう！", targets: [tireHit] }
+                        ]
+                    };
+                }
+            }
+        ];
+
+        function loadStage(index) {
+            soundSystem.stopFanSound();
+            if (activeStageGroup) scene.remove(activeStageGroup);
+            animatedParts = [];
+            rollingTires = [];
+            isStageCleared = false;
+            currentPhase = 0;
+            currentFanVelocity = 0;
+            fanSpotLight.intensity = 0;
+            particleSystem.material.opacity = 0;
+            fanControlPanel.style.display = 'none';
+            document.getElementById('instruction-card').style.borderColor = "#38bdf8";
+
+            currentStageIndex = index;
+            document.querySelectorAll('.stage-tab-btn').forEach((btn, idx) => {
+                btn.classList.toggle('active', idx === index);
+            });
+
+            const stageConf = stages[index];
+            currentStageData = stageConf.build();
+            theFans = currentStageData.fans || [];
+            activeStageGroup = currentStageData.group;
+            scene.add(activeStageGroup);
+
+            // ステージ5（クルマ）は車体全体と手前タイヤが立体的に見える斜めアングルから開始
+            const startTheta = (index === 4) ? 0.35 : 0.12;
+            const startPhi = (index === 4) ? Math.PI / 2.15 : Math.PI / 2.05;
+
+            defaultCameraPos = {
+                radius: stageConf.targetDist,
+                theta: startTheta,
+                phi: startPhi
+            };
+            targetLookAt.copy(stageConf.lookTarget);
+            targetCameraSpherical = { ...defaultCameraPos };
+            updateCameraPosition(true);
+
+            applyPhase();
+        }
+
+        function applyPhase() {
+            const phaseData = currentStageData.phases[currentPhase];
+            instruction.textContent = phaseData.instruction;
+            instructionSub.textContent = phaseData.targets.length > 1 ? `（ぜんぶで ${phaseData.targets.length} こ）` : "（ドラッグで角度も変えられるよ）";
+            interactableTargets = [...phaseData.targets];
+
+            // 指さしガイドのアニメーション種別を設定
+            pointerInner.className = 'pointer-inner';
+            pointerBadge.textContent = phaseData.badge || "ここ！";
+
+            if (phaseData.hint === 'up') {
+                pointerEmoji.textContent = "👆";
+                pointerInner.classList.add('anim-swipe-up');
+            } else if (phaseData.hint === 'down') {
+                pointerEmoji.textContent = "👆";
+                pointerInner.classList.add('anim-swipe-down');
+            } else {
+                pointerEmoji.textContent = "👆";
+                pointerInner.classList.add('anim-tap');
+            }
+        }
+
+        function advancePhase() {
+            currentPhase++;
+            if (currentPhase >= currentStageData.phases.length) {
+                triggerClear();
+            } else {
+                applyPhase();
+            }
+        }
+
+        function triggerClear() {
+            isStageCleared = true;
+            pointerGuide.style.display = 'none';
+
+            if (currentStageIndex === 4) {
+                instruction.innerHTML = "🛞 タイヤがコロコロ〜！ 冷却ファンみっけ！ 🌟";
+            } else {
+                instruction.innerHTML = "🌟 ファンみっけ！ ぐるぐる回ってるよ！ 🌟";
+            }
+            instructionSub.textContent = "📷ボタンやスワイプで いろんな角度から見てみよう！";
+            document.getElementById('instruction-card').style.borderColor = "#22c55e";
+
+            fanSpotLight.intensity = 3.5;
+            particleSystem.material.opacity = 0.88;
+
+            fanControlPanel.style.display = 'flex';
+            setFanSpeed('high');
+
+            soundSystem.startFanSound(currentStageIndex, 'high');
+            soundSystem.playFanfare();
+
+            // 拡大しすぎず全体がしっかり見え、かつ立体感がよくわかる絶妙な距離と角度へ移動
+            const stageConf = stages[currentStageIndex];
+            targetCameraSpherical.radius = stageConf.clearDist || 12.8;
+            targetCameraSpherical.theta = (currentStageIndex === 4) ? 0.25 : 0.22;
+            targetCameraSpherical.phi = Math.PI / 2.1;
+
+            const nextBtn = document.getElementById('next-stage-btn');
+            nextBtn.textContent = (currentStageIndex === stages.length - 1) ? "最初からあそぶ 🔄" : "つぎへ ⏩";
+        }
+
+        // いつでもワンタップで色々な角度から立体観察できるカメラプリセット
+        window.setCameraAngle = function(mode) {
+            const baseR = isStageCleared ? (stages[currentStageIndex].clearDist || 12.8) : stages[currentStageIndex].targetDist;
+            targetCameraSpherical.radius = baseR;
+
+            if (mode === 'front') {
+                targetCameraSpherical.theta = 0;
+                targetCameraSpherical.phi = Math.PI / 2;
+            } else if (mode === 'diagonal') {
+                targetCameraSpherical.theta = 0.58;
+                targetCameraSpherical.phi = Math.PI / 2.25;
+            } else if (mode === 'side') {
+                targetCameraSpherical.theta = Math.PI / 2.1;
+                targetCameraSpherical.phi = Math.PI / 2;
+            } else if (mode === 'back') {
+                targetCameraSpherical.theta = Math.PI * 0.88;
+                targetCameraSpherical.phi = Math.PI / 2.1;
+            }
+        };
+
+        window.switchStage = function(idx) {
+            loadStage(idx);
+        };
+
+        window.setFanSpeed = function(mode) {
+            document.querySelectorAll('.fan-speed-btn').forEach(b => b.classList.remove('active'));
+            const indicator = document.getElementById('speed-indicator');
+
+            if (mode === 'low') {
+                fanSpeedMultiplier = 0.45;
+                indicator.textContent = "よわい（微風）";
+                indicator.className = "text-emerald-400";
+                document.getElementById('btn-speed-low').classList.add('active');
+            } else if (mode === 'high') {
+                fanSpeedMultiplier = 1.0;
+                indicator.textContent = "つよい（標準）";
+                indicator.className = "text-sky-400";
+                document.getElementById('btn-speed-high').classList.add('active');
+            } else if (mode === 'turbo') {
+                fanSpeedMultiplier = 1.95;
+                indicator.textContent = "超ターボ！！";
+                indicator.className = "text-amber-400";
+                document.getElementById('btn-speed-turbo').classList.add('active');
+            }
+            soundSystem.updateSoundSpeed(mode);
+        };
+
+        window.nextStage = function() {
+            let next = currentStageIndex + 1;
+            if (next >= stages.length) next = 0;
+            loadStage(next);
+        };
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera) return;
+
+            updateCameraPosition(false);
+            updatePointerGuideUI();
+
+            // 通常の分解パーツ移動アニメーション
+            for (let i = animatedParts.length - 1; i >= 0; i--) {
+                const anim = animatedParts[i];
+                if (anim.targetPos) anim.mesh.position.lerp(anim.targetPos, anim.speed);
+                if (anim.targetRot) {
+                    anim.mesh.rotation.x += (anim.targetRot.x - anim.mesh.rotation.x) * anim.speed;
+                    anim.mesh.rotation.y += (anim.targetRot.y - anim.mesh.rotation.y) * anim.speed;
+                    anim.mesh.rotation.z += (anim.targetRot.z - anim.mesh.rotation.z) * anim.speed;
+                }
+            }
+
+            // ★ステージ5：外れたタイヤがバウンドしながらコロコロ転がっていくアニメーション！
+            for (let i = rollingTires.length - 1; i >= 0; i--) {
+                const rt = rollingTires[i];
+                rt.mesh.position.x += rt.vx;
+                rt.mesh.position.y += rt.vy;
+                rt.mesh.position.z += rt.vz;
+                rt.vy += rt.gravity;
+                if (rt.mesh.position.y < rt.floorY) {
+                    rt.mesh.position.y = rt.floorY;
+                    rt.vy = Math.abs(rt.vy) * 0.62; // 地面でポンポン跳ねる
+                }
+                rt.mesh.rotation.z += rt.spinSpeed; // コロコロ回転！
+            }
+
+            // ファンの滑らかでダイナミックな回転
+            if (isStageCleared && theFans.length > 0) {
+                targetFanVelocity = 0.25 * fanSpeedMultiplier;
+                currentFanVelocity += (targetFanVelocity - currentFanVelocity) * 0.06;
+
+                theFans.forEach(fanObj => {
+                    const spd = currentFanVelocity * (fanObj.speed || 1);
+                    if (fanObj.axis === 'x') fanObj.mesh.rotation.x += spd;
+                    else if (fanObj.axis === 'y') fanObj.mesh.rotation.y += spd;
+                    else fanObj.mesh.rotation.z += spd;
+                });
+
+                // 気流パーティクルの渦巻き放出
+                const positions = particleSystem.geometry.attributes.position.array;
+                for (let i = 0; i < particleCount; i++) {
+                    const vel = particleVelocities[i];
+                    vel.angle += 0.08 * fanSpeedMultiplier;
+
+                    if (currentStageIndex === 2) {
+                        // エアコン（前下方へ吹き出し）
+                        positions[i * 3 + 1] -= 0.16 * fanSpeedMultiplier;
+                        positions[i * 3 + 2] += 0.16 * fanSpeedMultiplier;
+                        if (positions[i * 3 + 1] < -5.5) {
+                            positions[i * 3] = (Math.random() - 0.5) * 7.2;
+                            positions[i * 3 + 1] = -0.6;
+                            positions[i * 3 + 2] = 0.4;
+                        }
+                    } else {
+                        const centerOffsetX = (currentStageIndex === 4) ? 2.6 : (currentStageIndex === 3 ? -0.75 : 0);
+                        const centerOffsetY = (currentStageIndex === 4) ? -0.85 : 0;
+                        positions[i * 3] = centerOffsetX + Math.cos(vel.angle) * vel.radius;
+                        positions[i * 3 + 1] = centerOffsetY + Math.sin(vel.angle) * vel.radius;
+                        positions[i * 3 + 2] += vel.speed * fanSpeedMultiplier;
+                        if (positions[i * 3 + 2] > 10) {
+                            positions[i * 3 + 2] = (currentStageIndex === 4) ? 2.2 : -0.5;
+                        }
+                    }
+                }
+                particleSystem.geometry.attributes.position.needsUpdate = true;
+            }
+
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
