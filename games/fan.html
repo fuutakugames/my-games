@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>みつけて！マイ・ファン（3D完全立体版）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
+            font-family: 'Hiragino Kaku Gothic ProN', 'BIZ UDPGothic', 'Meiryo', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #game-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        }
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: flex; flex-direction: column; justify-content: space-between;
+            padding: 10px 12px 16px 12px; box-sizing: border-box;
+            z-index: 10;
+        }
+        .ui-element { pointer-events: auto; }
+        
+        .stage-tabs {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 4px;
+            max-width: 100%;
+            padding: 2px;
+        }
+        .stage-tab-btn {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1.5px solid rgba(56, 189, 248, 0.35);
+            color: #cbd5e1;
+            padding: 5px 10px;
+            border-radius: 9999px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            white-space: nowrap;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .stage-tab-btn.active {
+            background: linear-gradient(135deg, #0284c7, #2563eb);
+            color: #ffffff;
+            border-color: #7dd3fc;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+            transform: scale(1.05);
+        }
+
+        #instruction-card {
+            background: rgba(15, 23, 42, 0.94);
+            border: 2.5px solid #38bdf8;
+            border-radius: 20px;
+            padding: 8px 18px;
+            text-align: center;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.75);
+            max-width: 96%;
+            margin: 0 auto;
+            transition: all 0.3s;
+        }
+        #instruction {
+            color: #ffffff;
+            font-size: 1.05rem;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+        }
+        #instruction-sub {
+            color: #fde047;
+            font-size: 0.82rem;
+            font-weight: 800;
+            margin-top: 2px;
+        }
+
+        /* カメラアングル切り替えバー */
+        .angle-bar {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 2px;
+        }
+        .angle-btn {
+            background: rgba(30, 41, 59, 0.88);
+            border: 1px solid #64748b;
+            color: #e2e8f0;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+            transition: all 0.15s;
+        }
+        .angle-btn:active, .angle-btn.active {
+            background: #0ea5e9;
+            color: #fff;
+            border-color: #bae6fd;
+        }
+
+        /* 3Dターゲット追従の指さしポインター */
+        #pointer-guide {
+            position: absolute;
+            top: 0; left: 0;
+            pointer-events: none;
+            z-index: 20;
+            display: none;
+            transform: translate(-50%, -50%);
+        }
+        .pointer-inner {
+            font-size: 3.4rem;
+            filter: drop-shadow(0 4px 12px rgba(0,0,0,0.95)) drop-shadow(0 0 12px rgba(250, 204, 21, 0.9));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .pointer-badge {
+            background: #ef4444;
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            border: 2px solid #fde047;
+            white-space: nowrap;
+            margin-top: -8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.7);
+        }
+        .anim-tap { animation: tapBounce 0.65s infinite alternate ease-in-out; }
+        .anim-swipe-up { animation: guideSwipeUp 1.1s infinite ease-in-out; }
+        .anim-swipe-down { animation: guideSwipeDown 1.1s infinite ease-in-out; }
+
+        @keyframes tapBounce {
+            0% { transform: translateY(0px) scale(0.95); }
+            100% { transform: translateY(16px) scale(1.12); }
+        }
+        @keyframes guideSwipeUp {
+            0% { transform: translateY(28px); opacity: 0.2; }
+            30% { opacity: 1; }
+            100% { transform: translateY(-42px); opacity: 0; }
+        }
+        @keyframes guideSwipeDown {
+            0% { transform: translateY(-38px); opacity: 0.2; }
+            30% { opacity: 1; }
+            100% { transform: translateY(38px); opacity: 0; }
+        }
+
+        /* 下部：ファン鑑賞コントロールパネル */
+        #fan-control-panel {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            border: 2.5px solid #22c55e;
+            border-radius: 22px;
+            padding: 10px 16px;
+            box-shadow: 0 10px 36px rgba(0,0,0,0.85);
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            max-width: 440px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .fan-speed-btn {
+            background: #1e293b;
+            color: #cbd5e1;
+            border: 1.5px solid #334155;
+            padding: 7px 10px;
+            border-radius: 12px;
+            font-weight: 900;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .fan-speed-btn.active {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ffffff;
+            border-color: #6ee7b7;
+            box-shadow: 0 0 12px rgba(52, 211, 153, 0.5);
+        }
+        .speed-turbo.active {
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            border-color: #fde047;
+            box-shadow: 0 0 16px rgba(239, 68, 68, 0.8);
+        }
+
+        .btn-next {
+            background: linear-gradient(135deg, #0284c7, #2563eb);
+            color: white; border: 2px solid #7dd3fc; padding: 8px 18px;
+            font-size: 0.95rem; border-radius: 9999px; font-weight: 900;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.6);
+            cursor: pointer;
+        }
+        .btn-next:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+    <div id="game-container"></div>
+
+    <!-- 3D位置にピタッと追従する指さしガイド -->
+    <div id="pointer-guide">
+        <div id="pointer-inner" class="pointer-inner anim-tap">
+            <span id="pointer-emoji">👆</span>
+            <span id="pointer-badge" class="pointer-badge">タップ！</span>
+        </div>
+    </div>
+
+    <div id="ui-layer">
+        <!-- 上部：ステージ切り替えタブ & 指示 & アングルボタン -->
+        <div class="flex flex-col items-center gap-1.5 w-full">
+            <div class="stage-tabs ui-element">
+                <button class="stage-tab-btn active" onclick="switchStage(0)">1: サーキュレーター</button>
+                <button class="stage-tab-btn" onclick="switchStage(1)">2: 空気清浄機</button>
+                <button class="stage-tab-btn" onclick="switchStage(2)">3: エアコン</button>
+                <button class="stage-tab-btn" onclick="switchStage(3)">4: 室外機</button>
+                <button class="stage-tab-btn" onclick="switchStage(4)">5: クルマ(タイヤ)</button>
+            </div>
+
+            <div id="instruction-card" class="ui-element">
+                <div id="instruction">じゅんび中...</div>
+                <div id="instruction-sub"></div>
+            </div>
+
+            <!-- いつでも色んな角度から立体的に見られるカメラボタン -->
+            <div class="angle-bar ui-element">
+                <button class="angle-btn" onclick="setCameraAngle('front')">📷 まえ</button>
+                <button class="angle-btn" onclick="setCameraAngle('diagonal')">📷 ななめ</button>
+                <button class="angle-btn" onclick="setCameraAngle('side')">📷 よこ</button>
+                <button class="angle-btn" onclick="setCameraAngle('back')">📷 うしろ</button>
+            </div>
+        </div>
+
+        <!-- 下部：ファン鑑賞コントロールパネル -->
+        <div class="w-full flex flex-col items-center gap-1.5">
+            <div id="fan-control-panel" class="ui-element">
+                <div class="flex justify-between items-center text-xs text-slate-300 font-bold px-1">
+                    <span>🌀 ファンの風量（はやさ）</span>
+                    <span id="speed-indicator" class="text-sky-400">つよい（標準）</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="btn-speed-low" class="fan-speed-btn" onclick="setFanSpeed('low')">🍃 よわい</button>
+                    <button id="btn-speed-high" class="fan-speed-btn active" onclick="setFanSpeed('high')">💨 つよい</button>
+                    <button id="btn-speed-turbo" class="fan-speed-btn speed-turbo" onclick="setFanSpeed('turbo')">🔥 ターボ！</button>
+                </div>
+                <div class="flex justify-between items-center mt-1 pt-1.5 border-t border-slate-700">
+                    <span class="text-xs text-amber-300 font-bold">👆 ドラッグで360°ぐるぐる見られるよ！</span>
+                    <button id="next-stage-btn" class="btn-next" onclick="nextStage()">つぎへ ⏩</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class RealSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.motorNode = null;
+                this.windNoiseNode = null;
+                this.motorFilter = null;
+                this.windFilter = null;
+                this.masterFanGain = null;
+                this.noiseBuffer = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                        this.generateNoiseBuffer();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            generateNoiseBuffer() {
+                if (!this.ctx) return;
+                const bufferSize = this.ctx.sampleRate * 2.0;
+                this.noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const output = this.noiseBuffer.getChannelData(0);
+                let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    b0 = 0.99886 * b0 + white * 0.0555179;
+                    b1 = 0.99332 * b1 + white * 0.0750759;
+                    b2 = 0.96900 * b2 + white * 0.1538520;
+                    b3 = 0.86650 * b3 + white * 0.3104856;
+                    b4 = 0.55000 * b4 + white * 0.5329522;
+                    b5 = -0.7616 * b5 - white * 0.0168980;
+                    output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+                    b6 = white * 0.115926;
+                }
+            }
+
+            // クリップのパチン！音
+            playClipSnap() {
+                this.init();
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(950, t);
+                osc.frequency.exponentialRampToValueAtTime(180, t + 0.07);
+                gain.gain.setValueAtTime(0.55, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.07);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(t); osc.stop(t + 0.07);
+            }
+
+            // ネジ・ホイールナットのインパクトレンチ＆金属音
+            playScrewSound() {
+                this.init();
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(380, t);
+                osc.frequency.linearRampToValueAtTime(1250, t + 0.14);
+                gain.gain.setValueAtTime(0.3, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(t); osc.stop(t + 0.14);
+
+                setTimeout(() => {
+                    if (!this.ctx) return;
+                    const t2 = this.ctx.currentTime;
+                    const ping = this.ctx.createOscillator();
+                    const pingGain = this.ctx.createGain();
+                    ping.type = 'sine';
+                    ping.frequency.setValueAtTime(1950, t2);
+                    ping.frequency.exponentialRampToValueAtTime(1300, t2 + 0.15);
+                    pingGain.gain.setValueAtTime(0.3, t2);
+                    pingGain.gain.exponentialRampToValueAtTime(0.001, t2 + 0.15);
+                    ping.connect(pingGain); pingGain.connect(this.ctx.destination);
+                    ping.start(t2); ping.stop(t2 + 0.15);
+                }, 90);
+            }
+
+            // カバーやフィルターが外れるシュッ！音
+            playWhooshSound() {
+                this.init();
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(340, t);
+                osc.frequency.exponentialRampToValueAtTime(75, t + 0.22);
+                gain.gain.setValueAtTime(0.45, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.22);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(t); osc.stop(t + 0.22);
+            }
+
+            // タイヤが地面をポンポン弾んでコロコロ転がる音
+            playTireRollSound() {
+                this.init();
+                if (!this.ctx) return;
+                [0, 0.22, 0.4, 0.55].forEach((delay, idx) => {
+                    setTimeout(() => {
+                        if (!this.ctx) return;
+                        const t = this.ctx.currentTime;
+                        const osc = this.ctx.createOscillator();
+                        const g = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(140 - idx * 15, t);
+                        osc.frequency.exponentialRampToValueAtTime(45, t + 0.15);
+                        g.gain.setValueAtTime(0.5 / (idx + 1), t);
+                        g.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+                        osc.connect(g); g.connect(this.ctx.destination);
+                        osc.start(t); osc.stop(t + 0.15);
+                    }, delay * 1000);
+                });
+            }
+
+            startFanSound(stageIndex, speedMode = 'high') {
+                this.init();
+                if (!this.ctx) return;
+                this.stopFanSound();
+
+                const t = this.ctx.currentTime;
+                this.masterFanGain = this.ctx.createGain();
+                this.masterFanGain.gain.setValueAtTime(0.01, t);
+                this.masterFanGain.gain.linearRampToValueAtTime(0.42, t + 0.7);
+                this.masterFanGain.connect(this.ctx.destination);
+
+                this.motorNode = this.ctx.createOscillator();
+                this.motorFilter = this.ctx.createBiquadFilter();
+                this.motorFilter.type = 'lowpass';
+
+                let baseFreq = 120;
+                if (stageIndex === 0) {
+                    this.motorNode.type = 'sawtooth';
+                    this.motorFilter.frequency.value = 600;
+                    baseFreq = 135;
+                } else if (stageIndex === 1) {
+                    this.motorNode.type = 'sine';
+                    this.motorFilter.frequency.value = 950;
+                    baseFreq = 185;
+                } else if (stageIndex === 2) {
+                    this.motorNode.type = 'triangle';
+                    this.motorFilter.frequency.value = 480;
+                    baseFreq = 105;
+                } else if (stageIndex === 3) {
+                    this.motorNode.type = 'sawtooth';
+                    this.motorFilter.frequency.value = 360;
+                    baseFreq = 72;
+                } else if (stageIndex === 4) {
+                    this.motorNode.type = 'sawtooth';
+                    this.motorFilter.frequency.value = 1200;
+                    baseFreq = 195;
+                }
+
+                this.motorNode.frequency.setValueAtTime(35, t);
+                this.motorNode.frequency.exponentialRampToValueAtTime(baseFreq, t + 1.0);
+                this.motorNode.connect(this.motorFilter);
+                this.motorFilter.connect(this.masterFanGain);
+                this.motorNode.start(t);
+
+                if (this.noiseBuffer) {
+                    this.windNoiseNode = this.ctx.createBufferSource();
+                    this.windNoiseNode.buffer = this.noiseBuffer;
+                    this.windNoiseNode.loop = true;
+
+                    this.windFilter = this.ctx.createBiquadFilter();
+                    this.windFilter.type = 'bandpass';
+                    this.windFilter.frequency.setValueAtTime(220, t);
+                    this.windFilter.frequency.exponentialRampToValueAtTime(680, t + 1.0);
+                    this.windFilter.Q.value = 1.5;
+
+                    const windGain = this.ctx.createGain();
+                    windGain.gain.setValueAtTime(0.45, t);
+
+                    this.windNoiseNode.connect(this.windFilter);
+                    this.windFilter.connect(windGain);
+                    windGain.connect(this.masterFanGain);
+                    this.windNoiseNode.start(t);
+                }
+
+                this.currentBaseFreq = baseFreq;
+                this.updateSoundSpeed(speedMode);
+            }
+
+            updateSoundSpeed(speedMode) {
+                if (!this.ctx || !this.motorNode) return;
+                const t = this.ctx.currentTime;
+                let mult = 1.0;
+                let filterMult = 1.0;
+                if (speedMode === 'low') { mult = 0.55; filterMult = 0.6; }
+                if (speedMode === 'high') { mult = 1.0; filterMult = 1.0; }
+                if (speedMode === 'turbo') { mult = 1.75; filterMult = 1.65; }
+
+                this.motorNode.frequency.setTargetAtTime(this.currentBaseFreq * mult, t, 0.18);
+                if (this.windFilter) {
+                    this.windFilter.frequency.setTargetAtTime(680 * filterMult, t, 0.18);
+                }
+            }
+
+            stopFanSound() {
+                if (this.masterFanGain && this.ctx) {
+                    try {
+                        this.masterFanGain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+                    } catch(e) {}
+                    const oldMotor = this.motorNode;
+                    const oldWind = this.windNoiseNode;
+                    setTimeout(() => {
+                        try {
+                            if (oldMotor) { oldMotor.stop(); o
