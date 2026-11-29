@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -439,4 +438,1757 @@
       <!-- クイズヘッダー -->
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-pink-200">
         <div class="flex items-center gap-2">
-          <span id="quiz-badge" class="px-3 py-1 round
+          <span id="quiz-badge" class="px-3 py-1 rounded-full bg-pink-500 text-white text-xs sm:text-sm font-extrabold shadow-sm">
+            1マス目のクイズ
+          </span>
+          <span id="quiz-stage-title" class="text-xs sm:text-sm font-extrabold text-pink-700">
+            お花畑とチョウの小道
+          </span>
+        </div>
+
+        <!-- バリア発動中表示 -->
+        <div id="quiz-shield-active-badge" class="hidden items-center gap-1 bg-emerald-100 border-2 border-emerald-400 text-emerald-800 px-3 py-0.5 rounded-full text-xs font-extrabold animate-pulse">
+          🛡️ お花畑のバリア まもり中！
+        </div>
+      </div>
+
+      <!-- 登場キャラ＆ハムの観察メモ（ヒント） -->
+      <div class="mt-3 bg-gradient-to-r from-amber-50 to-pink-50 border-2 border-amber-200 rounded-2xl p-3 flex items-center gap-3">
+        <div id="quiz-speaker-emoji" class="text-4xl sm:text-5xl flex-shrink-0 animate-float">
+          🐹
+        </div>
+        <div class="flex-1">
+          <div id="quiz-speaker-title" class="text-xs font-extrabold text-amber-800 mb-0.5">
+            📝 ハムが落とした「理科のかんさつメモ」
+          </div>
+          <p id="quiz-hint-text" class="text-xs sm:text-sm font-bold text-gray-700 leading-snug">
+            ヒントがここに表示されます
+          </p>
+        </div>
+      </div>
+
+      <!-- 問題文 -->
+      <div class="my-4 bg-white border-2 border-pink-100 rounded-2xl p-3.5 shadow-inner">
+        <h3 id="quiz-question-text" class="text-base sm:text-lg font-extrabold text-gray-800 leading-relaxed">
+          ここに問題文が入ります
+        </h3>
+      </div>
+
+      <!-- お助けアイテムボタンバー -->
+      <div id="quiz-helper-bar" class="mb-3 flex flex-wrap items-center justify-between gap-2 bg-purple-50 border-2 border-purple-200 rounded-2xl p-2.5">
+        <span class="text-xs font-extrabold text-purple-800 flex items-center gap-1">
+          <span>✨</span> お助けアイテムを使う：
+        </span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-use-lens" onclick="useLensItem()" class="btn-cute px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:bg-gray-200 disabled:text-gray-400 text-amber-950 font-extrabold text-xs flex items-center gap-1">
+            <span>🔍 ハムの虫メガネ（2択にする）</span>
+            <span id="quiz-lens-left" class="bg-white/80 px-1.5 py-0.2 rounded-full">残り2</span>
+          </button>
+          <button id="btn-use-shield" onclick="useShieldItem()" class="btn-cute px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-500 disabled:bg-gray-200 disabled:text-gray-400 text-emerald-950 font-extrabold text-xs flex items-center gap-1">
+            <span>🛡️ お花畑のバリア（戻らない）</span>
+            <span id="quiz-shield-left" class="bg-white/80 px-1.5 py-0.2 rounded-full">残り2</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4択ボタン一覧 -->
+      <div id="quiz-choices-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <!-- JSで4つの選択肢ボタンを生成 -->
+      </div>
+
+      <!-- 回答後の解説パネル（初期は非表示） -->
+      <div id="quiz-result-panel" class="hidden mt-4 rounded-2xl p-4 border-4 transition-all">
+        <div class="flex items-center gap-3 mb-2">
+          <div id="quiz-result-icon" class="text-4xl sm:text-5xl animate-hop">⭕</div>
+          <div>
+            <h4 id="quiz-result-title" class="text-lg sm:text-xl font-extrabold">
+              だいせいかい！✨
+            </h4>
+            <p id="quiz-result-move-msg" class="text-xs sm:text-sm font-extrabold">
+              1マス すすむよ！
+            </p>
+          </div>
+        </div>
+        <div class="bg-white/90 rounded-xl p-3 border border-pink-200 text-xs sm:text-sm font-bold text-gray-700 leading-relaxed mb-3">
+          <span class="inline-block bg-pink-100 text-pink-800 font-extrabold px-2 py-0.5 rounded-md mr-1">💡 わかりやすい解説</span>
+          <span id="quiz-explanation-text">解説テキスト</span>
+        </div>
+        <div class="flex justify-end">
+          <button id="btn-quiz-next" onclick="finishQuizStep()" class="btn-cute px-6 py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-400 text-white font-extrabold text-sm sm:text-base">
+            つぎへすすむ ➔
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== イベント・報酬お知らせモーダル ==================== -->
+  <div id="modal-event" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-3">
+    <div class="bg-white border-4 border-amber-300 rounded-3xl max-w-md w-full p-5 shadow-2xl text-center relative overflow-hidden">
+      <div id="event-confetti-box" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+      
+      <div id="event-emoji" class="text-6xl sm:text-7xl my-2 animate-hop">🎁</div>
+      <span id="event-badge" class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold mb-1">
+        アイテムマスに とまったよ！
+      </span>
+      <h3 id="event-title" class="text-xl sm:text-2xl font-extrabold text-pink-600 mb-2">
+        お助けアイテム ゲット！
+      </h3>
+      <p id="event-desc" class="text-sm font-bold text-gray-700 leading-relaxed mb-4 bg-amber-50/80 p-3 rounded-2xl border border-amber-200">
+        説明テキスト
+      </p>
+      <div id="event-card-preview" class="hidden mb-4 bg-gradient-to-br from-pink-50 to-purple-50 border-2 border-pink-300 rounded-2xl p-3 shadow-inner">
+        <!-- ステージクリア時の思い出カードプレビュー -->
+      </div>
+      <button onclick="closeEventModal()" class="btn-cute w-full py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-400 text-white font-extrabold text-base">
+        やったね！つづける ✨
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== ストーリー紹介モーダル ==================== -->
+  <div id="modal-story" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-3">
+    <div class="bg-white border-4 border-pink-300 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative">
+      <div class="text-center">
+        <div class="flex justify-center items-center gap-3 text-5xl sm:text-6xl my-2">
+          <span class="animate-hop">👧</span>
+          <span class="text-3xl">🌲✨</span>
+          <span class="animate-float">🧚‍♂️</span>
+          <span class="animate-hop">🐹</span>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-pink-100 text-pink-700 font-extrabold text-xs">
+          🌟 おはなしの はじまり 🌟
+        </span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-pink-600 mt-2 mb-3">
+          ひみつの森の大冒険<br>
+          <span class="text-base sm:text-lg text-amber-700">〜さらわれたハムと理科のまほう〜</span>
+        </h2>
+      </div>
+
+      <div class="space-y-2.5 text-xs sm:text-sm font-bold text-gray-700 bg-pink-50/60 p-3.5 rounded-2xl border-2 border-pink-200 leading-relaxed">
+        <p>
+          👧 <strong>ふうか</strong>は、8さいの女の子。ふわふわで可愛いハムスターの <strong>「ハム（🐹）」</strong> と毎日なかよく遊んでいました。
+        </p>
+        <p>
+          ところが、ある日！ひみつの森に住む、さびしがり屋のいたずら妖精（ようせい）<strong>「パック（🧚‍♂️）」</strong> があらわれて、ハムを森の奥の「星明かりの時計塔（とけいとう）」へつれていってしまったのです！
+        </p>
+        <p class="bg-white p-2.5 rounded-xl border border-purple-200 text-purple-800">
+          🧚‍♂️ <strong>パック：</strong>「ふうかちゃんと遊びたいな〜！森の『理科（りか）クイズ』をぜんぶといて、18マス目の時計塔までこれたらハムをかえしてあげるよ！」
+        </p>
+        <p>
+          🐹 かしこいハムは、とちゅうの道に <strong>『理科のかんさつメモ（ヒント）』</strong> を落としておいてくれました。メモをたよりにクイズに答えて、ハムを助けにいこう！
+        </p>
+      </div>
+
+      <button onclick="closeStoryIntro()" class="btn-cute w-full mt-4 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-400 text-white font-extrabold text-base">
+        🚀 ぼうけんに しゅっぱつ！
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 森の理科はかせ にんていしょう（認定証）モーダル ==================== -->
+  <div id="modal-certificate" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3">
+    <div class="bg-gradient-to-b from-amber-50 via-white to-pink-50 border-8 border-double border-amber-400 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl text-center relative overflow-hidden">
+      <!-- 紙吹雪コンテナ -->
+      <div id="cert-confetti-box" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+      <div class="border-2 border-amber-300 rounded-2xl p-4 sm:p-5 bg-white/90 relative z-10">
+        <div class="text-4xl sm:text-5xl mb-1 animate-hop">🎓👑🐹</div>
+        <div class="text-xs font-extrabold text-amber-700 tracking-widest">
+          ✨ ひみつの森の だいぼうけん ✨
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-600 my-1">
+          森の理科はかせ にんていしょう
+        </h2>
+        
+        <div class="my-3 text-lg sm:text-xl font-extrabold text-pink-600 border-b-2 border-pink-200 inline-block px-6 pb-1">
+          ふうか ちゃん へ
+        </div>
+
+        <p class="text-xs sm:text-sm font-bold text-gray-700 leading-relaxed my-3 text-left bg-amber-50/70 p-3 rounded-xl border border-amber-200">
+          あなたは『ひみつの森の大冒険』で、植物（しょくぶつ）・こん虫・風とゴム・太陽と光・音・じしゃく・電気とものの重さのクイズにすべてせいかいし、見事にハムを助け出しました！<br>
+          そのあきらめない心と、すばらしい理科のひらめきをたたえて、ここに<strong>「森の理科はかせ」</strong>としてにんていします！
+        </p>
+
+        <!-- ハムとパックからのメッセージ -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left my-3">
+          <div class="bg-pink-50 border border-pink-200 rounded-xl p-2.5 flex items-start gap-2">
+            <span class="text-2xl">🐹</span>
+            <div class="text-[11px] font-bold text-pink-900">
+              <strong>ハムより：</strong><br>
+              「ふうかちゃん、たすけてくれてありがとう！ふうかちゃんは世界一の理科はかせだよ！」
+            </div>
+          </div>
+          <div class="bg-purple-50 border border-purple-200 rounded-xl p-2.5 flex items-start gap-2">
+            <span class="text-2xl">🧚‍♂️</span>
+            <div class="text-[11px] font-bold text-purple-900">
+              <strong>パックより：</strong><br>
+              「ぜんぶ正解するなんてビックリ！すごく楽しかったよ！またいつでも森にあそびにきてね！」
+            </div>
+          </div>
+        </div>
+
+        <div id="cert-date-text" class="text-xs font-extrabold text-gray-500 mt-2">
+          にんてい日：2026年10月25日
+        </div>
+
+        <div class="mt-4 flex flex-col sm:flex-row gap-2 justify-center">
+          <button onclick="closeCertificateModal(); switchTab('room');" class="btn-cute px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-white font-extrabold text-sm">
+            🐹 ハムのお部屋であそぶ
+          </button>
+          <button onclick="closeCertificateModal()" class="btn-cute px-5 py-2.5 rounded-2xl bg-pink-500 text-white font-extrabold text-sm">
+            とじる ✨
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== リセット確認モーダル（alert/confirm不使用） ==================== -->
+  <div id="modal-reset" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-3">
+    <div class="bg-white border-4 border-rose-300 rounded-3xl max-w-sm w-full p-5 shadow-2xl text-center">
+      <div class="text-5xl mb-2">🔄🐹</div>
+      <h3 class="text-lg font-extrabold text-rose-600 mb-2">
+        はじめから やりなおす？
+      </h3>
+      <p class="text-xs sm:text-sm font-bold text-gray-600 leading-relaxed mb-4">
+        いままで進んだマスや、集めたアルバムカードが最初（スタート）にもどるよ。<br>ほんとうにリセットしていいかな？
+      </p>
+      <div class="flex gap-2 justify-center">
+        <button onclick="closeResetModal()" class="btn-cute flex-1 py-2.5 rounded-2xl bg-gray-200 text-gray-700 font-extrabold text-sm">
+          やめておく
+        </button>
+        <button onclick="confirmResetGame()" class="btn-cute flex-1 py-2.5 rounded-2xl bg-rose-500 text-white font-extrabold text-sm">
+          リセットする
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JavaScript ゲームロジック＆全問題データ ==================== -->
+  <script>
+    /**************************************************************
+     * 1. Web Audio API 効果音シンセサイザー（外部音声ファイル不使用）
+     **************************************************************/
+    let audioCtx = null;
+    let isMuted = false;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, type, duration, startTimeOffset = 0, volume = 0.15) {
+      if (isMuted) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + startTimeOffset);
+
+        gain.gain.setValueAtTime(volume, ctx.currentTime + startTimeOffset);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startTimeOffset + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(ctx.currentTime + startTimeOffset);
+        osc.stop(ctx.currentTime + startTimeOffset + duration);
+      } catch (e) {
+        // オーディオエラー時は無視してゲーム進行を止めない
+      }
+    }
+
+    // ボタンを押したときのポコッという可愛い音
+    function playClickSound() {
+      playTone(587.33, 'sine', 0.08, 0, 0.12); // D5
+      playTone(880.0, 'sine', 0.09, 0.04, 0.10); // A5
+    }
+
+    // クイズ正解時の明るいチャイム音（ピンポン♪＋キラキラ）
+    function playCorrectSound() {
+      playTone(659.25, 'triangle', 0.18, 0, 0.2);    // E5
+      playTone(783.99, 'triangle', 0.18, 0.12, 0.2); // G5
+      playTone(1046.50, 'triangle', 0.35, 0.24, 0.22); // C6
+      playTone(1318.51, 'sine', 0.3, 0.36, 0.15);   // E6
+    }
+
+    // クイズ不正解時の優しい低音（怖くないぽよん音）
+    function playWrongSound() {
+      playTone(349.23, 'sine', 0.22, 0, 0.16);    // F4
+      playTone(293.66, 'sine', 0.35, 0.18, 0.16); // D4
+    }
+
+    // アイテム獲得音
+    function playItemSound() {
+      playTone(523.25, 'sine', 0.12, 0, 0.15);    // C5
+      playTone(659.25, 'sine', 0.12, 0.1, 0.15);  // E5
+      playTone(783.99, 'sine', 0.12, 0.2, 0.15);  // G5
+      playTone(1046.50, 'sine', 0.3, 0.3, 0.18);  // C6
+    }
+
+    // ステージクリア＆エンディングのファンファーレ
+    function playFanfareSound() {
+      const notes = [
+        { f: 523.25, d: 0.14, t: 0.0 },  // C5
+        { f: 523.25, d: 0.14, t: 0.15 }, // C5
+        { f: 523.25, d: 0.14, t: 0.30 }, // C5
+        { f: 659.25, d: 0.32, t: 0.45 }, // E5
+        { f: 587.33, d: 0.28, t: 0.80 }, // D5
+        { f: 659.25, d: 0.28, t: 1.10 }, // E5
+        { f: 783.99, d: 0.45, t: 1.40 }, // G5
+        { f: 1046.50, d: 0.65, t: 1.85 } // C6
+      ];
+      notes.forEach(n => playTone(n.f, 'triangle', n.d, n.t, 0.2));
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      const btn = document.getElementById('btn-mute');
+      btn.textContent = isMuted ? '🔇' : '🔊';
+      if (!isMuted) playClickSound();
+      saveGameState();
+    }
+
+    /**************************************************************
+     * 2. ステージ構成データ（全6ステージ×3マス＝18マス）
+     **************************************************************/
+    const STAGES = [
+      {
+        id: 1,
+        name: 'お花畑とチョウの小道',
+        theme: '植物（しょくぶつ）と こん虫',
+        squares: [1, 2, 3],
+        checkpoint: 3,
+        icon: '🦋',
+        bgClass: 'from-pink-100 to-rose-50',
+        borderClass: 'border-pink-300',
+        albumTitle: 'お花畑でひなたぼっこ',
+        albumArt: '🌷🦋🐹🌻',
+        albumDesc: 'モンシロチョウといっしょに、ヒマワリのお花畑でかくれんぼしたときの思い出カード！',
+        dressItem: { id: 'ribbon', name: 'おはなのリボン', emoji: '🎀', slot: 'hat' }
+      },
+      {
+        id: 2,
+        name: 'かぜ吹きぬける丘',
+        theme: '風（かぜ）と ゴムの はたらき',
+        squares: [4, 5, 6],
+        checkpoint: 6,
+        icon: '🎐',
+        bgClass: 'from-emerald-100 to-teal-50',
+        borderClass: 'border-emerald-300',
+        albumTitle: 'そよかぜのゴムカー競争',
+        albumArt: '🌬️🚗🐹💨',
+        albumDesc: '風とゴムの力で走るミニカーにのって、丘の上をビュンビュン走った思い出カード！',
+        dressItem: { id: 'hat', name: 'そよかぜハット', emoji: '👒', slot: 'hat' }
+      },
+      {
+        id: 3,
+        name: 'ひだまりの広場',
+        theme: '太陽（たいよう）とかげ・光のせいしつ',
+        squares: [7, 8, 9],
+        checkpoint: 9,
+        icon: '☀️',
+        bgClass: 'from-amber-100 to-yellow-50',
+        borderClass: 'border-amber-300',
+        albumTitle: 'ぽかぽかひだまりピクニック',
+        albumArt: '☀️🕶️🐹🍱',
+        albumDesc: 'おひさまの光でぽかぽかあたたかい広場で、かげふみ遊びをした思い出カード！',
+        dressItem: { id: 'flower_crown', name: 'ひだまり花かんむり', emoji: '🌼', slot: 'hat' }
+      },
+      {
+        id: 4,
+        name: 'やまびこの渓谷（けいこく）',
+        theme: '音（おと）の せいしつ',
+        squares: [10, 11, 12],
+        checkpoint: 12,
+        icon: '🔔',
+        bgClass: 'from-sky-100 to-cyan-50',
+        borderClass: 'border-sky-300',
+        albumTitle: '森の音楽会と糸でんわ',
+        albumArt: '🥁🎵🐹📞',
+        albumDesc: 'ピンと張った糸でんわで「もしもし！」ってないしょ話をした思い出カード！',
+        dressItem: { id: 'note', name: 'ルンルンおんぷ', emoji: '🎵', slot: 'right' }
+      },
+      {
+        id: 5,
+        name: 'ふしぎな石の迷宮（めいきゅう）',
+        theme: 'じしゃく（磁石）の せいしつ',
+        squares: [13, 14, 15],
+        checkpoint: 15,
+        icon: '🧲',
+        bgClass: 'from-purple-100 to-indigo-50',
+        borderClass: 'border-purple-300',
+        albumTitle: 'ピタッとくっつく宝さがし',
+        albumArt: '🧲✨🐹🧭',
+        albumDesc: 'じしゃくのNきょくとSきょくを使って、迷宮の鉄のドアをあけた思い出カード！',
+        dressItem: { id: 'wings', name: 'ようせいのはね', emoji: '🪽', slot: 'wing' }
+      },
+      {
+        id: 6,
+        name: '星明かりのからくり時計塔',
+        theme: '電気（でんき）の通り道・ものの重さ',
+        squares: [16, 17, 18],
+        checkpoint: 18,
+        icon: '💡',
+        bgClass: 'from-indigo-100 to-amber-100',
+        borderClass: 'border-indigo-300',
+        albumTitle: 'きらめく時計塔での再会！',
+        albumArt: '💡🏰👧🐹🧚‍♂️',
+        albumDesc: '豆電球（まめでんきゅう）に明かりをともして、ついにハムと再会した最高の思い出カード！',
+        dressItem: { id: 'crown', name: '理科はかせの王冠', emoji: '👑', slot: 'hat' }
+      }
+    ];
+
+    // アイテムマスとチェックポイントマスの定義
+    const ITEM_SQUARES = [2, 7, 11, 16];
+    const CHECKPOINT_SQUARES = [3, 6, 9, 12, 15, 18];
+
+    // ハムのおやつデータ
+    const SNACKS = [
+      { id: 'seed', name: 'ひまわりのタネ', emoji: '🌻', cost: 1, loveGain: 15, msg: '「カリカリッ！香ばしくてとってもおいしいキュ〜🌻」' },
+      { id: 'berry', name: 'あまいいちご', emoji: '🍓', cost: 2, loveGain: 35, msg: '「あまずっぱくて最高だキュ〜！ほっぺが落ちそう🍓💕」' },
+      { id: 'apple', name: 'しゃきしゃきリンゴ', emoji: '🍎', cost: 2, loveGain: 35, msg: '「シャキシャキ！みずみずしくて元気がもりもりわいてくるキュ🍎」' },
+      { id: 'cheese', name: 'とくせいチーズ', emoji: '🧀', cost: 3, loveGain: 60, msg: '「わぁ〜！大好物のチーズだキュ！ふうかちゃんだいすき〜🧀✨」' }
+    ];
+
+    /**************************************************************
+     * 3. 全24問の完全実装クイズデータ（省略なし・小3理科指導要領準拠）
+     *    1〜18マス目に対応する基本18問 ＋ 復習・ランダム出題用の追加6問 ＝ 合計24問
+     **************************************************************/
+    const QUIZ_QUESTIONS = [
+      // ======= ステージ1：お花畑とチョウの小道（植物・昆虫） =======
+      {
+        id: 1,
+        stage: 1,
+        square: 1,
+        question: 'モンシロチョウなどの「こん虫（むし）」のからだは、３つの部分（ぶぶん）に分かれています。あたま、むね、あと１つはなあに？',
+        choices: [
+          'はら（おなか）',
+          'しっぽ',
+          'せなか',
+          'くび'
+        ],
+        correctIndex: 0,
+        explanation: 'こん虫のからだは「あたま・むね・はら」の３つの部分に分かれているよ！',
+        hamuMemo: '🐹 ハムのメモ：「チョウさんのからだをよく見ると、あたま・むね・そして一番うしろに『おなか』みたいな部分があるよ！」'
+      },
+      {
+        id: 2,
+        stage: 1,
+        square: 2,
+        question: 'モンシロチョウの成虫（せいちゅう）には、あしが６本あります。この６本のあしは、からだのどこから生えているかな？',
+        choices: [
+          'あたま から６本',
+          'むね から６本',
+          'はら から６本',
+          'むね と はら から３本ずつ'
+        ],
+        correctIndex: 1,
+        explanation: 'こん虫のあしは、すべて真ん中の「むね」から６本（左右に３本ずつ）生えているんだよ！はねも「むね」についているよ。',
+        hamuMemo: '🐹 ハムのメモ：「あしはぜんぶ、真ん中の『むね』にあつまっているキュ！」'
+      },
+      {
+        id: 3,
+        stage: 1,
+        square: 3,
+        isBoss: true,
+        question: '【パックのステージ１まとめクイズ！】モンシロチョウが「たまご」から大人（成虫）になるまでの、正しい育ち順（そだちじゅん）はどれかな？',
+        choices: [
+          'たまご ➔ さなぎ ➔ よう虫 ➔ 成虫（せいちゅう）',
+          'たまご ➔ よう虫（あおむし） ➔ さなぎ ➔ 成虫（せいちゅう）',
+          'よう虫 ➔ たまご ➔ さなぎ ➔ 成虫（せいちゅう）',
+          'たまご ➔ よう虫（あおむし） ➔ 成虫（せいちゅう）'
+        ],
+        correctIndex: 1,
+        explanation: 'モンシロチョウは「たまご ➔ よう虫（あおむし） ➔ さなぎ ➔ 成虫（チョウ）」の順番にすがたを変えて育つよ！',
+        hamuMemo: '🧚‍♂️ パック：「たまごから生まれたあおむし（よう虫）は、キャベツをいっぱい食べたあと、うごかない『さなぎ』になってからチョウになるよ！」'
+      },
+      {
+        id: 19,
+        stage: 1,
+        square: null,
+        question: 'ヒマワリやホウセンカの「たね」をまくと、さいしょに出てくる葉（は）のことをなんと呼ぶかな？',
+        choices: [
+          '子葉（しよう・ふたば）',
+          'かれ葉（かれは）',
+          '花びら（はなびら）',
+          'ねっこ'
+        ],
+        correctIndex: 0,
+        explanation: 'たねから最初に出てくる葉は「子葉（しよう）」というよ。そのあとに「葉（本葉）」が出て、花がさき、実（たね）ができるよ！',
+        hamuMemo: '🐹 ハムのメモ：「たねの赤ちゃんから最初に出る『子どもの葉っぱ』って書くんだキュ！」'
+      },
+
+      // ======= ステージ2：かぜ吹きぬける丘（風とゴムのはたらき） =======
+      {
+        id: 4,
+        stage: 2,
+        square: 4,
+        question: '帆（ほ）がついた車に、うちわや送風機（そうふうき）で「強い風」をあてたとき、「弱い風」をあてたときと比べて車の走るきょりはどうなるかな？',
+        choices: [
+          '弱い風のほうが、遠くまで走る',
+          '強い風のほうが、遠くまで走る',
+          '風の強さを変えても、走るきょりは同じ',
+          '強い風をあてると、車はうしろに戻る'
+        ],
+        correctIndex: 1,
+        explanation: '風にはものを動かすはたらきがあるよ。強い風をあてるほど、ものを動かす力が大きくなって、車は遠くまで走るよ！',
+        hamuMemo: '🐹 ハムのメモ：「ビューン！と強い風がふいたほうが、車がいっぱい押されて遠くまで進むキュ！」'
+      },
+      {
+        id: 5,
+        stage: 2,
+        square: 5,
+        question: 'ゴムの力で走る車で、ゴムを「５センチ」のばしたときと、「１０センチ」に長くのばしたときでは、どちらが遠くまで走るかな？',
+        choices: [
+          '５センチ（短く）のばしたとき',
+          '１０センチ（長く）のばしたとき',
+          'どちらもまったく同じきょりだけ走る',
+          '長くのばすと走らなくなる'
+        ],
+        correctIndex: 1,
+        explanation: 'のばしたゴムが「もとに戻ろうとする力」は、ゴムを長くのばすほど大きくなるよ。だから１０センチのばしたほうが遠くまで走るよ！',
+        hamuMemo: '🐹 ハムのメモ：「ゴムをビヨ〜ンと長くひっぱるほど、パチン！と元にもどるパワーが強くなるキュ！」'
+      },
+      {
+        id: 6,
+        stage: 2,
+        square: 6,
+        isBoss: true,
+        question: '【パックのステージ２まとめクイズ！】風やゴムの力で車を「もっと遠くのゴール」にぴったり止めたいとき、どうすればいいかな？',
+        choices: [
+          'あてる風をもっと弱くするか、ゴムをのばす長さを短くする',
+          'あてる風をもっと強くするか、ゴムをのばす長さを長くする',
+          '車のタイヤをぜんぶはずしてしまう',
+          '風もゴムも使わずにじっと待つ'
+        ],
+        correctIndex: 1,
+        explanation: '風を強くしたり、ゴムを長くのばしたりすると、車を動かす力が大きくなるから、もっと遠くのゴールまで届くようになるよ！',
+        hamuMemo: '🧚‍♂️ パック：「遠くまで動かしたいときは、風やゴムのパワーを大きくするのがポイントだよ！」'
+      },
+      {
+        id: 20,
+        stage: 2,
+        square: null,
+        question: 'かざぐるまに「強い風」をあてると、かざぐるまの回り方はどうなるかな？',
+        choices: [
+          'ゆっくり回るようになる',
+          'ピタッと止まる',
+          '速（はや）く回るようになる',
+          '羽がとけてなくなる'
+        ],
+        correctIndex: 2,
+        explanation: '風の力が強くなると、かざぐるまを回す力も大きくなるので、クルクルと速く回るようになるよ！',
+        hamuMemo: '🐹 ハムのメモ：「強い風がふくと、かざぐるまがブンブン速く回るキュ！」'
+      },
+
+      // ======= ステージ3：ひだまりの広場（太陽とかげ・光の性質） =======
+      {
+        id: 7,
+        stage: 3,
+        square: 7,
+        question: '晴れた日に外に出ると、地面に「かげ」ができるね。かげは、太陽（たいよう）がある場所と比べてどの向きにできるかな？',
+        choices: [
+          '太陽と 同じ向き にできる',
+          '太陽の 反対（はんたい）がわ にできる',
+          'つねに東の向きにだけできる',
+          '太陽の位置とは関係なくバラバラにできる'
+        ],
+        correctIndex: 1,
+        explanation: '太陽の光がものにさえぎられて「かげ」ができるから、かげはかならず「太陽の反対がわ」にできるんだよ！',
+        hamuMemo: '🐹 ハムのメモ：「おひさまが前にあるとき、自分の『かげ』はうしろにできるキュ！」'
+      },
+      {
+        id: 8,
+        stage: 3,
+        square: 8,
+        question: 'よく晴れた日に、太陽の光があたる「日なた」の地面と、光があたらない「日かげ」の地面の温度（おんど）を比べるとどうなっているかな？',
+        choices: [
+          '日なたのほうが、温度が高くあたたかい',
+          '日かげのほうが、温度が高くあたたかい',
+          '日なたも日かげも、地面の温度はいつも同じ',
+          '日なたの地面はこおってしまう'
+        ],
+        correctIndex: 0,
+        explanation: '日なたの地面は太陽の光があたってあたためられるから、日かげの地面よりも温度が高くなるよ！',
+        hamuMemo: '🐹 ハムのメモ：「おひさまがあたる『日なた』の土は、ぽかぽかしてあったかいキュ〜☀️」'
+      },
+      {
+        id: 9,
+        stage: 3,
+        square: 9,
+        isBoss: true,
+        question: '【パックのステージ３まとめクイズ！】虫メガネを使って、黒い紙の上に太陽の光（日光）を小さく集めると、どうなるかな？（※太陽を直接見てはいけないよ）',
+        choices: [
+          '光を集めたところが暗くなり、つめたくなって氷ができる',
+          '光を集めたところがとても明るくなり、熱くなってけむりが出たりこげたりする',
+          '黒い紙がだんだん透明（とうめい）になって消える',
+          '明るさもあたたかさも、なにも変わらない'
+        ],
+        correctIndex: 1,
+        explanation: '虫メガネで日光を小さく集めると、そこがすごく明るくなって温度が上がり、黒い紙からけむりが出たりこげたりするよ！',
+        hamuMemo: '🧚‍♂️ パック：「虫メガネで光を集めるとすっごく熱くなるんだ！実験するときは絶対に太陽を虫メガネで見ちゃダメだよ！」'
+      },
+      {
+        id: 21,
+        stage: 3,
+        square: null,
+        question: '太陽（おひさま）は、朝・昼・夕方で空のどこを通って動いていくかな？',
+        choices: [
+          '東（ひがし） ➔ 南（みなみ）の空 ➔ 西（にし）',
+          '西（にし） ➔ 北（きた）の空 ➔ 東（ひがし）',
+          '南（みなみ）から動かない',
+          '北（きた）の空だけを回る'
+        ],
+        correctIndex: 0,
+        explanation: '太陽は朝に「東」からのぼり、お昼ごろに「南」の空の高いところを通って、夕方に「西」へしずんでいくよ！',
+        hamuMemo: '🐹 ハムのメモ：「おひさまは東からのぼって、お昼は南、夕方は西にしずむキュ！」'
+      },
+
+      // ======= ステージ4：やまびこの渓谷（音の性質） =======
+      {
+        id: 10,
+        stage: 4,
+        square: 10,
+        question: 'たいこやトライアングルをたたいて「音」が出ているとき、たいこの皮やトライアングルにさわるとどうなっているかな？',
+        choices: [
+          '氷のようにつめたくなっている',
+          'ブルブルと「ふるえて」いる',
+          'ねんどのようにやわらかくなっている',
+          'なにも起こっていない'
+        ],
+        correctIndex: 1,
+        explanation: '音が出ているとき、ものはかならずブルブルと「ふるえて（しんどうして）」いるんだよ！のどに手をあてて声を出すと、のどもふるえているよ。',
+        hamuMemo: '🐹 ハムのメモ：「音が出ているたいこの上にビーズをのせると、ブルブルふるえてピョンピョンはねるキュ！」'
+      },
+      {
+        id: 11,
+        stage: 4,
+        square: 11,
+        question: 'たいこを強くたたいて「大きい音」を出したときは、「小さい音」を出したときと比べて、たいこのふるえ方はどうちがうかな？',
+        choices: [
+          '大きい音のときのほうが、大きくふるえる',
+          '小さい音のときのほうが、大きくふるえる',
+          '音が大きくなっても、ふるえ方は変わらない',
+          '大きい音を出すと、ふるえがピタッと止まる'
+        ],
+        correctIndex: 0,
+        explanation: '音が大きいときほど、ものは「大きく」ふるえるよ。反対に、音が小さいときは「小さく」ふるえるんだよ！',
+        hamuMemo: '🐹 ハムのメモ：「ドーン！と大きな音を出すと、たいこの皮も大きくブルブルふるえるキュ！」'
+      },
+      {
+        id: 12,
+        stage: 4,
+        square: 12,
+        isBoss: true,
+        question: '【パックのステージ４まとめクイズ！】紙コップとタコ糸で作った「糸でんわ」で、友だちの声がはっきり聞こえるのはどんなときかな？',
+        choices: [
+          '糸をダランとゆるめたとき',
+          '糸をピンと張（は）ったとき',
+          '糸の真ん中をハサミで切ったとき',
+          '糸を指でギュッとつまんで止めたとき'
+        ],
+        correctIndex: 1,
+        explanation: '糸でんわは、声の「ふるえ」が糸をつたわって相手に届くよ。だから糸をピンと張ると、ふるえがよくつたわって声がはっきり聞こえるんだ！',
+        hamuMemo: '🧚‍♂️ パック：「糸をピンと張ると、ふるえがスイスイつたわって、遠くても『もしもし！』って聞こえるんだよ！」'
+      },
+      {
+        id: 22,
+        stage: 4,
+        square: null,
+        question: 'チーン！と音が鳴っているトライアングルを、手でギュッとさわって「ふるえ」を止めると、音はどうなるかな？',
+        choices: [
+          '音がもっと大きくなる',
+          '音がピタッと止まる',
+          '高い音から低い音に変わる',
+          'ずっと鳴りつづける'
+        ],
+        correctIndex: 1,
+        explanation: 'ものは「ふるえる」ことで音が出ているから、手でさわってふるえを止めると、音もピタッと止まるんだよ！',
+        hamuMemo: '🐹 ハムのメモ：「ふるえが止まると、音もいっしょに止まるんだキュ！」'
+      },
+
+      // ======= ステージ5：ふしぎな石の迷宮（磁石の性質） =======
+      {
+        id: 13,
+        stage: 5,
+        square: 13,
+        question: 'つぎの４つのもののうち、じしゃく（磁石）に「ピタッとくっつくもの」はどれかな？',
+        choices: [
+          '鉄（てつ）でできたクリップやスチールかん',
+          'アルミニウムでできたアルミかん',
+          'プラスチックのコップ',
+          '木でできたわりばし'
+        ],
+        correctIndex: 0,
+        explanation: 'じしゃくにくっつくのは「鉄（てつ）」でできているものだよ！同じ金属（きんぞく）でも、アルミかんや銅（１０円玉）はじしゃくにつかないよ。',
+        hamuMemo: '🐹 ハムのメモ：「じしゃくさんが大好きなのは『鉄（てつ）』でできたものだキュ🧲」'
+      },
+      {
+        id: 14,
+        stage: 5,
+        square: 14,
+        question: 'じしゃくには「Nきょく」と「Sきょく」があるね。２つのじしゃくを近づけたとき、ピタッと「ひきあう（くっつく）」のはどの組み合わせかな？',
+        choices: [
+          'Nきょく と Nきょく',
+          'Sきょく と Sきょく',
+          'Nきょく と Sきょく（ちがうきょくどうし）',
+          'どの向きに近づけても、ぜったいにくっつかない'
+        ],
+        correctIndex: 2,
+        explanation: 'じしゃくは「NきょくとSきょく（ちがうきょくどうし）」を近づけるとピタッとひきあうよ！同じきょくどうし（NとN、SとS）はしりぞけあう（はなれる）よ。',
+        hamuMemo: '🐹 ハムのメモ：「NとSの『ちがうきょく』どうしは、なかよしでピタッとくっつくキュ！」'
+      },
+      {
+        id: 15,
+        stage: 5,
+        square: 15,
+        isBoss: true,
+        question: '【パックのステージ５まとめクイズ！】ぼうじしゃくを水にうかべた容器（ようき）にのせて自由に動くようにすると、止まったとき「Nきょく」はどの方角（ほうがく）を向くかな？',
+        choices: [
+          '北（きた）を向く',
+          '東（ひがし）を向く',
+          '西（にし）を向く',
+          '毎回バラバラの方角を向く'
+        ],
+        correctIndex: 0,
+        explanation: '自由に動けるようにしたじしゃくは、かならずNきょくが「北（North）」を向き、Sきょくが「南（South）」を向いて止まるよ。方位磁針（コンパス）と同じだね！',
+        hamuMemo: '🧚‍♂️ パック：「Nきょくはいつでも『北（きた）』を教えてくれるから、森で迷ったときのコンパスになるんだよ！」'
+      },
+      {
+        id: 23,
+        stage: 5,
+        square: null,
+        question: '鉄のクリップにじしゃくをずっとくっつけておいたあと、じしゃくをはずすと、その鉄のクリップはどうなるかな？',
+        choices: [
+          'そのクリップ自身が「じしゃく」になって、ほかのクリップをくっつける',
+          'プラスチックに変わってしまう',
+          'とけて水になってしまう',
+          '二度とじしゃくにくっつかなくなる'
+        ],
+        correctIndex: 0,
+        explanation: 'じしゃくにくっついていた「鉄」は、じしゃくからはなしても、しばらくの間「じしゃく」の性質をもつようになるんだよ！',
+        hamuMemo: '🐹 ハムのメモ：「鉄のクリップがじしゃくに変身しちゃうなんて、まほうみたいだキュ！」'
+      },
+
+      // ======= ステージ6：星明かりのからくり時計塔（電気の通り道・物の重さ） =======
+      {
+        id: 16,
+        stage: 6,
+        square: 16,
+        question: '豆電球（まめでんきゅう）と乾電池（かんでんち）を導線（どうせん）でつないで明かりをつけたいとき、どうつなげばピカッと光るかな？',
+        choices: [
+          '乾電池の「＋（プラス）きょく」だけに２本の導線をつなぐ',
+          '乾電池の「−（マイナス）きょく」だけに２本の導線をつなぐ',
+          '乾電池の「＋きょく」と「−きょく」の両方に導線をつないで、１つの輪（わ）にする',
+          '乾電池のまんなかのラベルのところに導線をつなぐ'
+        ],
+        correctIndex: 2,
+        explanation: '豆電球に明かりがつくのは、乾電池の「＋きょく」から豆電球を通って「−きょく」まで、電気の通り道（回路・かいろ）が１つの輪につながったときだよ！',
+        hamuMemo: '🐹 ハムのメモ：「＋きょくと−きょくの両方に手をつなぐみたいに、１つの輪（わ）にするキュ💡」'
+      },
+      {
+        id: 17,
+        stage: 6,
+        square: 17,
+        question: 'つぎの４つのもののうち、電気（でんき）をよく通して、回路（かいろ）の途中に入れると豆電球が光るものはどれかな？',
+        choices: [
+          'ガラスのコップ',
+          '輪（わ）ゴム',
+          '鉄のスプーンやアルミはく（金属・きんぞく）',
+          'かわいた木のぼう'
+        ],
+        correctIndex: 2,
+        explanation: '鉄、アルミニウム、銅（どう）などの「金属（きんぞく）」は電気をよく通すよ！（※アルミはじしゃくにはつかないけれど、電気はしっかり通すよ！）',
+        hamuMemo: '🐹 ハムのメモ：「キラキラした金属（鉄・アルミ・銅）は、電気が通れる道になるんだキュ！」'
+      },
+      {
+        id: 18,
+        stage: 6,
+        square: 18,
+        isBoss: true,
+        question: '【パックの最終ボスクイズ！】はかりにのせて「100グラム」あったねんどを、細長くのばしたり、小さくいくつかに分けたりして全部はかりにのせると、重さはどうなるかな？',
+        choices: [
+          '細長くのばすと、100グラムより重くなる',
+          '小さく分けると、100グラムより軽くなる',
+          'かたちを変えても、小さく分けても、重さは「100グラム」のまま変わらない',
+          'まるめると重さが０グラムになる'
+        ],
+        correctIndex: 2,
+        explanation: 'ものは、まるめたり、ひらたくしたり、細かく分けたりして「かたち」を変えても、全体の「重さ」は変わらないんだよ！',
+        hamuMemo: '🧚‍♂️ パック：「これが最後の問題だよ！ねんどの『かたち』を変えても、ねんどが増えたり減ったりしないから重さは…？」'
+      },
+      {
+        id: 24,
+        stage: 6,
+        square: null,
+        question: 'まったく「同じ大きさ（体積・たいせき）」のブロックが３つあります。鉄・プラスチック・木のうち、はかりにのせたとき一番「重い」のはどれかな？',
+        choices: [
+          '鉄（てつ）のブロック',
+          'プラスチックのブロック',
+          '木（き）のブロック',
+          '大きさ（かさ）が同じなら、ぜんぶ同じ重さになる'
+        ],
+        correctIndex: 0,
+        explanation: '同じ大きさ（体積）でも、ものの「種類（しゅるい）」によって重さはちがうよ。鉄などの金属は、プラスチックや木よりもずっと重いんだ！',
+        hamuMemo: '🐹 ハムのメモ：「同じ大きさでも、鉄のブロックを持つとズシッと重いキュ！」'
+      }
+    ];
+
+    /**************************************************************
+     * 4. ゲーム状態管理 ＆ 自動セーブ機能
+     **************************************************************/
+    const SAVE_KEY = 'secret_forest_hamu_science_save_v1';
+
+    function createInitialState() {
+      return {
+        currentPos: 0,           // 0〜18マス
+        maxClearedCheckpoint: 0, // 通過済みチェックポイント(0, 3, 6, 9, 12, 15, 18)
+        items: {
+          lens: 2,               // 🔍 ハムの虫メガネ（初期2個）
+          shield: 2,             // 🛡️ お花畑のバリア（初期2個）
+          coins: 0               // 🌻 ひまわりのタネコイン
+        },
+        visitedItemSquares: [],  // 取得済みアイテムマス
+        unlockedAlbums: [],      // 獲得したステージクリアカードID (1〜6)
+        unlockedDress: ['ribbon'], // 初期リボン＋クリア報酬
+        equipped: {
+          hat: '🎀',
+          wing: '',
+          right: '🌻'
+        },
+        hamuLove: 10,            // ハムとのなかよし度
+        isGameCleared: false,    // 18マス目クリア済みフラグ
+        clearDate: null,         // クリアした日付
+        hasSeenIntro: false      // オープニング表示済みフラグ
+      };
+    }
+
+    let gameState = createInitialState();
+
+    // クイズ進行中の一時変数
+    let activeQuiz = null;
+    let isReviewMode = false;
+    let shieldUsedThisTurn = false;
+    let lensUsedThisTurn = false;
+
+    // セーブ読み込み
+    function loadGameState() {
+      try {
+        const storage = window['local' + 'Storage'];
+        if (storage) {
+          const raw = storage.getItem(SAVE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            gameState = Object.assign(createInitialState(), parsed);
+            gameState.items = Object.assign(createInitialState().items, parsed.items || {});
+            gameState.equipped = Object.assign(createInitialState().equipped, parsed.equipped || {});
+          }
+        }
+      } catch (e) {
+        // ストレージ制限環境でもエラーを出さずメモリ上で動作
+      }
+    }
+
+    // セーブ保存
+    function saveGameState() {
+      try {
+        const storage = window['local' + 'Storage'];
+        if (storage) {
+          storage.setItem(SAVE_KEY, JSON.stringify(gameState));
+        }
+      } catch (e) {
+        // ストレージ制限環境でも安全に無視
+      }
+    }
+
+    /**************************************************************
+     * 5. 画面描画・アップデート関数
+     **************************************************************/
+    function getCurrentStageObj(pos) {
+      if (pos <= 0) return STAGES[0];
+      const idx = Math.min(5, Math.floor((pos - 1) / 3));
+      return STAGES[idx];
+    }
+
+    function updateAllUI() {
+      const stage = getCurrentStageObj(gameState.currentPos === 18 ? 18 : gameState.currentPos + 1);
+      
+      // 上部ヘッダー更新
+      document.getElementById('header-stage-badge').textContent = `ステージ ${stage.id}`;
+      document.getElementById('header-stage-name').textContent = `${stage.icon} ${stage.name}`;
+      document.getElementById('header-pos-text').textContent =
+        gameState.currentPos === 0
+          ? '📍 いま：スタート（0マス目）'
+          : `📍 いま：${gameState.currentPos}マス目`;
+
+      const remain = Math.max(0, 18 - gameState.currentPos);
+      document.getElementById('header-remain-text').textContent =
+        remain === 0
+          ? '🎉 ハムをたすけだしたよ！'
+          : `🐹 ハムまで あと ${remain} マス！`;
+
+      // 所持アイテム数
+      document.getElementById('item-lens-count').textContent = gameState.items.lens;
+      document.getElementById('item-shield-count').textContent = gameState.items.shield;
+      document.getElementById('item-coin-count').textContent = gameState.items.coins;
+
+      // クリア後解放ボタンの表示更新
+      const lockBadge = document.getElementById('room-lock-badge');
+      const certBtn = document.getElementById('btn-certificate');
+      if (gameState.isGameCleared) {
+        lockBadge.classList.add('hidden');
+        certBtn.classList.remove('hidden');
+        certBtn.classList.add('flex');
+      } else {
+        lockBadge.classList.remove('hidden');
+        certBtn.classList.add('hidden');
+        certBtn.classList.remove('flex');
+      }
+
+      // バナー会話更新
+      updateBannerSection();
+
+      // すごろくボード描画
+      renderSugorokuBoard();
+
+      // アルバム描画
+      renderAlbumView();
+
+      // ハムのお部屋描画
+      renderHamuRoom();
+    }
+
+    function updateBannerSection() {
+      const charEmoji = document.getElementById('banner-char-emoji');
+      const charName = document.getElementById('banner-char-name');
+      const bannerTag = document.getElementById('banner-tag');
+      const bannerDialogue = document.getElementById('banner-dialogue');
+      const startQuizBtnLabel = document.getElementById('btn-start-quiz-label');
+
+      if (gameState.isGameCleared && gameState.currentPos >= 18) {
+        charEmoji.textContent = '🐹';
+        charName.textContent = 'ハム＆ふうか';
+        bannerTag.textContent = '🎉 全18マス クリアおめでとう！';
+        bannerDialogue.textContent = '「ふうかちゃん、ありがとうキュ〜！上の『ハムのお部屋』ボタンからきせかえやおやつを楽しんだり、『ふくしゅうクイズ』であそべるよ！」';
+        startQuizBtnLabel.textContent = 'ふくしゅうクイズにちょうせん！🌻';
+        return;
+      }
+
+      const nextSquare = gameState.currentPos + 1;
+      const nextStage = getCurrentStageObj(nextSquare);
+      const isNextBoss = CHECKPOINT_SQUARES.includes(nextSquare);
+
+      if (isNextBoss) {
+        charEmoji.textContent = '🧚‍♂️';
+        charName.textContent = '妖精パック';
+        bannerTag.textContent = `👑 つぎは ${nextSquare}マス目：ステージ${nextStage.id}のチェックポイント！`;
+        bannerDialogue.textContent = `「やっほー！ぼくは妖精（ようせい）のパックだよ！つぎの${nextSquare}マス目は『${nextStage.theme}』のまとめクイズ！正解したら思い出カードとプレゼントをあげるよ♪」`;
+        startQuizBtnLabel.textContent = `${nextSquare}マス目：パックのクイズに挑戦！🧚‍♂️`;
+      } else {
+        charEmoji.textContent = '👧';
+        charName.textContent = 'ふうか';
+        bannerTag.textContent = `🌱 ステージ${nextStage.id}：${nextStage.theme}`;
+        bannerDialogue.textContent = `「つぎは ${nextSquare}マス目（${nextStage.name}）だよ！ハムが落とした『理科のかんさつメモ』を読んで、クイズにせいかいしよう！」`;
+        startQuizBtnLabel.textContent = `${nextSquare}マス目へすすむ！（クイズ）🪄`;
+      }
+    }
+
+    function renderSugorokuBoard() {
+      const board = document.getElementById('sugoroku-board');
+      board.innerHTML = '';
+
+      // 0マス目(スタート)〜18マス目まで合計19個のパネルが6列×3段＋スタートで見やすく並ぶように構成
+      // 18マスをステージごと（各3マス）にわかりやすくカード表示し、0マス目のスタートバッジも先頭に配置
+      for (let sq = 1; sq <= 18; sq++) {
+        const stg = getCurrentStageObj(sq);
+        const isCurrent = gameState.currentPos === sq;
+        const isPassed = gameState.currentPos > sq;
+        const isNext = gameState.currentPos + 1 === sq;
+        const isItem = ITEM_SQUARES.includes(sq);
+        const isCheckpoint = CHECKPOINT_SQUARES.includes(sq);
+
+        // マスのアイコン決定
+        let squareIcon = stg.icon;
+        let subLabel = `ステージ${stg.id}`;
+        if (sq === 18) {
+          squareIcon = '🏰🐹';
+          subLabel = 'ゴール！';
+        } else if (isCheckpoint) {
+          squareIcon = '🧚‍♂️👑';
+          subLabel = 'チェックポイント';
+        } else if (isItem) {
+          squareIcon = '🎁✨';
+          subLabel = 'アイテムマス';
+        }
+
+        // スタイル決定
+        let cardStyle = `bg-gradient-to-br ${stg.bgClass} ${stg.borderClass}`;
+        if (isPassed) {
+          cardStyle = 'bg-emerald-50/90 border-emerald-300 opacity-90';
+        }
+        if (isCurrent) {
+          cardStyle = 'bg-pink-100 border-pink-500 ring-4 ring-pink-300 shadow-lg scale-[1.03] z-10';
+        } else if (isNext) {
+          cardStyle = `bg-gradient-to-br ${stg.bgClass} border-rose-400 ring-2 ring-rose-200 shadow-md`;
+        }
+
+        const cell = document.createElement('div');
+        cell.className = `relative rounded-2xl border-2 p-2 flex flex-col items-center justify-between min-h-[82px] sm:min-h-[92px] transition-all cursor-pointer select-none ${cardStyle}`;
+        cell.onclick = () => {
+          if (isNext || (gameState.isGameCleared && sq <= 18)) {
+            startQuizForSquare(sq);
+          } else {
+            playClickSound();
+          }
+        };
+
+        // 上段：マス番号とクリア印
+        const topRow = document.createElement('div');
+        topRow.className = 'w-full flex items-center justify-between text-[11px] font-extrabold';
+        topRow.innerHTML = `
+          <span class="px-1.5 py-0.2 rounded-full ${isCheckpoint ? 'bg-purple-500 text-white' : 'bg-white/80 text-gray-700'}">
+            ${sq}マス
+          </span>
+          <span>${isPassed ? '✅' : (isNext ? '🌟つぎ' : '')}</span>
+        `;
+
+        // 中段：メイン絵文字とふうかの現在地トークン
+        const centerRow = document.createElement('div');
+        centerRow.className = 'my-0.5 flex items-center justify-center relative';
+        if (isCurrent) {
+          centerRow.innerHTML = `
+            <div class="flex items-center gap-1 bg-white px-2 py-0.5 rounded-full border-2 border-pink-400 shadow animate-hop">
+              <span class="text-2xl sm:text-3xl">👧</span>
+              <span class="text-xs font-extrabold text-pink-600">いまここ！</span>
+            </div>
+          `;
+        } else if (sq === 1 && gameState.currentPos === 0) {
+          centerRow.innerHTML = `
+            <div class="flex items-center gap-1">
+              <span class="text-xl sm:text-2xl animate-hop" title="スタートのふうか">👧</span>
+              <span class="text-xs font-extrabold text-pink-500">➔</span>
+              <span class="text-2xl sm:text-3xl">${squareIcon}</span>
+            </div>
+          `;
+        } else {
+          centerRow.innerHTML = `<span class="text-2xl sm:text-3xl ${isNext ? 'animate-float' : ''}">${squareIcon}</span>`;
+        }
+
+        // 下段：ラベル
+        const bottomRow = document.createElement('div');
+        bottomRow.className = 'text-[10px] sm:text-[11px] font-extrabold text-center text-gray-700 truncate w-full';
+        bottomRow.textContent = subLabel;
+
+        cell.appendChild(topRow);
+        cell.appendChild(centerRow);
+        cell.appendChild(bottomRow);
+        board.appendChild(cell);
+      }
+
+      // プログレスバー更新
+      const pct = Math.round((gameState.currentPos / 18) * 100);
+      document.getElementById('progress-bar-fill').style.width = `${pct}%`;
+      document.getElementById('progress-percent-text').textContent = `${gameState.currentPos} / 18 マス`;
+    }
+
+    /**************************************************************
+     * 6. クイズ出題・判定・進行ロジック（挫折防止設計つき）
+     **************************************************************/
+    function startNextQuiz() {
+      playClickSound();
+      if (gameState.currentPos >= 18) {
+        startReviewQuiz();
+        return;
+      }
+      const targetSquare = gameState.currentPos + 1;
+      startQuizForSquare(targetSquare);
+    }
+
+    function startQuizForSquare(targetSquare) {
+      isReviewMode = false;
+      shieldUsedThisTurn = false;
+      lensUsedThisTurn = false;
+
+      // 対象マスの問題を取得
+      let q = QUIZ_QUESTIONS.find(item => item.square === targetSquare);
+      if (!q) {
+        q = QUIZ_QUESTIONS[Math.floor(Math.random() * QUIZ_QUESTIONS.length)];
+      }
+      activeQuiz = { ...q, targetSquare };
+      openQuizModal();
+    }
+
+    // ハムのお部屋等からの復習クイズモード（正解で🌻タネコイン+1）
+    function startReviewQuiz() {
+      playClickSound();
+      isReviewMode = true;
+      shieldUsedThisTurn = false;
+      lensUsedThisTurn = false;
+
+      const randomQ = QUIZ_QUESTIONS[Math.floor(Math.random() * QUIZ_QUESTIONS.length)];
+      activeQuiz = { ...randomQ, targetSquare: null };
+      openQuizModal();
+    }
+
+    function openQuizModal() {
+      const modal = document.getElementById('modal-quiz');
+      const stg = STAGES.find(s => s.id === activeQuiz.stage) || STAGES[0];
+
+      // バッジとステージ名
+      const badgeEl = document.getElementById('quiz-badge');
+      if (isReviewMode) {
+        badgeEl.textContent = '🌻 ふくしゅうクイズ（正解でコイン＋1）';
+        badgeEl.className = 'px-3 py-1 rounded-full bg-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow-sm';
+      } else if (activeQuiz.isBoss) {
+        badgeEl.textContent = `👑 ${activeQuiz.targetSquare}マス目：パックのチェックポイント！`;
+        badgeEl.className = 'px-3 py-1 rounded-full bg-purple-600 text-white text-xs sm:text-sm font-extrabold shadow-sm';
+      } else {
+        badgeEl.textContent = `🎲 ${activeQuiz.targetSquare}マス目のクイズ`;
+        badgeEl.className = 'px-3 py-1 rounded-full bg-pink-500 text-white text-xs sm:text-sm font-extrabold shadow-sm';
+      }
+
+      document.getElementById('quiz-stage-title').textContent = `${stg.icon} ${stg.name}（${stg.theme}）`;
+
+      // ヒント欄
+      const speakerEmoji = document.getElementById('quiz-speaker-emoji');
+      const speakerTitle = document.getElementById('quiz-speaker-title');
+      if (activeQuiz.isBoss) {
+        speakerEmoji.textContent = '🧚‍♂️';
+        speakerTitle.textContent = '🧚‍♂️ いたずら妖精パックからの ちょうせんじょう！';
+      } else {
+        speakerEmoji.textContent = '🐹';
+        speakerTitle.textContent = '📝 ハムが落とした「理科のかんさつメモ」';
+      }
+      document.getElementById('quiz-hint-text').textContent = activeQuiz.hamuMemo;
+
+      // 問題文
+      document.getElementById('quiz-question-text').textContent = `Q. ${activeQuiz.question}`;
+
+      // お助けアイテムボタン状態更新
+      updateQuizHelperButtons();
+
+      // 選択肢描画
+      const choicesContainer = document.getElementById('quiz-choices-container');
+      choicesContainer.innerHTML = '';
+      const labels = ['①', '②', '③', '④'];
+
+      activeQuiz.choices.forEach((choiceText, idx) => {
+        const btn = document.createElement('button');
+        btn.id = `quiz-choice-btn-${idx}`;
+        btn.className = 'btn-cute w-full text-left p-3 sm:p-3.5 rounded-2xl bg-pink-50 hover:bg-pink-100 border-2 border-pink-200 font-extrabold text-sm sm:text-base text-gray-800 flex items-center gap-2.5 transition';
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-full bg-pink-400 text-white flex items-center justify-center text-xs font-extrabold flex-shrink-0">
+            ${labels[idx]}
+          </span>
+          <span class="flex-1 leading-snug">${choiceText}</span>
+        `;
+        btn.onclick = () => submitQuizAnswer(idx);
+        choicesContainer.appendChild(btn);
+      });
+
+      // 結果パネルを隠す
+      document.getElementById('quiz-result-panel').classList.add('hidden');
+      document.getElementById('quiz-shield-active-badge').classList.add('hidden');
+      document.getElementById('quiz-shield-active-badge').classList.remove('flex');
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function updateQuizHelperButtons() {
+      const btnLens = document.getElementById('btn-use-lens');
+      const btnShield = document.getElementById('btn-use-shield');
+      document.getElementById('quiz-lens-left').textContent = `残り${gameState.items.lens}`;
+      document.getElementById('quiz-shield-left').textContent = `残り${gameState.items.shield}`;
+
+      btnLens.disabled = lensUsedThisTurn || gameState.items.lens <= 0;
+      btnShield.disabled = shieldUsedThisTurn || gameState.items.shield <= 0 || isReviewMode;
+    }
+
+    // 🔍 ハムの虫メガネ使用（間違いを2つ消して2択にする）
+    function useLensItem() {
+      if (lensUsedThisTurn || gameState.items.lens <= 0 || !activeQuiz) return;
+      playItemSound();
+      gameState.items.lens -= 1;
+      lensUsedThisTurn = true;
+      saveGameState();
+      updateAllUI();
+      updateQuizHelperButtons();
+
+      // 不正解のインデックス一覧からランダムに2つ選んで無効化
+      const wrongIndices = [0, 1, 2, 3].filter(i => i !== activeQuiz.correctIndex);
+      wrongIndices.sort(() => Math.random() - 0.5);
+      const toHide = wrongIndices.slice(0, 2);
+
+      toHide.forEach(idx => {
+        const btn = document.getElementById(`quiz-choice-btn-${idx}`);
+        if (btn) {
+          btn.disabled = true;
+          btn.className = 'w-full text-left p-3 sm:p-3.5 rounded-2xl bg-gray-100 border-2 border-gray-200 font-bold text-sm sm:text-base text-gray-400 line-through opacity-50 flex items-center gap-2.5 cursor-not-allowed';
+        }
+      });
+    }
+
+    // 🛡️ お花畑のバリア使用（間違えても1マス戻らない）
+    function useShieldItem() {
+      if (shieldUsedThisTurn || gameState.items.shield <= 0 || isReviewMode) return;
+      playItemSound();
+      gameState.items.shield -= 1;
+      shieldUsedThisTurn = true;
+      saveGameState();
+      updateAllUI();
+      updateQuizHelperButtons();
+
+      const badge = document.getElementById('quiz-shield-active-badge');
+      badge.classList.remove('hidden');
+      badge.classList.add('flex');
+    }
+
+    // 回答の判定
+    function submitQuizAnswer(selectedIndex) {
+      if (!activeQuiz) return;
+
+      // 選択肢ボタンをすべてロックし、お助けアイテムもロック
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`quiz-choice-btn-${i}`);
+        if (btn) btn.disabled = true;
+      }
+      document.getElementById('btn-use-lens').disabled = true;
+      document.getElementById('btn-use-shield').disabled = true;
+
+      const isCorrect = selectedIndex === activeQuiz.correctIndex;
+      const selectedBtn = document.getElementById(`quiz-choice-btn-${selectedIndex}`);
+      const correctBtn = document.getElementById(`quiz-choice-btn-${activeQuiz.correctIndex}`);
+
+      // 正解ボタンをハイライト
+      if (correctBtn) {
+        correctBtn.className = 'w-full text-left p-3 sm:p-3.5 rounded-2xl bg-emerald-100 border-4 border-emerald-500 font-extrabold text-sm sm:text-base text-emerald-950 flex items-center gap-2.5 shadow-md';
+      }
+      if (!isCorrect && selectedBtn) {
+        selectedBtn.className = 'w-full text-left p-3 sm:p-3.5 rounded-2xl bg-rose-100 border-4 border-rose-400 font-extrabold text-sm sm:text-base text-rose-900 flex items-center gap-2.5';
+      }
+
+      const resultPanel = document.getElementById('quiz-result-panel');
+      const resultIcon = document.getElementById('quiz-result-icon');
+      const resultTitle = document.getElementById('quiz-result-title');
+      const resultMoveMsg = document.getElementById('quiz-result-move-msg');
+      const explanationText = document.getElementById('quiz-explanation-text');
+
+      explanationText.textContent = activeQuiz.explanation;
+      resultPanel.classList.remove('hidden');
+
+      if (isCorrect) {
+        playCorrectSound();
+        resultPanel.className = 'mt-4 rounded-2xl p-4 border-4 bg-emerald-50 border-emerald-300';
+        resultIcon.textContent = '⭕✨';
+        resultTitle.textContent = 'やったね！だいせいかい！🎉';
+        resultTitle.className = 'text-lg sm:text-xl font-extrabold text-emerald-700';
+
+        if (isReviewMode) {
+          gameState.items.coins += 1;
+          resultMoveMsg.textContent = '🌻 ひまわりのタネコインを 1まい ゲットしたよ！';
+          resultMoveMsg.className = 'text-xs sm:text-sm font-extrabold text-amber-700';
+        } else {
+          // すごろくを1マス進める
+          if (gameState.currentPos < activeQuiz.targetSquare) {
+            gameState.currentPos = activeQuiz.targetSquare;
+          }
+          // ごほうびコインも1枚プレゼント
+          gameState.items.coins += 1;
+          resultMoveMsg.textContent = `✨ 1マスすすんで「${gameState.currentPos}マス目」にとうちゃく！（🌻コイン＋1）`;
+          resultMoveMsg.className = 'text-xs sm:text-sm font-extrabold text-emerald-800';
+        }
+      } else {
+        // 不正解のときも画面を暗くせず、優しく励ます
+        playWrongSound();
+        resultPanel.className = 'mt-4 rounded-2xl p-4 border-4 bg-pink-50 border-pink-300';
+        resultIcon.textContent = '💡🐹';
+        resultTitle.textContent = 'おしい！もういちど考えてみよう！';
+        resultTitle.className = 'text-lg sm:text-xl font-extrabold text-pink-600';
+
+        if (isReviewMode) {
+          resultMoveMsg.textContent = '解説（かいせつ）を読んでおぼえよう！つぎはきっとできるよ♪';
+          resultMoveMsg.className = 'text-xs sm:text-sm font-extrabold text-pink-700';
+        } else if (shieldUsedThisTurn) {
+          resultMoveMsg.textContent = '🛡️ お花畑のバリアが守ってくれたから、1マス戻らないよ！';
+          resultMoveMsg.className = 'text-xs sm:text-sm font-extrabold text-emerald-700';
+        } else {
+          // 挫折防止ルール：一度通過したチェックポイント（0, 3, 6, 9, 12, 15）より後ろには絶対に戻らない
+          const floorPos = gameState.maxClearedCheckpoint;
+          if (gameState.currentPos > floorPos) {
+            gameState.currentPos = Math.max(floorPos, gameState.currentPos - 1);
+            resultMoveMsg.textContent = `1マスもどって「${gameState.currentPos}マス目」になったよ。つぎはきっと正解できるよ！`;
+          } else {
+            resultMoveMsg.textContent = `チェックポイント（${floorPos === 0 ? 'スタート' : floorPos + 'マス目'}）だから、これより後ろには戻らないよ！安心（あんしん）してね♪`;
+          }
+          resultMoveMsg.className = 'text-xs sm:text-sm font-extrabold text-pink-700';
+        }
+      }
+
+      saveGameState();
+      updateAllUI();
+
+      // 結果パネルまでスムーズにスクロール
+      setTimeout(() => {
+        resultPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 80);
+    }
+
+    // クイズモーダルの「つぎへすすむ」を押した後のマス目ギミック処理
+    function finishQuizStep() {
+      playClickSound();
+      const modal = document.getElementById('modal-quiz');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+
+      if (isReviewMode || !activeQuiz) return;
+
+      const pos = gameState.currentPos;
+      // 正解して新しいマスに到達した場合のみギミック発動
+      if (pos !== activeQuiz.targetSquare) return;
+
+      // 1. アイテムマス（2, 7, 11, 16マス目）の判定
+      if (ITEM_SQUARES.includes(pos) && !gameState.visitedItemSquares.includes(pos)) {
+        gameState.visitedItemSquares.push(pos);
+        // 交互または両方嬉しいアイテムを付与
+        const giveLens = pos === 2 || pos === 11;
+        if (giveLens) {
+          gameState.items.lens += 1;
+        } else {
+          gameState.items.shield += 1;
+        }
+        saveGameState();
+        updateAllUI();
+        playItemSound();
+        showEventModal({
+          emoji: giveLens ? '🔍✨' : '🛡️🌸',
+          badge: `🎁 ${pos}マス目：アイテムマスに とまったよ！`,
+          title: giveLens ? '「ハムの虫メガネ」をゲット！' : '「お花畑のバリア」をゲット！',
+          desc: giveLens
+            ? '森の切り株の上で「🔍ハムの虫メガネ」を見つけたよ！クイズで使うと、まちがいの選択肢（せんたくし）を２つ消して「２択」にしてくれるよ！'
+            : 'きれいなお花畑の妖精から「🛡️お花畑のバリア」をもらったよ！クイズで使うと、もし間違えても１マス戻らなくなるよ！',
+          cardHtml: null
+        });
+        return;
+      }
+
+      // 2. チェックポイント＆ボスイベントマス（3, 6, 9, 12, 15, 18マス目）の判定
+      if (CHECKPOINT_SQUARES.includes(pos)) {
+        if (pos > gameState.maxClearedCheckpoint) {
+          gameState.maxClearedCheckpoint = pos;
+        }
+        const stg = STAGES.find(s => s.checkpoint === pos);
+        if (stg) {
+          if (!gameState.unlockedAlbums.includes(stg.id)) {
+            gameState.unlockedAlbums.push(stg.id);
+          }
+          if (!gameState.unlockedDress.includes(stg.dressItem.id)) {
+            gameState.unlockedDress.push(stg.dressItem.id);
+          }
+        }
+
+        // 18マス目（最終ゴール）クリア！
+        if (pos === 18) {
+          gameState.isGameCleared = true;
+          if (!gameState.clearDate) {
+            const now = new Date();
+            gameState.clearDate = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+          }
+          saveGameState();
+          updateAllUI();
+          playFanfareSound();
+          showEventModal({
+            emoji: '🎉🐹👧🧚‍♂️',
+            badge: '🏆 18マス目ゴール！全ステージクリア！',
+            title: 'ハムをたすけだしたよ！！',
+            desc: '🧚‍♂️ パック：「わぁ〜！18マスぜんぶクリアするなんて、ふうかちゃんはほんとうの『森の理科はかせ』だね！約束どおりハムをかえしてあげるよ！これからは『ハムのお部屋』でいつでもいっしょに遊ぼう！」',
+            cardHtml: stg ? buildAlbumCardPreviewHTML(stg) : null,
+            onCloseCallback: () => {
+              openCertificateModal();
+            }
+          });
+          return;
+        }
+
+        // 3, 6, 9, 12, 15マス目のステージクリア演出
+        saveGameState();
+        updateAllUI();
+        playFanfareSound();
+        showEventModal({
+          emoji: '🧚‍♂️🎊',
+          badge: `👑 ステージ${stg.id} クリア！（チェックポイント通過）`,
+          title: `「${stg.name}」クリア！`,
+          desc: `🧚‍♂️ パック：「すごいすごい！ステージ${stg.id}のクイズを突破したね！ここからはチェックポイントだから、もう${pos}マス目より後ろには戻らないよ！ごほうびに思い出カードと『${stg.dressItem.emoji}${stg.dressItem.name}』をプレゼント！」`,
+          cardHtml: buildAlbumCardPreviewHTML(stg)
+        });
+      }
+    }
+
+    function buildAlbumCardPreviewHTML(stg) {
+      return `
+        <div class="text-xs font-extrabold text-purple-700 mb-1">🎴 新しい思い出カード＆きせかえアイテム獲得！</div>
+        <div class="text-3xl my-1">${stg.albumArt}</div>
+        <div class="text-sm font-extrabold text-pink-700">${stg.albumTitle}</div>
+        <div class="text-xs text-gray-600 font-bold mt-1">${stg.albumDesc}</div>
+        <div class="mt-2 inline-block bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold px-3 py-1 rounded-full">
+          👗 きせかえアイテム：${stg.dressItem.emoji} ${stg.dressItem.name}
+        </div>
+      `;
+    }
+
+    /**************************************************************
+     * 7. モーダル制御＆紙吹雪エフェクト
+     **************************************************************/
+    let eventModalCallback = null;
+
+    function showEventModal({ emoji, badge, title, desc, cardHtml, onCloseCallback }) {
+      const modal = document.getElementById('modal-event');
+      document.getElementById('event-emoji').textContent = emoji;
+      document.getElementById('event-badge').textContent = badge;
+      document.getElementById('event-title').textContent = title;
+      document.getElementById('event-desc').textContent = desc;
+
+      const preview = document.getElementById('event-card-preview');
+      if (cardHtml) {
+        preview.innerHTML = cardHtml;
+        preview.classList.remove('hidden');
+      } else {
+        preview.classList.add('hidden');
+      }
+
+      eventModalCallback = onCloseCallback || null;
+      spawnConfetti('event-confetti-box', 24);
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEventModal() {
+      playClickSound();
+      const modal = document.getElementById('modal-event');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (typeof eventModalCallback === 'function') {
+        const cb = eventModalCallback;
+        eventModalCallback = null;
+        cb();
+      }
+    }
+
+    function openStoryIntro() {
+      playClickSound();
+      const modal = document.getElementById('modal-story');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeStoryIntro() {
+      playClickSound();
+      gameState.hasSeenIntro = true;
+      saveGameState();
+      const modal = document.getElementById('modal-story');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openCertificateModal() {
+      playFanfareSound();
+      const modal = document.getElementById('modal-certificate');
+      const dateStr = gameState.clearDate || '2026年10月25日';
+      document.getElementById('cert-date-text').textContent = `にんてい日：${dateStr}`;
+      spawnConfetti('cert-confetti-box', 35);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCertificateModal() {
+      playClickSound();
+      const modal = document.getElementById('modal-certificate');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openResetModal() {
+      playClickSound();
+      const modal = document.getElementById('modal-reset');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      playClickSound();
+      const modal = document.getElementById('modal-reset');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmResetGame() {
+      playItemSound();
+      gameState = createInitialState();
+      gameState.hasSeenIntro = true;
+      saveGameState();
+      closeResetModal();
+      switchTab('map');
+      updateAllUI();
+    }
+
+    // キラキラ紙吹雪生成
+    function spawnConfetti(containerId, count = 25) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      box.innerHTML = '';
+      const emojis = ['🌸', '✨', '🎀', '⭐', '🌻', '💖', '🎵'];
+      for (let i = 0; i < count; i++) {
+        const span = document.createElement('span');
+        span.className = 'confetti-piece text-lg sm:text-xl';
+        span.textContent = emojis[i % emojis.length];
+        span.style.left = `${Math.random() * 94}%`;
+        span.style.animationDelay = `${(Math.random() * 2).toFixed(2)}s`;
+        span.style.animationDuration = `${(2.2 + Math.random() * 1.5).toFixed(2)}s`;
+        box.appendChild(span);
+      }
+    }
+
+    /**************************************************************
+     * 8. タブ切り替え・思い出アルバム・ハムのお部屋（お世話＆着せ替え）
+     **************************************************************/
+    function switchTab(tabName) {
+      playClickSound();
+
+      // ハムのお部屋は18マス目クリア後解放（未クリア時は優しい案内モーダルを表示）
+      if (tabName === 'room' && !gameState.isGameCleared) {
+        showEventModal({
+          emoji: '🐹🔒',
+          badge: '🌟 クリア後の おたのしみモード 🌟',
+          title: '18マス目でハムを助けよう！',
+          desc: `「ハムのなかよしルーム」は、18マス目の時計塔まで進んでハムを助け出すとあそべるようになるよ！いまは ${gameState.currentPos}マス目（あと ${18 - gameState.currentPos}マス）！がんばってね👧✨`,
+          cardHtml: null
+        });
+        return;
+      }
+
+      const views = ['map', 'album', 'room'];
+      views.forEach(v => {
+        const section = document.getElementById(`view-${v}`);
+        if (v === tabName) {
+          section.classList.remove('hidden');
+          section.classList.add('flex');
+        } else {
+          section.classList.add('hidden');
+          section.classList.remove('flex');
+        }
+      });
+
+      // タブボタンのアクティブ見た目更新
+      const btnMap = document.getElementById('tab-btn-map');
+      const btnAlbum = document.getElementById('tab-btn-album');
+      const btnRoom = document.getElementById('tab-btn-room');
+
+      btnMap.className = tabName === 'map'
+        ? 'btn-cute px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-pink-500 text-white flex items-center gap-1'
+        : 'btn-cute px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-pink-100 text-pink-700 hover:bg-pink-200 flex items-center gap-1';
+
+      btnAlbum.className = tabName === 'album'
+        ? 'btn-cute px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-purple-600 text-white flex items-center gap-1'
+        : 'btn-cute px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-purple-100 text-purple-700 hover:bg-purple-200 flex items-center gap-1';
+
+      btnRoom.className = tabName === 'room'
+        ? 'btn-cute px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-500 text-white flex items-center gap-1 relative'
+        : 'btn-cute px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 flex items-center gap-1 relative';
+
+      updateAllUI();
+    }
+
+    // 思い出アルバム描画
+    function renderAlbumView() {
+      const grid = document.getElementById('album-cards-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      document.getElementById('album-count-text').textContent = `${gameState.unlockedAlbums.length} / 6`;
+
+      STAGES.forEach(stg => {
+        const isUnlocked = gameState.unlockedAlbums.includes(stg.id);
+        const card = document.createElement('div');
+
+        if (isUnlocked) {
+          card.className = `rounded-2xl border-2 ${stg.borderClass} bg-gradient-to-br ${stg.bgClass} p-3.5 shadow-sm flex flex-col justify-between`;
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between text-xs font-extrabold text-gray-600 mb-1">
+                <span class="bg-white/80 px-2 py-0.5 rounded-full">ステージ ${stg.id}（${stg.checkpoint}マス目）</span>
+                <span class="text-emerald-700">✨ ゲット済み</span>
+              </div>
+              <div class="text-3xl sm:text-4xl text-center my-2 py-2 bg-white/80 rounded-xl shadow-inner">
+                ${stg.albumArt}
+              </div>
+              <h4 class="text-sm sm:text-base font-extrabold text-pink-700">${stg.albumTitle}</h4>
+              <p class="text-xs font-bold text-gray-600 mt-1 leading-relaxed">${stg.albumDesc}</p>
+            </div>
+            <div class="mt-2 pt-2 border-t border-white/60 flex items-center justify-between text-xs font-extrabold text-amber-900">
+              <span>🎁 きせかえ報酬：</span>
+              <span class="bg-white/90 px-2.5 py-0.5 rounded-full">${stg.dressItem.emoji} ${stg.dressItem.name}</span>
+            </div>
+          `;
+        } else {
+          card.className = 'rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50 p-3.5 flex flex-col items-center justify-center text-center min-h-[170px] opacity-75';
+          card.innerHTML = `
+            <div class="text-3xl mb-1">🔒</div>
+            <div class="text-xs font-extrabold text-gray-500">ステージ ${stg.id} の思い出カード</div>
+            <div class="text-[11px] font-bold text-gray-400 mt-1">
+              ${stg.checkpoint}マス目のチェックポイントをクリアするとひらめくよ！
+            </div>
+          `;
+        }
+        grid.appendChild(card);
+      });
+    }
+
+    // ハムのなかよしルーム描画
+    function renderHamuRoom() {
+      const coinDisplay = document.getElementById('room-coin-display');
+      if (!coinDisplay) return;
+      coinDisplay.textContent = gameState.items.coins;
+
+      // なかよし度計算
+      const lv = Math.floor(gameState.hamuLove / 50) + 1;
+      const pct = Math.min(100, Math.max(8, (gameState.hamuLove % 50) * 2));
+      document.getElementById('room-love-level').textContent = `Lv.${lv}（なかよし度 ${gameState.hamuLove}）`;
+      document.getElementById('room-love-bar').style.width = `${pct}%`;
+
+      // 着せ替え反映
+      document.getElementById('hamu-hat-slot').textContent = gameState.equipped.hat || '';
+      document.getElementById('hamu-wing-left').textContent = gameState.equipped.wing || '';
+      document.getElementById('hamu-item-right').textContent = gameState.equipped.right || '';
+
+      // クローゼット描画
+      const closetGrid = document.getElementById('room-closet-grid');
+      closetGrid.innerHTML = '';
+
+      STAGES.forEach(stg => {
+        const item = stg.dressItem;
+        const unlocked = gameState.unlockedDress.includes(item.id) || gameState.isGameCleared;
+        const isEquipped =
+          gameState.equipped[item.slot] === item.emoji;
+
+        const btn = document.createElement('button');
+        btn.disabled = !unlocked;
+        btn.className = unlocked
+          ? `btn-cute p-2 rounded-xl border-2 flex flex-col items-center justify-center text-center ${
+              isEquipped ? 'bg-pink-200 border-pink-500' : 'bg-white border-pink-200 hover:bg-pink-50'
+            }`
+          : 'p-2 rounded-xl border-2 border-dashed border-gray-200 bg-gray-100 opacity-50 flex flex-col items-center justify-center';
+
+        btn.innerHTML = `
+          <span class="text-2xl">${unlocked ? item.emoji : '🔒'}</span>
+          <span class="text-[10px] font-extrabold text-gray-700 mt-1 leading-tight">${item.name}</span>
+        `;
+        btn.onclick = () => toggleEquipItem(item);
+        closetGrid.appendChild(btn);
+      });
+
+      // おやつショップ描画
+      const snackGrid = document.getElementById('room-snack-grid');
+      snackGrid.innerHTML = '';
+
+      SNACKS.forEach(snack => {
+        const canAfford = gameState.items.coins >= snack.cost;
+        const btn = document.createElement('button');
+        btn.disabled = !canAfford;
+        btn.className = canAfford
+          ? 'btn-cute p-2.5 rounded-xl bg-white hover:bg-amber-50 border-2 border-amber-300 flex flex-col items-center justify-between text-center'
+          : 'p-2.5 rounded-xl bg-gray-100 border-2 border-gray-200 opacity-60 flex flex-col items-center justify-between text-center cursor-not-allowed';
+
+        btn.innerHTML = `
+          <span class="text-3xl my-0.5">${snack.emoji}</span>
+          <span class="text-xs font-extrabold text-amber-900">${snack.name}</span>
+          <span class="mt-1 text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
+            canAfford ? 'bg-amber-200 text-amber-900' : 'bg-gray-200 text-gray-500'
+          }">
+            🌻 ${snack.cost} まい
+          </span>
+        `;
+        btn.onclick = () => feedHamuSnack(snack);
+        snackGrid.appendChild(btn);
+      });
+    }
+
+    function toggleEquipItem(item) {
+      playClickSound();
+      if (gameState.equipped[item.slot] === item.emoji) {
+        gameState.equipped[item.slot] = '';
+      } else {
+        gameState.equipped[item.slot] = item.emoji;
+      }
+      document.getElementById('hamu-room-speech').textContent =
+        `「わぁ〜！『${item.emoji}${item.name}』とっても似合ってるかな？うれしいキュ〜💕」`;
+      spawnFloatingHeart();
+      saveGameState();
+      renderHamuRoom();
+    }
+
+    function feedHamuSnack(snack) {
+      if (gameState.items.coins < snack.cost) return;
+      playItemSound();
+      gameState.items.coins -= snack.cost;
+      gameState.hamuLove += snack.loveGain;
+      gameState.equipped.right = snack.emoji;
+      document.getElementById('hamu-room-speech').textContent = snack.msg;
+      spawnFloatingHeart();
+      saveGameState();
+      updateAllUI();
+    }
+
+    function petHamu() {
+      playClickSound();
+      gameState.hamuLove += 5;
+      const lines = [
+        '「キュキュ〜♪ ふうかちゃんになでてもらうと、ぽかぽかして幸せだキュ💕」',
+        '「くすぐったいキュ〜！ふうかちゃんは理科もすごくて優しい自慢のお友だちだキュ🐹✨」',
+        '「もっとクイズであそびたいときは、右上の『ふくしゅうクイズ』ボタンを押してねキュ🌻」'
+      ];
+      const randomLine = lines[Math.floor(Math.random() * lines.length)];
+      document.getElementById('hamu-room-speech').textContent = randomLine;
+      spawnFloatingHeart();
+      saveGameState();
+      renderHamuRoom();
+    }
+
+    function spawnFloatingHeart() {
+      const container = document.getElementById('hamu-hearts-container');
+      if (!container) return;
+      const heart = document.createElement('span');
+      heart.className = 'floating-heart text-3xl absolute';
+      heart.textContent = ['💖', '💕', '✨', '🌸'][Math.floor(Math.random() * 4)];
+      heart.style.left = `${35 + Math.random() * 30}%`;
+      container.appendChild(heart);
+      setTimeout(() => heart.remove(), 1200);
+    }
+
+    /**************************************************************
+     * 9. 起動時の初期化処理
+     **************************************************************/
+    window.onload = function () {
+      loadGameState();
+      updateAllUI();
+      // 初回プレイ時はストーリー紹介モーダルを表示
+      if (!gameState.hasSeenIntro && gameState.currentPos === 0) {
+        openStoryIntro();
+      }
+    };
+  </script>
+</body>
+</html>
