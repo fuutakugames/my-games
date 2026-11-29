@@ -1,0 +1,421 @@
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ふうかちゃん＆たくちゃんの おやすみくじびき</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background: linear-gradient(180deg, #1a103c 0%, #2d1b69 50%, #432c85 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 星空の背景アニメーション */
+        .star-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .twinkle {
+            animation: twinkleAnim 3s infinite ease-in-out alternate;
+        }
+
+        @keyframes twinkleAnim {
+            0% { opacity: 0.2; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1.2); }
+        }
+
+        .float-anim {
+            animation: floatAnim 3s infinite ease-in-out;
+        }
+
+        .float-anim-delayed {
+            animation: floatAnim 3.5s infinite ease-in-out 1s;
+        }
+
+        @keyframes floatAnim {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* ぷるぷるボタン */
+        .pop-btn {
+            transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .pop-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* カードフリップ */
+        .star-card {
+            perspective: 1000px;
+        }
+        .star-card-inner {
+            transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+        .star-card.flipped .star-card-inner {
+            transform: rotateY(180deg);
+        }
+        .star-card-front, .star-card-back {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .star-card-back {
+            transform: rotateY(180deg);
+        }
+
+        /* 結果モーダルアニメーション */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.7); }
+            70% { transform: scale(1.05); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .modal-pop {
+            animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* 紙吹雪・キラキラ用キャンバス */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between p-3 sm:p-6">
+
+    <!-- 星空の背景 -->
+    <div id="star-container" class="star-bg"></div>
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- メインコンテナ -->
+    <div class="relative z-10 w-full max-w-xl flex flex-col items-center gap-4 my-auto">
+
+        <!-- ヘッダー -->
+        <header class="w-full bg-white/10 backdrop-blur-md border-2 border-white/20 rounded-3xl p-4 shadow-xl text-center relative">
+            <!-- 音量ボタン -->
+            <button id="sound-toggle" onclick="toggleSound()" class="pop-btn absolute top-3 right-3 bg-indigo-900/80 hover:bg-indigo-800 border border-indigo-400/40 rounded-full w-10 h-10 flex items-center justify-center text-xl shadow" title="おとの ON/OFF">
+                🔊
+            </button>
+
+            <div class="inline-flex items-center gap-2 bg-yellow-400/20 border border-yellow-300/40 px-3 py-1 rounded-full text-yellow-200 text-xs sm:text-sm font-bold mb-1">
+                <span>🌙</span> こんやは どっちと ねる？ <span>💤</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-pink-300 via-yellow-200 to-cyan-300 drop-shadow">
+                おやすみ くじびき
+            </h1>
+
+            <!-- キャラクター紹介バー -->
+            <div class="mt-3 flex items-center justify-center gap-3 sm:gap-6">
+                <div class="flex items-center gap-1.5 bg-pink-500/30 border border-pink-300/50 px-3 py-1.5 rounded-2xl">
+                    <span class="text-2xl">👧🏻</span>
+                    <span class="font-bold text-pink-200 text-sm sm:text-base">ふうかちゃん</span>
+                </div>
+                <span class="text-yellow-300 font-bold text-lg">＆</span>
+                <div class="flex items-center gap-1.5 bg-cyan-500/30 border border-cyan-300/50 px-3 py-1.5 rounded-2xl">
+                    <span class="text-2xl">👦🏻</span>
+                    <span class="font-bold text-cyan-200 text-sm sm:text-base">たくちゃん</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- ルール設定（1人ずつ or 完全ランダム） -->
+        <section class="w-full bg-indigo-950/60 backdrop-blur-md border border-indigo-400/30 rounded-2xl p-2.5 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="text-xs sm:text-sm font-bold text-indigo-200 flex items-center gap-1.5 pl-2">
+                <span>⚙️</span> くじのルール：
+            </div>
+            <div class="grid grid-cols-2 gap-2 w-full sm:w-auto">
+                <button id="rule-split" onclick="setRule('split')" class="pop-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 shadow-md">
+                    <span>🤝</span> 1人ずつ わかれる
+                </button>
+                <button id="rule-random" onclick="setRule('random')" class="pop-btn px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1 bg-white/10 text-indigo-200 hover:bg-white/20">
+                    <span>🎲</span> 2人いっしょもアリ
+                </button>
+            </div>
+        </section>
+
+        <!-- ゲームモード選択タブ -->
+        <nav class="w-full grid grid-cols-3 gap-2">
+            <button id="tab-stars" onclick="switchGame('stars')" class="pop-btn py-2.5 px-2 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 bg-gradient-to-b from-pink-500 to-rose-600 text-white shadow-lg border-2 border-pink-300">
+                <span class="text-xl sm:text-lg">🌟</span>
+                <span>おほしさま</span>
+            </button>
+            <button id="tab-amida" onclick="switchGame('amida')" class="pop-btn py-2.5 px-2 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 bg-white/10 text-indigo-200 border-2 border-transparent hover:bg-white/20">
+                <span class="text-xl sm:text-lg">🌈</span>
+                <span>あみだくじ</span>
+            </button>
+            <button id="tab-roulette" onclick="switchGame('roulette')" class="pop-btn py-2.5 px-2 rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 bg-white/10 text-indigo-200 border-2 border-transparent hover:bg-white/20">
+                <span class="text-xl sm:text-lg">🎡</span>
+                <span>ルーレット</span>
+            </button>
+        </nav>
+
+        <!-- ゲームエリア -->
+        <main class="w-full bg-white/10 backdrop-blur-md border-2 border-white/25 rounded-3xl p-4 sm:p-6 shadow-2xl min-h-[370px] flex flex-col items-center justify-between relative overflow-hidden">
+
+            <!-- モード1: おほしさまタッチ -->
+            <div id="game-stars" class="w-full flex flex-col items-center justify-between flex-1 gap-4">
+                <!-- 順番ガイド -->
+                <div id="star-turn-banner" class="w-full bg-pink-500/30 border-2 border-pink-300 rounded-2xl p-3 text-center shadow-inner transition-all duration-300">
+                    <p id="star-turn-text" class="text-base sm:text-lg font-extrabold text-white flex items-center justify-center gap-2">
+                        <span class="text-2xl animate-bounce">👧🏻</span>
+                        <span>まずは <span class="text-yellow-300 underline">ふうかちゃん</span>！ すきなお星さまをえらんでね</span>
+                    </p>
+                </div>
+
+                <!-- 4つのお星さまカード -->
+                <div id="star-grid" class="grid grid-cols-2 gap-4 w-full max-w-md my-auto py-2">
+                    <!-- JSで生成 -->
+                </div>
+
+                <button onclick="initStarsGame()" class="pop-btn text-xs sm:text-sm text-indigo-200 hover:text-white underline flex items-center gap-1">
+                    <span>🔄</span> おほしさまを シャッフルしなおす
+                </button>
+            </div>
+
+            <!-- モード2: にじいろあみだくじ -->
+            <div id="game-amida" class="w-full hidden flex-col items-center justify-between flex-1 gap-3">
+                <div class="w-full bg-indigo-900/60 border border-indigo-300/40 rounded-2xl p-2.5 text-center">
+                    <p id="amida-status" class="text-sm sm:text-base font-bold text-yellow-200">
+                        ✨ まんなかをタッチして「にじの橋」をふやせるよ！ ✨
+                    </p>
+                </div>
+
+                <!-- あみだくじキャンバスラッパー -->
+                <div class="relative w-full max-w-md flex flex-col items-center">
+                    <!-- 上部：ふうかちゃん＆たくちゃん -->
+                    <div class="w-full flex justify-around px-6 mb-1">
+                        <div class="flex flex-col items-center">
+                            <div class="bg-pink-500 border-2 border-white rounded-2xl px-3 py-1 shadow-md flex items-center gap-1">
+                                <span class="text-xl">👧🏻</span>
+                                <span class="font-extrabold text-xs sm:text-sm">ふうか</span>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <div class="bg-cyan-500 border-2 border-white rounded-2xl px-3 py-1 shadow-md flex items-center gap-1">
+                                <span class="text-xl">👦🏻</span>
+                                <span class="font-extrabold text-xs sm:text-sm">たく</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Canvas -->
+                    <div class="w-full bg-indigo-950/70 rounded-2xl border-2 border-indigo-400/30 p-2 relative">
+                        <canvas id="amida-canvas" width="360" height="220" class="w-full h-[210px] cursor-pointer touch-manipulation"></canvas>
+                    </div>
+
+                    <!-- 下部：ゴール（パパ・ママ） -->
+                    <div id="amida-goals" class="w-full flex justify-around px-6 mt-1">
+                        <!-- JSで表示 -->
+                    </div>
+                </div>
+
+                <!-- 操作ボタン -->
+                <div class="flex items-center gap-3 w-full max-w-md justify-center mt-1">
+                    <button id="amida-add-btn" onclick="addRandomAmidaBridge()" class="pop-btn bg-indigo-600 hover:bg-indigo-500 border-2 border-indigo-300 text-white font-bold py-2.5 px-4 rounded-2xl text-xs sm:text-sm shadow flex items-center gap-1">
+                        <span>➕</span> 橋をふやす
+                    </button>
+                    <button id="amida-start-btn" onclick="startAmida()" class="pop-btn flex-1 bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-400 text-slate-900 font-extrabold py-3 px-6 rounded-2xl text-base sm:text-lg shadow-lg border-2 border-yellow-200 flex items-center justify-center gap-2">
+                        <span>🚀</span> スタート！
+                    </button>
+                </div>
+            </div>
+
+            <!-- モード3: くるくるルーレット -->
+            <div id="game-roulette" class="w-full hidden flex-col items-center justify-between flex-1 gap-4">
+                <div class="w-full bg-indigo-900/60 border border-indigo-300/40 rounded-2xl p-2.5 text-center">
+                    <p id="roulette-status" class="text-sm sm:text-base font-bold text-yellow-200">
+                        🎡 ルーレットをまわして「ストップ！」をおしてね
+                    </p>
+                </div>
+
+                <!-- ルーレット本体 -->
+                <div class="relative flex items-center justify-center my-1">
+                    <!-- 針 -->
+                    <div class="absolute -top-3 z-20 text-3xl drop-shadow-[0_4px_4px_rgba(0,0,0,0.5)]">
+                        🔻
+                    </div>
+                    <canvas id="roulette-canvas" width="260" height="260" class="w-[240px] h-[240px] sm:w-[260px] sm:h-[260px] rounded-full shadow-2xl border-4 border-yellow-300"></canvas>
+                    <!-- 中央の月アイコン -->
+                    <div class="absolute w-14 h-14 rounded-full bg-indigo-950 border-4 border-yellow-300 flex items-center justify-center text-2xl shadow-inner pointer-events-none">
+                        🌙
+                    </div>
+                </div>
+
+                <!-- 回す/止めるボタン -->
+                <div class="w-full max-w-xs">
+                    <button id="roulette-btn" onclick="toggleRoulette()" class="pop-btn w-full bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 text-white font-extrabold py-3.5 px-6 rounded-2xl text-lg shadow-xl border-2 border-pink-200 flex items-center justify-center gap-2">
+                        <span>🌀</span> ルーレットを まわす！
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- フッター（結果履歴・直接やり直し） -->
+        <footer class="w-full text-center text-xs text-indigo-300/80 py-1">
+            🌟 どちらになっても ぐっすり いいゆめ みようね 🌟
+        </footer>
+    </div>
+
+    <!-- 結果発表モーダル -->
+    <div id="result-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="modal-pop w-full max-w-md bg-gradient-to-b from-indigo-900 via-purple-900 to-slate-900 border-4 border-yellow-300 rounded-3xl p-6 text-center shadow-2xl relative overflow-hidden">
+            
+            <div class="inline-block bg-yellow-400 text-slate-900 font-extrabold px-4 py-1 rounded-full text-sm mb-3 shadow">
+                🎉 こんやの ペアけってい！ 🎉
+            </div>
+
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-5">
+                いっしょに ねるのは…
+            </h2>
+
+            <!-- 結果カード2枚 -->
+            <div class="grid grid-cols-1 gap-4 mb-6">
+                <!-- ふうかちゃんの結果 -->
+                <div class="bg-pink-500/20 border-2 border-pink-300 rounded-2xl p-4 flex items-center justify-between shadow-lg">
+                    <div class="flex items-center gap-2">
+                        <span class="text-4xl">👧🏻</span>
+                        <div class="text-left">
+                            <div class="text-xs text-pink-200 font-bold">ふうかちゃん</div>
+                            <div class="text-lg font-extrabold text-white">ふうか</div>
+                        </div>
+                    </div>
+                    <div class="text-2xl text-yellow-300 font-black">➡</div>
+                    <div id="res-fuuka-parent" class="flex items-center gap-2 bg-white/15 px-4 py-2 rounded-xl border border-white/30">
+                        <!-- JSで挿入 -->
+                    </div>
+                </div>
+
+                <!-- たくちゃんの結果 -->
+                <div class="bg-cyan-500/20 border-2 border-cyan-300 rounded-2xl p-4 flex items-center justify-between shadow-lg">
+                    <div class="flex items-center gap-2">
+                        <span class="text-4xl">👦🏻</span>
+                        <div class="text-left">
+                            <div class="text-xs text-cyan-200 font-bold">たくちゃん</div>
+                            <div class="text-lg font-extrabold text-white">たく</div>
+                        </div>
+                    </div>
+                    <div class="text-2xl text-yellow-300 font-black">➡</div>
+                    <div id="res-taku-parent" class="flex items-center gap-2 bg-white/15 px-4 py-2 rounded-xl border border-white/30">
+                        <!-- JSで挿入 -->
+                    </div>
+                </div>
+            </div>
+
+            <p id="res-message" class="text-sm sm:text-base font-bold text-yellow-200 mb-5">
+                みんな 仲良く おやすみなさい🌙✨
+            </p>
+
+            <div class="flex gap-3 justify-center">
+                <button onclick="closeModalAndReset()" class="pop-btn flex-1 bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-900 font-extrabold py-3 px-6 rounded-2xl shadow-lg text-base flex items-center justify-center gap-2">
+                    <span>🔁</span> もう1かい やる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================
+         * 1. サウンドエフェクト (Web Audio API)
+         * ========================================== */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-toggle');
+            btn.textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) playTone(523.25, 0.1, 'sine');
+        }
+
+        function playTone(freq, duration, type = 'sine', delay = 0, volume = 0.15) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+
+                gain.gain.setValueAtTime(0.001, ctx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + delay + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start(ctx.currentTime + delay);
+                osc.stop(ctx.currentTime + delay + duration);
+            } catch (e) {
+                // Audio play skipped
+            }
+        }
+
+        function playSelectSound() {
+            playTone(587.33, 0.12, 'sine', 0, 0.15);
+            playTone(880, 0.2, 'triangle', 0.07, 0.15);
+        }
+
+        function playPopSound() {
+            playTone(659.25, 0.1, 'sine', 0, 0.12);
+        }
+
+        function playStepSound() {
+            playTone(440 + Math.random() * 220, 0.08, 'sine', 0, 0.08);
+        }
+
+        function playFanfare() {
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            notes.forEach((n, idx) => {
+                playTone(n, 0.25, 'triangle', idx * 0.11, 0.18);
+            });
+            playTone(1318.51, 0.6, 'sine', 0.45, 0.2);
+        }
+
+        /* ==========================================
+         * 2. 背景の星空生成
+         * ========================================== */
+        function createStarryBackground() {
+            const container = document.getElementById('star-container');
+            container.innerHTML = '';
+            const count = 35;
+            for (let i = 0; i < count; i++) {
+                const star = document.createElement('div');
+                const size = Math.random() * 4 + 2;
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.borderRadius = '50%';
+                star.style.backgroundColor = Math.random() > 0.3 ? '#fff' : '#fde047';
+                star.style.position = 'absolute';
+                star.style.top = `${Math.random() * 100}%`;
+       
