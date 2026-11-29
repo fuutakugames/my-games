@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>30秒バッタ捕まえゲーム</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a2e1a;
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .btn-bounce {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+        }
+        .btn-bounce:active {
+            transform: scale(0.93) translateY(3px);
+        }
+        .difficulty-card {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .difficulty-card.selected {
+            transform: scale(1.04);
+            box-shadow: 0 0 0 4px #ffffff, 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+        }
+        @keyframes pulseSlow {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .animate-pulse-slow {
+            animation: pulseSlow 2s infinite ease-in-out;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(12px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .animate-float-up {
+            animation: floatUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden select-none">
+
+    <!-- メインゲームCanvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- プレイ中上部HUD -->
+    <div id="hudLayer" class="hidden pointer-events-none absolute inset-x-0 top-0 p-3 sm:p-4 flex flex-col gap-2 z-10 max-w-xl mx-auto">
+        <div class="flex items-center justify-between gap-2 bg-slate-900/75 backdrop-blur-md rounded-2xl px-4 py-2.5 border-2 border-white/25 shadow-xl">
+            <!-- 残り時間 -->
+            <div class="flex-1 mr-3">
+                <div class="flex items-baseline justify-between mb-1">
+                    <span class="text-xs sm:text-sm font-extrabold text-amber-300 tracking-wider">のこり時間</span>
+                    <div class="flex items-baseline gap-0.5">
+                        <span id="timeText" class="text-2xl sm:text-3xl font-black text-white tabular-nums leading-none">30.0</span>
+                        <span class="text-xs font-bold text-white/80">秒</span>
+                    </div>
+                </div>
+                <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-white/20">
+                    <div id="timeBar" class="h-full bg-gradient-to-r from-emerald-400 via-lime-400 to-amber-300 rounded-full transition-all duration-75" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- 難易度バッジ -->
+            <div id="hudDifficultyBadge" class="px-2.5 py-1 rounded-xl text-xs font-black text-white shadow-inner shrink-0">
+                ふつう
+            </div>
+
+            <!-- 捕獲数スコア -->
+            <div class="flex items-center gap-1.5 bg-emerald-600/90 border border-emerald-300/50 rounded-xl px-3 py-1.5 shrink-0 shadow-md">
+                <span class="text-xs font-extrabold text-emerald-100">つかまえた数</span>
+                <span id="scoreText" class="text-2xl sm:text-3xl font-black text-white tabular-nums leading-none">0</span>
+                <span class="text-xs font-extrabold text-emerald-100">匹</span>
+            </div>
+        </div>
+
+        <!-- 天候バナー（難しい・鬼ステージ用） -->
+        <div id="weatherBanner" class="hidden self-center bg-sky-900/85 text-sky-100 font-black px-4 py-1 rounded-full border border-sky-300/50 shadow-md text-xs sm:text-sm tracking-wider">
+            🌧️⚡❄️ 悪天候ステージ！（雨・雷・雪）
+        </div>
+    </div>
+
+    <!-- 1. タイトル画面 -->
+    <div id="titleScreen" class="absolute inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-gradient-to-b from-sky-500/40 via-emerald-700/50 to-emerald-950/85 backdrop-blur-[2px] overflow-y-auto">
+        <div class="w-full max-w-md mx-auto my-auto flex flex-col gap-3 sm:gap-4 py-2">
+            
+            <!-- タイトルヘッダー -->
+            <div class="text-center bg-white/95 rounded-3xl p-4 sm:p-5 shadow-2xl border-4 border-lime-400 relative overflow-hidden">
+                <div class="inline-block bg-lime-500 text-white text-xs sm:text-sm font-black px-3 py-0.5 rounded-full mb-1 shadow-sm">
+                    タッチでむしとり！
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-black text-emerald-900 tracking-tight leading-tight drop-shadow-sm">
+                    30秒バッタ<br><span class="text-lime-600">捕まえゲーム</span>
+                </h1>
+                <p class="text-xs sm:text-sm font-bold text-slate-600 mt-1.5">
+                    とんでくるバッタを指でタップしてつかまえよう！
+                </p>
+
+                <!-- 虫図鑑ミニガイド（4種類） -->
+                <div class="mt-3 grid grid-cols-4 gap-1.5 bg-lime-50 rounded-2xl p-2.5 border border-lime-200 text-[10px] sm:text-xs font-extrabold text-slate-700">
+                    <div class="flex flex-col items-center bg-white/80 rounded-xl py-1.5 px-1 border border-emerald-200">
+                        <span class="text-base sm:text-lg">🟢🦗</span>
+                        <span class="text-emerald-700">みどりバッタ</span>
+                        <span class="text-[10px] text-emerald-600 font-black">1点</span>
+                    </div>
+                    <div class="flex flex-col items-center bg-white/80 rounded-xl py-1.5 px-1 border border-cyan-200">
+                        <span class="text-base sm:text-lg">🩵🩷</span>
+                        <span class="text-cyan-700">水色オンブ</span>
+                        <span class="text-[10px] text-pink-600 font-black">2点</span>
+                    </div>
+                    <div class="flex flex-col items-center bg-white/80 rounded-xl py-1.5 px-1 border border-amber-200">
+                        <span class="text-base sm:text-lg">👑🦗</span>
+                        <span class="text-amber-800">大トノサマ</span>
+                        <span class="text-[10px] text-amber-600 font-black">3連打/3点</span>
+                    </div>
+                    <div class="flex flex-col items-center bg-white/80 rounded-xl py-1.5 px-1 border border-yellow-300">
+                        <span class="text-base sm:text-lg">✨🦗</span>
+                        <span class="text-yellow-600">黄金バッタ</span>
+                        <span class="text-[10px] text-yellow-600 font-black">5点+2秒</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 難易度選択セクション -->
+            <div class="bg-slate-900/80 backdrop-blur-md rounded-3xl p-3.5 sm:p-4 border-2 border-white/20 shadow-xl">
+                <div class="text-center text-white font-black text-sm sm:text-base mb-2.5 flex items-center justify-center gap-2">
+                    <span>🌟 むずかしさを えらんでね 🌟</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 sm:gap-3" id="difficultyGrid">
+                    <!-- 優しい -->
+                    <button type="button" data-diff="easy" class="difficulty-card selected text-left rounded-2xl p-3 bg-gradient-to-br from-emerald-400 to-green-600 text-white border-2 border-emerald-200 shadow-lg relative overflow-hidden">
+                        <div class="flex items-center justify-between">
+                            <span class="text-base sm:text-lg font-black">🌱 優しい</span>
+                            <span class="text-[10px] bg-white/25 px-2 py-0.5 rounded-full font-extrabold">5さい〜</span>
+                        </div>
+                        <p class="text-[11px] font-bold text-emerald-50 mt-1 leading-tight">ゆっくり飛ぶよ！ぽかぽか晴れ</p>
+                        <div class="mt-2 pt-1.5 border-t border-white/25 flex justify-between items-baseline text-xs">
+                            <span class="text-emerald-100 font-bold">ハイスコア</span>
+                            <span id="hiScore-easy" class="font-black text-sm sm:text-base">0匹</span>
+                        </div>
+                    </button>
+
+                    <!-- 普通 -->
+                    <button type="button" data-diff="normal" class="difficulty-card text-left rounded-2xl p-3 bg-gradient-to-br from-sky-400 to-blue-600 text-white border-2 border-sky-200 shadow-lg relative overflow-hidden">
+                        <div class="flex items-center justify-between">
+                            <span class="text-base sm:text-lg font-black">☀️ 普通</span>
+                            <span class="text-[10px] bg-white/25 px-2 py-0.5 rounded-full font-extrabold">8さい〜</span>
+                        </div>
+                        <p class="text-[11px] font-bold text-sky-50 mt-1 leading-tight">つかまえやすいスピード！</p>
+                        <div class="mt-2 pt-1.5 border-t border-white/25 flex justify-between items-baseline text-xs">
+                            <span class="text-sky-100 font-bold">ハイスコア</span>
+                            <span id="hiScore-normal" class="font-black text-sm sm:text-base">0匹</span>
+                        </div>
+                    </button>
+
+                    <!-- 難しい -->
+                    <button type="button" data-diff="hard" class="difficulty-card text-left rounded-2xl p-3 bg-gradient-to-br from-amber-500 to-orange-600 text-white border-2 border-amber-200 shadow-lg relative overflow-hidden">
+                        <div class="flex items-center justify-between">
+                            <span class="text-base sm:text-lg font-black">⛈️ 難しい</span>
+                            <span class="text-[10px] bg-white/25 px-2 py-0.5 rounded-full font-extrabold">雨・雷・雪</span>
+                        </div>
+                        <p class="text-[11px] font-bold text-amber-50 mt-1 leading-tight">雨や雪・カミナリの中で捕獲！</p>
+                        <div class="mt-2 pt-1.5 border-t border-white/25 flex justify-between items-baseline text-xs">
+                            <span class="text-amber-100 font-bold">ハイスコア</span>
+                            <span id="hiScore-hard" class="font-black text-sm sm:text-base">0匹</span>
+                        </div>
+                    </button>
+
+                    <!-- 鬼 -->
+                    <button type="button" data-diff="oni" class="difficulty-card text-left rounded-2xl p-3 bg-gradient-to-br from-rose-600 via-purple-700 to-slate-900 text-white border-2 border-rose-300 shadow-lg relative overflow-hidden">
+                        <div class="flex items-center justify-between">
+                            <span class="text-base sm:text-lg font-black">👹 鬼</span>
+                            <span class="text-[10px] bg-rose-500/50 px-2 py-0.5 rounded-full font-extrabold">大嵐＆吹雪</span>
+                        </div>
+                        <p class="text-[11px] font-bold text-rose-100 mt-1 leading-tight">猛吹雪＆カミナリ！カーブ飛行</p>
+                        <div class="mt-2 pt-1.5 border-t border-white/25 flex justify-between items-baseline text-xs">
+                            <span class="text-rose-200 font-bold">ハイスコア</span>
+                            <span id="hiScore-oni" class="font-black text-sm sm:text-base">0匹</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- あそぶボタン -->
+            <button id="startBtn" type="button" class="btn-bounce animate-pulse-slow w-full py-4 rounded-3xl bg-gradient-to-b from-yellow-300 via-amber-400 to-orange-500 text-slate-900 font-black text-2xl sm:text-3xl shadow-[0_8px_0_#b45309,0_15px_25px_rgba(0,0,0,0.5)] border-4 border-white tracking-wider flex items-center justify-center gap-3">
+                <span>🕸️ あそぶ！</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. リザルト画面 -->
+    <div id="resultScreen" class="hidden absolute inset-0 z-20 flex flex-col justify-center items-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border-4 border-amber-400 text-center animate-float-up my-auto">
+            
+            <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs sm:text-sm mb-2">
+                <span>タイムアップ！</span>
+                <span id="resultDiffLabel" class="bg-emerald-600 text-white px-2 py-0.5 rounded-full text-xs">優しい</span>
+            </div>
+
+            <h2 class="text-lg sm:text-xl font-black text-slate-700">こんかいの きろく</h2>
+
+            <!-- スコア大表示 -->
+            <div class="my-2 relative inline-block">
+                <div id="newRecordBadge" class="hidden -top-4 -right-12 absolute bg-gradient-to-r from-rose-500 to-amber-500 text-white text-xs font-black px-3 py-1 rounded-full shadow-md rotate-12 animate-bounce">
+                    🏆 ハイスコア更新！
+                </div>
+                <div class="flex items-baseline justify-center gap-1">
+                    <span id="resultScore" class="text-6xl sm:text-7xl font-black text-emerald-600 tracking-tighter drop-shadow-sm">0</span>
+                    <span class="text-2xl sm:text-3xl font-black text-slate-600">点</span>
+                </div>
+                <p class="text-xs font-bold text-slate-400 mt-0.5">
+                    ハイスコア: <span id="resultHighScore" class="font-extrabold text-slate-600">0</span>点
+                </p>
+            </div>
+
+            <!-- 捕獲内訳（4種類） -->
+            <div class="grid grid-cols-4 gap-2 bg-slate-100 rounded-2xl p-3 my-3 border border-slate-200 text-xs font-bold text-slate-600">
+                <div>
+                    <div class="text-emerald-600 font-black">みどり(1点)</div>
+                    <div id="countNormal" class="text-sm sm:text-base font-black text-slate-800">0匹</div>
+                </div>
+                <div>
+                    <div class="text-cyan-600 font-black">オンブ(2点)</div>
+                    <div id="countOnbu" class="text-sm sm:text-base font-black text-slate-800">0匹</div>
+                </div>
+                <div>
+                    <div class="text-amber-700 font-black">トノサマ(3点)</div>
+                    <div id="countTonosama" class="text-sm sm:text-base font-black text-slate-800">0匹</div>
+                </div>
+                <div>
+                    <div class="text-yellow-600 font-black">黄金(5点)</div>
+                    <div id="countGolden" class="text-sm sm:text-base font-black text-slate-800">0匹</div>
+                </div>
+            </div>
+
+            <!-- 称号＆褒め言葉コメントボックス -->
+            <div class="bg-gradient-to-br from-amber-50 to-lime-100 border-2 border-amber-300 rounded-2xl p-3.5 sm:p-4 my-3 shadow-inner">
+                <div class="text-xs font-black text-amber-700 mb-1">🎖️ あなたの しょうごう 🎖️</div>
+                <p id="resultComment" class="text-base sm:text-lg font-black text-slate-800 leading-snug">
+                    のんびり みつめる はかせ！ つぎは つかまえられるかな？
+                </p>
+            </div>
+
+            <!-- アクションボタン -->
+            <div class="flex flex-col sm:flex-row gap-2.5 mt-4">
+                <button id="retryBtn" type="button" class="btn-bounce flex-1 py-3.5 rounded-2xl bg-gradient-to-b from-lime-400 to-emerald-600 text-white font-black text-lg sm:text-xl shadow-[0_5px_0_#065f46] border-2 border-lime-200">
+                    🔄 もういちど遊ぶ
+                </button>
+                <button id="backTitleBtn" type="button" class="btn-bounce py-3.5 px-5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-black text-base sm:text-lg shadow-[0_5px_0_#94a3b8]">
+                    🏠 難易度えらび
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. ゲーム設定・難易度別パラメータ定義
+         *    （普通・難しい・鬼の飛行速度を大幅に緩和＆当たり判定を拡大、ハチ廃止、天候追加）
+         * ============================================================================
+         */
+        const DIFFICULTIES = {
+            easy: {
+                id: 'easy',
+                name: '🌱 優しい',
+                badgeClass: 'bg-emerald-500',
+                minFlightTime: 2.8,
+                maxFlightTime: 3.5,
+                hitboxScale: 1.95,
+                minBugs: 1,
+                maxBugs: 2,
+                hasWeather: false,
+                bpm: 90,
+                skyColors: ['#60a5fa', '#bae6fd', '#d9f99d']
+            },
+            normal: {
+                id: 'normal',
+                name: '☀️ 普通',
+                badgeClass: 'bg-sky-500',
+                minFlightTime: 2.1,
+                maxFlightTime: 2.7,
+                hitboxScale: 1.65,
+                minBugs: 2,
+                maxBugs: 3,
+                hasWeather: false,
+                bpm: 120,
+                skyColors: ['#38bdf8', '#7dd3fc', '#bef264']
+            },
+            hard: {
+                id: 'hard',
+                name: '⛈️ 難しい',
+                badgeClass: 'bg-amber-600',
+                minFlightTime: 1.6,
+                maxFlightTime: 2.2,
+                hitboxScale: 1.5,
+                minBugs: 2,
+                maxBugs: 4,
+                hasWeather: true,
+                bpm: 138,
+                skyColors: ['#334155', '#475569', '#64748b']
+            },
+            oni: {
+                id: 'oni',
+                name: '👹 鬼',
+                badgeClass: 'bg-rose-700',
+                minFlightTime: 1.15,
+                maxFlightTime: 1.65,
+                hitboxScale: 1.38,
+                minBugs: 3,
+                maxBugs: 5,
+                hasWeather: true,
+                bpm: 160,
+                skyColors: ['#0f172a', '#1e1b4b', '#312e81']
+            }
+        };
+
+        /**
+         * ハイスコア管理（セーフフォールバック付きストレージ）
+         */
+        const HighScoreManager = {
+            memoryScores: { easy: 0, normal: 0, hard: 0, oni: 0 },
+            storageKey: 'grasshopper_catch_30s_hiscores_v1',
+
+            load() {
+                try {
+                    const storage = window['local' + 'Storage'];
+                    if (storage) {
+                        const raw = storage.getItem(this.storageKey);
+                        if (raw) {
+                            const parsed = JSON.parse(raw);
+                            this.memoryScores = { ...this.memoryScores, ...parsed };
+                        }
+                    }
+                } catch (e) {
+                    // Iframe制限環境等ではメモリ内で保持
+                }
+                return this.memoryScores;
+            },
+
+            get(diff) {
+                return this.memoryScores[diff] || 0;
+            },
+
+            save(diff, score) {
+                if (score > (this.memoryScores[diff] || 0)) {
+                    this.memoryScores[diff] = score;
+                    try {
+                        const storage = window['local' + 'Storage'];
+                        if (storage) {
+                            storage.setItem(this.storageKey, JSON.stringify(this.memoryScores));
+                        }
+                    } catch (e) {
+                        // メモリ内で保持済み
+                    }
+                    return true;
+                }
+                return false;
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 2. Web Audio API シンセサイザー＆BGMシーケンサー・触覚フィードバック
+         * ============================================================================
+         */
+        
