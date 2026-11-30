@@ -797,7 +797,7 @@
         <div class="bar-label"><span>酸素</span><span id="hud-oxygen-text">100%</span></div>
         <div class="bar-bg"><div class="bar-fill" id="hud-oxygen-fill"></div></div>
       </div>
-      <div class="stat-line" id="hud-objective">発見: 0 / 10</div>
+      <div class="stat-line" id="hud-objective">発見: 0 / 12</div>
       <div class="depth-line" id="hud-depth">水深 10m</div>
     </div>
 
@@ -859,7 +859,7 @@
     </div>
 
     <div class="secondary-row">
-      <button class="sub-btn" id="btn-open-zukan" type="button">📖 生き物図鑑 (<span id="title-zukan-count">0</span>/10)</button>
+      <button class="sub-btn" id="btn-open-zukan" type="button">📖 生き物図鑑 (<span id="title-zukan-count">0</span>/12)</button>
       <button class="sub-btn" id="btn-title-mute" type="button">🔊 BGM・音 ON</button>
     </div>
 
@@ -886,7 +886,7 @@
 <div class="overlay" id="screen-zukan">
   <div class="card" style="max-width:500px;">
     <h2 style="margin:0 0 4px;">📖 生き物図鑑</h2>
-    <div style="font-size:12px;color:#7dd3fc;" id="zukan-progress">発見数: 0 / 10（発見済みをタップで詳細表示）</div>
+    <div style="font-size:12px;color:#7dd3fc;" id="zukan-progress">発見数: 0 / 12（発見済みをタップで詳細表示）</div>
     <div class="zukan-grid" id="zukan-list"></div>
     <button class="sub-btn" id="btn-close-zukan" style="width:100%;" type="button">閉じる</button>
   </div>
@@ -1005,6 +1005,18 @@
       size: "約1.5〜2.0m", habitat: "サンゴ礁〜中層",
       desc: "銀色に輝く細長い体と鋭い牙を持つハンター。時速40kmを超える瞬発力で獲物に向かって一直線に突進します。",
       trivia: "💡 豆知識：キラキラ光るものに強く反応するため、実際のダイビングでも光るアクセサリーに注意されます。"
+    },
+    {
+      id: "penguin", emoji: "🐧", name: "ペンギン", en: "Emperor Penguin", stars: "★★★", danger: false, scanRange: 48,
+      size: "約100〜120cm", habitat: "浅瀬〜中層",
+      desc: "黒と白のタキシード模様と首元の鮮やかな黄金色が美しい鳥。水中では翼（フリッパー）を羽ばたかせて空を飛ぶように素早く泳ぎます。",
+      trivia: "💡 豆知識：コウテイペンギンは息を止めて20分以上も潜ることができ、水深500m以上まで潜る達人です。"
+    },
+    {
+      id: "crab", emoji: "🦀", name: "カニ", en: "Red Reef Crab", stars: "★★", danger: false, scanRange: 40,
+      size: "甲幅 約15〜25cm（ゲーム内拡大）", habitat: "海底の砂地・岩礁の周り",
+      desc: "鮮やかな赤オレンジ色の頑丈な甲羅と大きな2本のハサミを持つ海のカニ。8本の脚を器用に動かして海底の砂の上を横歩きします。",
+      trivia: "💡 豆知識：カニは成長するときに古い甲羅を脱ぎ捨てる『脱皮』を繰り返し、取れてしまった脚も少しずつ再生します。"
     }
   ];
 
@@ -1015,13 +1027,13 @@
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.discovered)) saveData.discovered = parsed.discovered;
         if (parsed.bestTimes && typeof parsed.bestTimes === "object") saveData.bestTimes = parsed.bestTimes;
       }
     } catch (e) {}
+    saveData.discovered = [];
   }
   function writeSave() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ bestTimes: saveData.bestTimes })); } catch (e) {}
   }
   loadSave();
 
@@ -1313,6 +1325,32 @@
       ctx.ellipse((i * 37) % 256, (i * 53) % 128, 7, 4.5, (i % 5) * 0.4, 0, Math.PI * 2);
       ctx.fill();
     }
+    return new THREE.CanvasTexture(c);
+  }
+
+  // カニの鮮やかな甲羅模様
+  function createCrabShellTexture() {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 130);
+    g.addColorStop(0, "#ef4444");
+    g.addColorStop(0.55, "#dc2626");
+    g.addColorStop(1, "#991b1b");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    // 甲羅の細かい斑点と溝模様
+    for (let i = 0; i < 85; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "rgba(254, 215, 170, 0.38)" : "rgba(127, 29, 29, 0.45)";
+      ctx.beginPath();
+      ctx.arc((i * 59) % 256, (i * 83) % 256, 4 + (i % 5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(127, 29, 29, 0.55)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(128, 140, 52, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
     return new THREE.CanvasTexture(c);
   }
 
@@ -1762,6 +1800,7 @@
   const clownfishTex = createClownfishTexture();
   const morayTex = createMorayTexture();
   const barracudaTex = createBarracudaTexture();
+  const crabShellTex = createCrabShellTexture();
   const eyeMat = new THREE.MeshStandardMaterial({ color: "#090d16", roughness: 0.1, metalness: 0.4 });
   const yellowEyeMat = new THREE.MeshStandardMaterial({ color: "#fde047", emissive: "#ca8a04", emissiveIntensity: 0.35, roughness: 0.2 });
   const toothMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.2 });
@@ -2138,6 +2177,170 @@
         tailPivot.add(f);
       }
       g.add(tailPivot);
+    } else if (type === "penguin") {
+      // コウテイペンギン（水中を飛ぶように泳ぐ流線型ポーズ）
+      const blackMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.32, metalness: 0.08 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.42 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: "#facc15", roughness: 0.4 });
+      const beakMat = new THREE.MeshStandardMaterial({ color: "#f97316", roughness: 0.35 });
+
+      // 流線型の胴体（背中：黒、お腹：白）
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 16), blackMat);
+      body.scale.set(0.92, 0.88, 2.15);
+      g.add(body);
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.43, 18, 14), whiteMat);
+      belly.scale.set(0.82, 0.62, 1.92);
+      belly.position.set(0, -0.18, -0.02);
+      g.add(belly);
+
+      // 頭部＆首元の黄金パッチ
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), blackMat);
+      head.scale.set(0.95, 0.92, 1.15);
+      head.position.set(0, 0.06, -1.05);
+      g.add(head);
+      for (const sSide of [-1, 1]) {
+        const patch = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), goldMat);
+        patch.scale.set(0.55, 0.85, 1.45);
+        patch.position.set(sSide * 0.25, -0.03, -0.82);
+        g.add(patch);
+      }
+      // 胸元の淡い黄色グラデーション
+      const chestGlow = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), goldMat);
+      chestGlow.scale.set(0.95, 0.4, 0.9);
+      chestGlow.position.set(0, -0.24, -0.72);
+      g.add(chestGlow);
+
+      // 鋭く美しいクチバシ（上：黒、下：オレンジ）
+      const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.46, 10), blackMat);
+      upperBeak.rotation.x = -Math.PI / 2;
+      upperBeak.position.set(0, 0.05, -1.52);
+      g.add(upperBeak);
+      const lowerBeak = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.4, 10), beakMat);
+      lowerBeak.rotation.x = -Math.PI / 2;
+      lowerBeak.position.set(0, 0.0, -1.48);
+      g.add(lowerBeak);
+      addEyes(g, 0.22, 0.12, -1.16, 0.052);
+
+      // 羽ばたく翼（フリッパー）
+      wingL = new THREE.Group();
+      wingL.position.set(-0.38, -0.02, -0.32);
+      const wlTop = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8), blackMat);
+      wlTop.scale.set(3.2, 0.18, 0.95);
+      wlTop.position.set(-0.48, 0, 0.14);
+      wlTop.rotation.y = 0.28;
+      wingL.add(wlTop);
+      const wlBot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), whiteMat);
+      wlBot.scale.set(3.0, 0.12, 0.85);
+      wlBot.position.set(-0.48, -0.03, 0.14);
+      wlBot.rotation.y = 0.28;
+      wingL.add(wlBot);
+      g.add(wingL);
+
+      wingR = new THREE.Group();
+      wingR.position.set(0.38, -0.02, -0.32);
+      const wrTop = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8), blackMat);
+      wrTop.scale.set(3.2, 0.18, 0.95);
+      wrTop.position.set(0.48, 0, 0.14);
+      wrTop.rotation.y = -0.28;
+      wingR.add(wrTop);
+      const wrBot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), whiteMat);
+      wrBot.scale.set(3.0, 0.12, 0.85);
+      wrBot.position.set(0.48, -0.03, 0.14);
+      wrBot.rotation.y = -0.28;
+      wingR.add(wrBot);
+      g.add(wingR);
+
+      // 後ろに揃えた水かき足と短い尾
+      for (const sSide of [-1, 1]) {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.34), beakMat);
+        foot.position.set(sSide * 0.16, -0.14, 1.02);
+        g.add(foot);
+      }
+      tailPivot.position.set(0, 0.02, 0.96);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.34, 6), blackMat);
+      tail.rotation.x = Math.PI / 2;
+      tail.position.z = 0.16;
+      tailPivot.add(tail);
+      g.add(tailPivot);
+      g.scale.setScalar(1.15);
+
+    } else if (type === "crab") {
+      // 精緻な海のカニ（甲羅・目柄・大きな2本ハサミ・8本脚）
+      const shellMat = new THREE.MeshStandardMaterial({ map: crabShellTex, roughness: 0.38, metalness: 0.12 });
+      const legMat = new THREE.MeshStandardMaterial({ color: "#ea580c", roughness: 0.45 });
+      const tipMat = new THREE.MeshStandardMaterial({ color: "#fef3c7", roughness: 0.4 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: "#fde68a", roughness: 0.6 });
+
+      // 甲羅（横長の楕円＋お腹）
+      const carapace = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), shellMat);
+      carapace.scale.set(1.38, 0.48, 1.05);
+      g.add(carapace);
+      const under = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), bellyMat);
+      under.scale.set(1.25, 0.24, 0.92);
+      under.position.y = -0.16;
+      g.add(under);
+
+      // ぴょこんと出た2本の目柄＆黒い目
+      for (const sSide of [-1, 1]) {
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.28, 8), legMat);
+        stalk.position.set(sSide * 0.24, 0.26, -0.52);
+        stalk.rotation.x = 0.28;
+        stalk.rotation.z = sSide * -0.18;
+        g.add(stalk);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), eyeMat);
+        eye.position.set(sSide * 0.27, 0.4, -0.58);
+        g.add(eye);
+      }
+
+      // 大きな2本のハサミ（前方に構える）
+      for (const sSide of [-1, 1]) {
+        const armG = new THREE.Group();
+        armG.position.set(sSide * 0.62, -0.02, -0.35);
+        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.48, 8), legMat);
+        upperArm.rotation.z = sSide * 1.1;
+        upperArm.rotation.y = sSide * 0.5;
+        upperArm.position.set(sSide * 0.18, 0.02, -0.12);
+        armG.add(upperArm);
+        // ハサミの本体（大きな膨らみ）
+        const clawBase = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), shellMat);
+        clawBase.scale.set(0.95, 0.72, 1.45);
+        clawBase.position.set(sSide * 0.34, 0.08, -0.45);
+        clawBase.rotation.y = sSide * -0.45;
+        armG.add(clawBase);
+        // ハサミの白い先端（上下2本）
+        const pincerA = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 6), tipMat);
+        pincerA.rotation.x = -Math.PI / 2;
+        pincerA.position.set(sSide * 0.24, 0.14, -0.74);
+        armG.add(pincerA);
+        const pincerB = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.3, 6), tipMat);
+        pincerB.rotation.x = -Math.PI / 2;
+        pincerB.position.set(sSide * 0.24, 0.02, -0.72);
+        armG.add(pincerB);
+        g.add(armG);
+        if (sSide === -1) wingL = armG; else wingR = armG;
+      }
+
+      // 8本の節足（左右4本ずつ、歩脚アニメーション用）
+      for (const sSide of [-1, 1]) {
+        for (let l = 0; l < 4; l++) {
+          const legPiv = new THREE.Group();
+          const zOff = -0.2 + l * 0.24;
+          legPiv.position.set(sSide * 0.68, -0.06, zOff);
+          const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.56, 7), legMat);
+          upper.rotation.z = sSide * -1.15;
+          upper.position.set(sSide * 0.24, 0.08, 0);
+          legPiv.add(upper);
+          const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.022, 0.58, 7), tipMat);
+          lower.rotation.z = sSide * 0.38;
+          lower.position.set(sSide * 0.52, -0.14, 0);
+          legPiv.add(lower);
+          legPiv.userData.side = sSide;
+          legPiv.userData.idx = l;
+          g.add(legPiv);
+          segments.push(legPiv);
+        }
+      }
+      g.scale.setScalar(1.25);
     }
 
     return { mesh: g, tailPivot, tailAxis, wingL, wingR, segments };
@@ -2192,8 +2395,12 @@
     const cx = Math.cos(ang) * rad;
     const cz = Math.sin(ang) * rad;
     let cy = -5 - Math.random() * 16;
-    if (speciesId === "moray" || speciesId === "seahorse") {
+    if (speciesId === "crab") {
+      cy = getSeabedHeight(cx, cz) + 0.55;
+    } else if (speciesId === "moray" || speciesId === "seahorse") {
       cy = getSeabedHeight(cx, cz) + 2.2;
+    } else if (speciesId === "penguin") {
+      cy = -3.5 - Math.random() * 7.5;
     } else if (speciesId === "whale" || speciesId === "whaleshark") {
       cy = -7 - Math.random() * 9;
     }
@@ -2210,9 +2417,9 @@
       wingR: built.wingR,
       segments: built.segments,
       anchor: new THREE.Vector3(cx, cy, cz),
-      orbitRadius: speciesId === "seahorse" ? 3.5 : 12 + Math.random() * 18,
+      orbitRadius: speciesId === "seahorse" ? 3.5 : speciesId === "crab" ? 5 + Math.random() * 6 : 12 + Math.random() * 18,
       orbitAngle: Math.random() * Math.PI * 2,
-      baseSpeed: speciesId === "whale" ? 2.8 : speciesId === "seahorse" ? 0.8 : 4.2 + Math.random() * 2.0,
+      baseSpeed: speciesId === "whale" ? 2.8 : speciesId === "seahorse" ? 0.8 : speciesId === "crab" ? 1.8 : speciesId === "penguin" ? 6.2 : 4.2 + Math.random() * 2.0,
       phase: Math.random() * Math.PI * 2,
       aggressive: isPredatorActive && info.danger,
       chasing: false,
@@ -2267,6 +2474,7 @@
     diverMesh.userData.leftLeg.rotation.set(0, 0, 0);
     diverMesh.userData.rightLeg.rotation.set(0, 0, 0);
     sessionScanned = [];
+    saveData.discovered = [];
     collectedPearls = 0;
     totalPearls = diff.pearls;
     islandBeacon.visible = false;
@@ -2278,7 +2486,9 @@
       ["turtle", 5, 10, 55],
       ["manta", 4, 14, 62],
       ["seahorse", 4, 12, 48],
-      ["school", 8, 8, 56]
+      ["school", 8, 8, 56],
+      ["penguin", 5, 10, 52],
+      ["crab", 6, 12, 54]
     ];
     friendlyRoster.forEach(([id, count, minR, maxR]) => {
       for (let i = 0; i < count; i++) spawnCreature(id, false, minR, maxR);
@@ -2631,7 +2841,7 @@
     document.getElementById("hud-depth").textContent = depth === 0 ? "海面（水面）" : `水深 ${depth}m`;
 
     if (currentMode === "explore") {
-      document.getElementById("hud-objective").textContent = `📷 今回: ${sessionScanned.length}種 / 図鑑: ${saveData.discovered.length}/10`;
+      document.getElementById("hud-objective").textContent = `📷 発見: ${saveData.discovered.length} / ${SPECIES_DATA.length}`;
       let bestUndisc = null, bestD = Infinity;
       for (let i = 0; i < creatures.length; i++) {
         const c = creatures[i];
@@ -3135,25 +3345,47 @@
       }
 
       if (!c.chasing && c.retreatTimer <= 0) {
-        c.orbitAngle += (c.baseSpeed / Math.max(6, c.orbitRadius)) * dt;
+        c.orbitAngle += (c.baseSpeed / Math.max(4, c.orbitRadius)) * dt;
         const nx = c.anchor.x + Math.cos(c.orbitAngle) * c.orbitRadius;
         const nz = c.anchor.z + Math.sin(c.orbitAngle) * c.orbitRadius;
-        const ny = c.anchor.y + Math.sin(elapsed * 0.9 + c.phase) * 1.4;
-        c.mesh.lookAt(nx, ny, nz);
-        c.mesh.position.lerp(new THREE.Vector3(nx, ny, nz), Math.min(1, dt * 2.5));
+        const ny = c.id === "crab"
+          ? getSeabedHeight(nx, nz) + 0.52
+          : c.anchor.y + Math.sin(elapsed * 0.9 + c.phase) * 1.4;
+        if (c.id === "crab") {
+          // カニは進行方向に対して90度横向きにカサカサ歩く！
+          c.mesh.position.lerp(new THREE.Vector3(nx, ny, nz), Math.min(1, dt * 3.5));
+          c.mesh.rotation.set(0, -c.orbitAngle, 0);
+        } else {
+          c.mesh.lookAt(nx, ny, nz);
+          c.mesh.position.lerp(new THREE.Vector3(nx, ny, nz), Math.min(1, dt * 2.5));
+        }
       }
 
-      const animRate = c.chasing ? 11 : 4.8;
+      const animRate = c.chasing ? 11 : (c.id === "penguin" ? 7.2 : 4.8);
       if (c.tailPivot) c.tailPivot.rotation[c.tailAxis] = Math.sin(elapsed * animRate + c.phase) * 0.36;
       if (c.wingL && c.wingR) {
-        const flap = Math.sin(elapsed * 3.0 + c.phase) * 0.34;
-        c.wingL.rotation.z = flap;
-        c.wingR.rotation.z = -flap;
+        if (c.id === "crab") {
+          const bob = Math.sin(elapsed * 4.5 + c.phase) * 0.14;
+          c.wingL.rotation.x = bob;
+          c.wingR.rotation.x = -bob;
+        } else {
+          const flap = Math.sin(elapsed * (c.id === "penguin" ? 6.5 : 3.0) + c.phase) * (c.id === "penguin" ? 0.52 : 0.34);
+          c.wingL.rotation.z = flap;
+          c.wingR.rotation.z = -flap;
+        }
       }
       if (c.segments && c.segments.length > 0) {
-        c.segments.forEach((seg, idx) => {
-          seg.rotation.y = Math.sin(elapsed * 5.2 + c.phase - idx * 0.8) * 0.32;
-        });
+        if (c.id === "crab") {
+          c.segments.forEach(leg => {
+            const wave = Math.sin(elapsed * 11 + c.phase + leg.userData.idx * 1.4) * 0.28;
+            leg.rotation.z = wave * leg.userData.side;
+            leg.rotation.y = wave * 0.45;
+          });
+        } else {
+          c.segments.forEach((seg, idx) => {
+            seg.rotation.y = Math.sin(elapsed * 5.2 + c.phase - idx * 0.8) * 0.32;
+          });
+        }
       }
     }
 
