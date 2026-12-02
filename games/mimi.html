@@ -1,0 +1,3401 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ミミちゃんのふしぎ帰り道ストーリー 3D</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg-cream: #FFF9F5;
+    --pink: #FF6B9D;
+    --pink-dark: #E64980;
+    --pink-soft: #FFE5EE;
+    --yellow: #FFB703;
+    --yellow-soft: #FFF4D2;
+    --mint: #2EC4B6;
+    --mint-soft: #E0F8F5;
+    --red: #E63946;
+    --red-soft: #FDE7E9;
+    --navy: #2B2D42;
+    --muted: #6C7086;
+    --border: #F0E4DC;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #181A28;
+    font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+    color: var(--navy);
+    touch-action: manipulation;
+  }
+
+  ruby rt {
+    font-size: 0.58em;
+    color: #5C6078;
+    font-weight: 600;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    height: 100dvh;
+    margin: 0 auto;
+    background: #222538;
+    overflow: hidden;
+    box-shadow: 0 0 36px rgba(0, 0, 0, 0.5);
+  }
+
+  #world3d {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+  }
+
+  #world3d canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  .damage-flash {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    background: radial-gradient(circle, transparent 45%, rgba(230, 57, 70, 0.58) 100%);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .damage-flash.show { opacity: 1; }
+
+  .float-pop {
+    position: absolute;
+    top: 26%;
+    left: 50%;
+    transform: translate(-50%, 0) scale(0.8);
+    z-index: 12;
+    pointer-events: none;
+    font-size: 24px;
+    font-weight: 900;
+    color: #FFE66D;
+    text-shadow: 0 3px 0 #C92A2A, 0 6px 14px rgba(0,0,0,0.45);
+    opacity: 0;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+    white-space: nowrap;
+  }
+  .float-pop.show {
+    opacity: 1;
+    transform: translate(-50%, -44px) scale(1.12);
+  }
+
+  .area-banner {
+    position: absolute;
+    top: 66px;
+    left: 14px;
+    right: 14px;
+    z-index: 14;
+    background: linear-gradient(90deg, rgba(255, 107, 157, 0.96), rgba(255, 183, 3, 0.96));
+    color: #FFFFFF;
+    padding: 9px 14px;
+    border-radius: 16px;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 900;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.28);
+    transform: translateY(-20px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .area-banner.show { opacity: 1; transform: translateY(0); }
+
+  /* HUD Layer */
+  .hud-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .hud-layer.show { display: flex; }
+
+  .top-bar {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 2px solid rgba(240, 228, 220, 0.9);
+  }
+
+  .progress-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .area-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--navy);
+  }
+
+  .area-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .step-count {
+    flex-shrink: 0;
+    color: var(--pink-dark);
+    font-weight: 900;
+  }
+
+  .prog-track {
+    position: relative;
+    height: 9px;
+    background: #F3E6DF;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .prog-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #FF6B9D, #FFB703);
+    border-radius: 999px;
+    transition: width 0.4s ease;
+  }
+
+  .hearts {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .heart {
+    display: inline-block;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  .heart.lost {
+    opacity: 0.22;
+    transform: scale(0.75);
+    filter: grayscale(1);
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    background: #FFF9F5;
+    color: var(--navy);
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+
+  .stage-pills {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 8px 10px 0;
+    pointer-events: none;
+  }
+
+  .score-pill, .combo-pill {
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--navy);
+    font-size: 12px;
+    font-weight: 900;
+    padding: 4px 10px;
+    border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  }
+
+  .combo-pill {
+    background: linear-gradient(90deg, #FFB703, #FF8800);
+    color: #FFFFFF;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .combo-pill.show { opacity: 1; transform: scale(1); }
+
+  .quiz-drawer {
+    pointer-events: auto;
+    background: linear-gradient(180deg, rgba(255, 249, 245, 0.94), rgba(255, 249, 245, 0.99));
+    backdrop-filter: blur(10px);
+    border-top: 3px solid rgba(255, 107, 157, 0.45);
+    border-radius: 22px 22px 0 0;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 60%;
+    overflow-y: auto;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.22);
+    transition: transform 0.35s ease, opacity 0.3s ease;
+  }
+  .quiz-drawer.hidden-cutscene {
+    transform: translateY(110%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .quiz-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+  }
+
+  .subject-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .happen-text {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #7A4B3A;
+    background: #FFF0E6;
+    padding: 4px 9px;
+    border-radius: 10px;
+    flex: 1 1 auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .question-card {
+    background: #FFFFFF;
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 9px 12px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    font-weight: 800;
+    color: var(--navy);
+  }
+
+  .hint-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hint-btn {
+    border: 2px solid #F2B705;
+    background: var(--yellow-soft);
+    color: #6B4700;
+    border-radius: 11px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .hint-btn:disabled { opacity: 0.6; cursor: default; }
+
+  .hint-box {
+    display: none;
+    background: #FFFBEB;
+    border: 2px dashed #F2B705;
+    border-radius: 11px;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #5C3D00;
+    font-weight: 700;
+  }
+  .hint-box.show { display: block; }
+
+  .choices {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .choice-btn {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 11px;
+    border-radius: 13px;
+    border: 2px solid #E5D9D2;
+    background: #FFFFFF;
+    color: var(--navy);
+    font-size: 14px;
+    font-weight: 800;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #E5D9D2;
+    transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .choice-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+
+  .choice-num {
+    width: 23px;
+    height: 23px;
+    border-radius: 7px;
+    background: var(--pink-soft);
+    color: var(--pink-dark);
+    font-size: 12px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .choice-btn.correct {
+    background: var(--mint-soft);
+    border-color: var(--mint);
+    color: #0E5A52;
+    box-shadow: 0 2px 0 var(--mint);
+  }
+  .choice-btn.correct .choice-num { background: var(--mint); color: #FFFFFF; }
+
+  .choice-btn.wrong {
+    background: var(--red-soft);
+    border-color: var(--red);
+    color: #7D1720;
+    box-shadow: 0 2px 0 var(--red);
+  }
+  .choice-btn.wrong .choice-num { background: var(--red); color: #FFFFFF; }
+
+  .feedback-box {
+    display: none;
+    border-radius: 14px;
+    padding: 10px 12px;
+    border: 2px solid transparent;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .feedback-box.show { display: flex; }
+  .feedback-box.ok { background: var(--mint-soft); border-color: var(--mint); }
+  .feedback-box.ng { background: var(--red-soft); border-color: var(--red); }
+
+  .feedback-title { font-size: 15px; font-weight: 900; }
+  .feedback-box.ok .feedback-title { color: #0E6B62; }
+  .feedback-box.ng .feedback-title { color: #B51E2A; }
+
+  .exp-card {
+    background: rgba(255, 255, 255, 0.92);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  .exp-label {
+    display: inline-block;
+    background: #FFB703;
+    color: #2B2D42;
+    font-size: 10.5px;
+    font-weight: 900;
+    padding: 1px 7px;
+    border-radius: 999px;
+    margin-bottom: 3px;
+  }
+
+  .primary-btn {
+    width: 100%;
+    min-height: 46px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #FF7CA8, #FF4D88);
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #C92A63;
+    transition: transform 0.1s ease;
+    padding: 10px 14px;
+  }
+  .primary-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #C92A63; }
+
+  .secondary-btn {
+    width: 100%;
+    min-height: 42px;
+    border: 2px solid #E5D9D2;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.95);
+    color: var(--navy);
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 8px 12px;
+  }
+  .secondary-btn:active { transform: scale(0.98); }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+  }
+  .btn-row > button { flex: 1 1 0; }
+
+  .term-box {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .term-label {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #6B564E;
+    text-align: center;
+  }
+  .term-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .count-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .sweet-section-title {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: var(--pink-dark);
+    background: var(--pink-soft);
+    padding: 4px 8px;
+    border-radius: 8px;
+    margin-top: 4px;
+  }
+  .term-btn {
+    min-height: 38px;
+    border: 2px solid #E5D9D2;
+    border-radius: 11px;
+    background: #FFFFFF;
+    color: var(--navy);
+    font-size: 12.5px;
+    font-weight: 900;
+    cursor: pointer;
+    padding: 4px 2px;
+    transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .term-btn:active { transform: scale(0.95); }
+  .term-btn.active {
+    background: var(--pink-soft);
+    border-color: var(--pink);
+    color: var(--pink-dark);
+    box-shadow: 0 2px 0 rgba(255, 107, 157, 0.35);
+  }
+
+  /* Overlay Screens */
+  .overlay-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px 14px 16px;
+    pointer-events: none;
+  }
+  .overlay-screen.show { display: flex; }
+
+  .overlay-top {
+    pointer-events: auto;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(8px);
+    border-radius: 18px;
+    padding: 10px 14px;
+    border: 2px solid rgba(255, 255, 255, 0.96);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+  }
+
+  .overlay-bottom {
+    pointer-events: auto;
+    background: rgba(255, 249, 245, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 22px;
+    padding: 13px;
+    border: 2px solid rgba(255, 255, 255, 0.96);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .title-badge {
+    display: inline-block;
+    background: var(--yellow-soft);
+    color: #8A5A00;
+    border: 2px solid #F2B705;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 900;
+    margin-bottom: 4px;
+  }
+
+  .game-title {
+    margin: 0;
+    font-size: 21px;
+    line-height: 1.26;
+    font-weight: 900;
+    color: var(--pink-dark);
+  }
+
+  .game-subtitle {
+    margin: 3px 0 0;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #5F4B43;
+  }
+
+  /* Story / Milestone / Ending Dialogue */
+  .story-speaker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--pink);
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 4px 12px;
+    border-radius: 999px;
+    align-self: flex-start;
+  }
+
+  .story-text {
+    font-size: 14.5px;
+    line-height: 1.58;
+    font-weight: 800;
+    color: var(--navy);
+    min-height: 64px;
+  }
+
+  .story-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .story-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #DFCFC7;
+    transition: background 0.2s, transform 0.2s;
+  }
+  .story-dot.active { background: var(--pink); transform: scale(1.25); }
+
+  .milestone-reward {
+    background: var(--yellow-soft);
+    border: 2px solid #F2B705;
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 900;
+    color: #7A4F00;
+    text-align: center;
+  }
+
+  /* Dress-Up & Sweets Collection UI */
+  .tab-bar {
+    display: flex;
+    gap: 6px;
+    background: #F3E6DF;
+    padding: 4px;
+    border-radius: 12px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    border: none;
+    border-radius: 9px;
+    padding: 7px 6px;
+    font-size: 12.5px;
+    font-weight: 900;
+    background: transparent;
+    color: #6B564E;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: #FFFFFF;
+    color: var(--pink-dark);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+
+  .dress-scroll {
+    max-height: 225px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding-right: 2px;
+  }
+
+  .dress-cat-title {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #7A5448;
+    margin-bottom: 4px;
+  }
+
+  .item-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .item-card {
+    border: 2px solid #E5D9D2;
+    background: #FFFFFF;
+    border-radius: 12px;
+    padding: 6px 4px;
+    text-align: center;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--navy);
+  }
+  .item-card.selected {
+    border-color: var(--pink);
+    background: var(--pink-soft);
+    color: var(--pink-dark);
+  }
+  .item-card.locked {
+    opacity: 0.55;
+    background: #F4EFEA;
+    cursor: default;
+  }
+  .item-swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+  }
+
+  .sweet-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .sweet-card {
+    background: #FFFFFF;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 7px 3px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .sweet-card.locked { opacity: 0.4; filter: grayscale(1); }
+  .sweet-emoji { font-size: 22px; display: block; margin-bottom: 2px; }
+
+  /* Result stats & review */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+
+  .stat-box {
+    background: #FFFFFF;
+    border: 2px solid var(--border);
+    border-radius: 13px;
+    padding: 7px 5px;
+    text-align: center;
+  }
+  .stat-label { font-size: 10.5px; color: var(--muted); font-weight: 800; }
+  .stat-val { font-size: 16.5px; font-weight: 900; color: var(--pink-dark); margin-top: 1px; }
+
+  .rank-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 15px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #FFB703, #FF8800);
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 900;
+    margin-bottom: 3px;
+  }
+
+  .hug-caption {
+    font-size: 13px;
+    font-weight: 800;
+    color: #9D2454;
+    text-align: center;
+    background: #FFF0F5;
+    border: 2px solid #FFC2D9;
+    border-radius: 12px;
+    padding: 7px 10px;
+    line-height: 1.45;
+  }
+
+  .review-list {
+    background: #FFFFFF;
+    border: 2px solid var(--border);
+    border-radius: 13px;
+    padding: 9px 11px;
+    text-align: left;
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .review-item {
+    border-bottom: 1px dashed var(--border);
+    padding-bottom: 6px;
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .review-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .review-ans { color: #0E6B62; font-weight: 900; }
+
+  .ambulance-banner {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 24px;
+    z-index: 16;
+    background: rgba(230, 57, 70, 0.95);
+    color: #FFFFFF;
+    border-radius: 16px;
+    padding: 13px 14px;
+    font-size: 14.5px;
+    font-weight: 900;
+    text-align: center;
+    display: none;
+    box-shadow: 0 8px 24px rgba(230, 57, 70, 0.45);
+    border: 2px solid #FFFFFF;
+  }
+  .ambulance-banner.show { display: block; }
+
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(27, 29, 44, 0.62);
+    z-index: 30;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.show { display: flex; }
+
+  .modal-card {
+    width: 100%;
+    max-width: 330px;
+    background: #FFFFFF;
+    border-radius: 20px;
+    padding: 20px 16px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.3);
+  }
+  .modal-card h2 { margin: 0 0 4px; font-size: 19px; color: var(--navy); }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Full-Screen 3D World -->
+  <div id="world3d"></div>
+  <div class="damage-flash" id="damageFlash"></div>
+  <div class="float-pop" id="floatPop">+150!</div>
+  <div class="area-banner" id="areaBanner">✨ エリア2：にぎやか しょうてんがい に とうちゃく！</div>
+
+  <!-- PLAYING HUD -->
+  <div class="hud-layer" id="hudLayer">
+    <div>
+      <header class="top-bar">
+        <div class="progress-wrap">
+          <div class="area-row">
+            <span class="area-name" id="areaName">エリア1：がっこうの まえ</span>
+            <span class="step-count" id="stepCount">1 / 20ぽ</span>
+          </div>
+          <div class="prog-track">
+            <div class="prog-fill" id="progFill"></div>
+          </div>
+        </div>
+        <div class="hearts" id="heartsWrap" aria-label="たいりょく">
+          <span class="heart">❤️</span>
+          <span class="heart">❤️</span>
+          <span class="heart">❤️</span>
+        </div>
+        <button class="icon-btn" id="muteBtn" title="おとのオンオフ" aria-label="おとのオンオフ">🔊</button>
+        <button class="icon-btn" id="pauseBtn" title="いちじていし" aria-label="いちじていし">⏸</button>
+      </header>
+      <div class="stage-pills">
+        <div class="score-pill" id="scorePill">スコア 0</div>
+        <div class="combo-pill" id="comboPill">✨ 2れんぞく！</div>
+      </div>
+    </div>
+
+    <main class="quiz-drawer" id="quizDrawer">
+      <div class="quiz-meta">
+        <span class="subject-badge" id="subjectBadge">国語</span>
+        <span class="happen-text" id="happenText">水たまりが じゃまをしているよ！</span>
+      </div>
+      <div class="question-card" id="questionText">もんだいを よみこみちゅう...</div>
+      <div class="hint-row">
+        <button class="hint-btn" id="hintBtn">🔍 おたすけヒントを見る</button>
+      </div>
+      <div class="hint-box" id="hintBox"></div>
+      <div class="choices" id="choicesWrap"></div>
+      <div class="feedback-box" id="feedbackBox">
+        <div class="feedback-title" id="feedbackTitle"></div>
+        <div class="exp-card">
+          <div class="exp-label">💡 かいせつ</div>
+          <div id="feedbackExp"></div>
+        </div>
+        <button class="primary-btn" id="nextBtn">つぎへ すすむ ▶</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- TITLE SCREEN -->
+  <section class="overlay-screen show" id="titleScreen">
+    <div class="overlay-top">
+      <div class="title-badge" id="titleStatsBadge">3D × 小学3年生 6教科 全200問</div>
+      <h1 class="game-title">ミミちゃんの<br>ふしぎ帰り道ストーリー</h1>
+      <p class="game-subtitle" id="titleSubtitle">〜おうちへ かえろう！〜</p>
+    </div>
+
+    <div class="overlay-bottom">
+      <div class="term-box">
+        <div class="term-label">📚 学期（がっき）を えらんでね</div>
+        <div class="term-grid" id="termGrid">
+          <button type="button" class="term-btn" data-term="1">1学期</button>
+          <button type="button" class="term-btn" data-term="2">2学期</button>
+          <button type="button" class="term-btn" data-term="3">3学期</button>
+          <button type="button" class="term-btn active" data-term="all">全学期</button>
+        </div>
+      </div>
+      <div class="term-box">
+        <div class="term-label">🍰 問題のかず（もらえるスイーツがちがうよ！）</div>
+        <div class="count-grid" id="countGrid">
+          <button type="button" class="term-btn" data-count="5">5問<br><span style="font-size:9.5px;">フルーツ</span></button>
+          <button type="button" class="term-btn" data-count="10">10問<br><span style="font-size:9.5px;">わがし</span></button>
+          <button type="button" class="term-btn active" data-count="20">20問<br><span style="font-size:9.5px;">ケーキ</span></button>
+        </div>
+      </div>
+      <button class="primary-btn" id="startBtn">🏠 ストーリーを はじめる！</button>
+      <div class="btn-row">
+        <button class="secondary-btn" id="openDressBtn">🎀 きせかえ・ずかん</button>
+        <button class="secondary-btn" id="titleMuteBtn">🔊 おと・こえ：オン</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DRESS-UP & SWEETS COLLECTION SCREEN (3D live rotating Usachan in center!) -->
+  <section class="overlay-screen" id="dressScreen">
+    <div class="overlay-top" style="padding:8px 12px;">
+      <div class="title-badge" style="margin:0;">🎀 ミミちゃんの きせかえ＆ごほうび</div>
+    </div>
+
+    <div class="overlay-bottom">
+      <div class="tab-bar">
+        <button class="tab-btn active" id="tabDress">🎀 きせかえ</button>
+        <button class="tab-btn" id="tabSweets">🍰 ごほうびずかん</button>
+      </div>
+
+      <div class="dress-scroll" id="dressPane"></div>
+      <div class="dress-scroll" id="sweetsPane" style="display:none;"></div>
+
+      <button class="primary-btn" id="closeDressBtn">🏠 タイトルへ もどる</button>
+    </div>
+  </section>
+
+  <!-- STORY INTRO SCREEN -->
+  <section class="overlay-screen" id="storyScreen">
+    <div class="overlay-top" style="padding:8px 12px;">
+      <div class="title-badge" style="margin:0;">📖 おはなしの はじまり</div>
+    </div>
+
+    <div class="overlay-bottom">
+      <div class="story-speaker" id="storySpeaker">🐰 ミミちゃん</div>
+      <div class="story-text" id="storyText"></div>
+      <div class="story-dots" id="storyDots">
+        <span class="story-dot active"></span>
+        <span class="story-dot"></span>
+        <span class="story-dot"></span>
+        <span class="story-dot"></span>
+      </div>
+      <div class="btn-row">
+        <button class="secondary-btn" id="storySkipBtn" style="flex:0 0 34%;">スキップ</button>
+        <button class="primary-btn" id="storyNextBtn" style="flex:1;">つぎへ ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5-QUESTION MILESTONE EVENT CUTSCENE -->
+  <section class="overlay-screen" id="milestoneScreen">
+    <div class="overlay-top">
+      <div class="rank-badge" id="msBadge">🎉 5問とっぱ イベント！</div>
+      <h2 class="game-title" style="font-size:19px;" id="msTitle">にぎやか しょうてんがいに とうちゃく！</h2>
+    </div>
+
+    <div class="overlay-bottom">
+      <div class="story-speaker" id="msSpeaker">✨ おまもりの ようせい</div>
+      <div class="story-text" id="msText" style="min-height:48px;"></div>
+      <div class="milestone-reward" id="msReward">🎁 とっぱボーナス ＋200点！</div>
+      <button class="primary-btn" id="msContinueBtn">つぎのエリアへ しゅっぱつ！ ▶</button>
+    </div>
+  </section>
+
+  <!-- ENDING CUTSCENE (3-ACT PAPA & MAMA HUG EVENT!) -->
+  <section class="overlay-screen" id="endingScreen">
+    <div class="overlay-top" style="padding:8px 12px;">
+      <div class="rank-badge" style="margin:0;" id="endingBadge">🏠 おうちに とうちゃく！</div>
+    </div>
+
+    <div class="overlay-bottom">
+      <div class="story-speaker" id="endingSpeaker">🐰 ミミちゃん</div>
+      <div class="story-text" id="endingText" style="min-height:54px;"></div>
+      <button class="primary-btn" id="endingNextBtn">つぎへ ▶</button>
+    </div>
+  </section>
+
+  <!-- AMBULANCE BANNER -->
+  <div class="ambulance-banner" id="ambulanceBanner">
+    🚑 ピーポーピーポー！ ミミちゃんが たおれちゃった！ 病院へ はこばれるよ…！
+  </div>
+
+  <!-- CLEAR RESULT SCREEN -->
+  <section class="overlay-screen" id="clearScreen">
+    <div class="overlay-top">
+      <div class="rank-badge" id="clearRank">🌟 Sランク！</div>
+      <h2 class="game-title" style="font-size:19px;">おかえり！ パパとママと ぎゅーっ💕</h2>
+    </div>
+
+    <div class="overlay-bottom">
+      <div class="hug-caption" id="clearRewardBox">
+        🍰 新しい ごほうびを ゲットしたよ！
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">スコア</div>
+          <div class="stat-val" id="clearScore">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">のこりハート</div>
+          <div class="stat-val" id="clearHearts">3/3</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">さいだいコンボ</div>
+          <div class="stat-val" id="clearCombo">0</div>
+        </div>
+      </div>
+      <button class="primary-btn" id="clearRetryBtn">🌟 もういちど あそぶ！</button>
+      <div class="btn-row">
+        <button class="secondary-btn" id="clearDressBtn">🎀 きせかえ・ずかん</button>
+        <button class="secondary-btn" id="clearTitleBtn">🏠 タイトルへ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAMEOVER (HOSPITAL) SCREEN -->
+  <section class="overlay-screen" id="gameoverScreen">
+    <div class="overlay-top">
+      <div class="title-badge" style="background:#FDE7E9;border-color:#E63946;color:#A61E2A;">🚑 びょういんに とうちゃく</div>
+      <h2 class="game-title" style="font-size:18px;color:#C92A2A;">きゅうきゅうしゃで びょういんへ…！</h2>
+    </div>
+
+    <div class="overlay-bottom">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">すすんだ歩数</div>
+          <div class="stat-val" id="goStep">0/20</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">スコア</div>
+          <div class="stat-val" id="goScore">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">さいだいコンボ</div>
+          <div class="stat-val" id="goCombo">0</div>
+        </div>
+      </div>
+      <div class="review-list" id="missedReviewList"></div>
+      <button class="primary-btn" id="goRetryBtn">💪 げんきになって もういちど！</button>
+      <button class="secondary-btn" id="goTitleBtn">タイトルへ もどる</button>
+    </div>
+  </section>
+
+  <!-- PAUSE MODAL -->
+  <div class="modal-backdrop" id="pauseModal">
+    <div class="modal-card">
+      <h2>いちじていし</h2>
+      <button class="primary-btn" id="resumeBtn">▶ つづける</button>
+      <button class="secondary-btn" id="restartFromPauseBtn">🔄 さいしょから やりなおす</button>
+      <button class="secondary-btn" id="titleFromPauseBtn">🏠 タイトルへ もどる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+   * 1. METADATA: SUBJECTS, AREAS, DRESS-UP, SWEETS, EVENTS
+   * ========================================================= */
+  const SUBJECTS = {
+    kokugo: { name: '国語', ruby: 'こくご', color: '#E63946', charm: '📖 ミニじしょのお守り' },
+    sansu:  { name: '算数', ruby: 'さんすう', color: '#3A86FF', charm: '📏 キラキラじょうぎのお守り' },
+    rika:   { name: '理科', ruby: 'りか', color: '#2A9D8F', charm: '🔍 虫めがねのお守り' },
+    shakai: { name: '社会', ruby: 'しゃかい', color: '#E76F51', charm: '🗺️ ミニ地図のお守り' },
+    eigo:   { name: '外国語', ruby: 'がいこくご', color: '#8338EC', charm: '🃏 ことばカードのお守り' },
+    dotoku: { name: '道とく', ruby: 'どうとく', color: '#F4A261', charm: '💛 ハートのメモのお守り' }
+  };
+
+  const AREAS = [
+    { name: 'エリア1：がっこうの まえ', skyTop: '#3BA3E8', skyMid: '#8AD4FA', skyBot: '#E8F7FF', fog: 0xC4EAFA, sun: 0xFFF4B8 },
+    { name: 'エリア2：にぎやか しょうてんがい', skyTop: '#E57A52', skyMid: '#FFAF7B', skyBot: '#FFE5BD', fog: 0xFFD5B0, sun: 0xFFD166 },
+    { name: 'エリア3：ふしぎな こうえん', skyTop: '#5B3A8C', skyMid: '#B85D90', skyBot: '#FF9E7D', fog: 0xC77EA6, sun: 0xFF7B6B },
+    { name: 'エリア4：ゆうやけの おか〜おうち', skyTop: '#162044', skyMid: '#37487C', skyBot: '#A85C7A', fog: 0x454670, sun: 0xFFF2B2 }
+  ];
+
+  const DRESS_HEAD = [
+    { id: 'rib_pink',   name: 'いちごリボン',   type: 'ribbon', color: 0xFF3377, hex: '#FF3377', icon: '🎀', req: () => true, reqText: 'はじめから' },
+    { id: 'rib_blue',   name: 'ほしぞらリボン', type: 'ribbon', color: 0x3A86FF, hex: '#3A86FF', icon: '🎀', req: () => true, reqText: 'はじめから' },
+    { id: 'rib_yellow', name: 'ひまわりリボン', type: 'ribbon', color: 0xFFB703, hex: '#FFB703', icon: '🎀', req: () => true, reqText: 'はじめから' },
+    { id: 'flower',     name: 'おはなピン',     type: 'flower', color: 0xFF85B3, hex: '#FF85B3', icon: '🌸', req: p => p.totalCorrect >= 5, reqText: '5問せいかい' },
+    { id: 'tiara',      name: 'ティアラ',       type: 'tiara',  color: 0xFFD166, hex: '#FFD166', icon: '👑', req: p => p.clears >= 1, reqText: '1回クリア' },
+    { id: 'star_pin',   name: 'スタークラウン', type: 'star',   color: 0xA855F7, hex: '#A855F7', icon: '🌟', req: p => p.totalCorrect >= 20, reqText: '20問せいかい' }
+  ];
+
+  const DRESS_OUTFIT = [
+    { id: 'dress_pink',   name: 'さくらピンク',   color: 0xFF7CA8, trim: 0xFFF5F8, hex: '#FF7CA8', req: () => true, reqText: 'はじめから' },
+    { id: 'dress_mint',   name: 'スカイミント',   color: 0x4CC9C0, trim: 0xFFFFFF, hex: '#4CC9C0', req: () => true, reqText: 'はじめから' },
+    { id: 'dress_purple', name: 'ラベンダー',     color: 0xA78BFA, trim: 0xFFF0FA, hex: '#A78BFA', req: () => true, reqText: 'はじめから' },
+    { id: 'dress_lemon',  name: 'レモンイエロー', color: 0xFFD166, trim: 0xFFFFFF, hex: '#FFD166', req: p => p.totalCorrect >= 10, reqText: '10問せいかい' },
+    { id: 'dress_berry',  name: 'ベリーレッド',   color: 0xE63946, trim: 0xFFE5EC, hex: '#E63946', req: p => p.clears >= 1, reqText: '1回クリア' },
+    { id: 'dress_royal',  name: 'ほしぞらドレス', color: 0x3A56B4, trim: 0xFFE66D, hex: '#3A56B4', req: p => p.clears >= 2 || p.totalCorrect >= 30, reqText: '2回クリア' }
+  ];
+
+  const DRESS_BAG = [
+    { id: 'bag_red',    name: 'ルビーレッド',   color: 0xE63946, hex: '#E63946', req: () => true, reqText: 'はじめから' },
+    { id: 'bag_pink',   name: 'パステルピンク', color: 0xFF8FB8, hex: '#FF8FB8', req: () => true, reqText: 'はじめから' },
+    { id: 'bag_sky',    name: 'アクアブルー',   color: 0x4EA8DE, hex: '#4EA8DE', req: () => true, reqText: 'はじめから' },
+    { id: 'bag_lav',    name: 'ラベンダー',     color: 0x9B5DE5, hex: '#9B5DE5', req: p => p.totalCorrect >= 5, reqText: '5問せいかい' },
+    { id: 'bag_camel',  name: 'キャメル',       color: 0xC68B59, hex: '#C68B59', req: p => p.clears >= 1, reqText: '1回クリア' }
+  ];
+
+  const SWEETS_BY_MODE = {
+    5: [
+      { id: 's5_1',  name: 'いちご',         emoji: '🍓' },
+      { id: 's5_2',  name: 'もも',           emoji: '🍑' },
+      { id: 's5_3',  name: 'ぶどう',         emoji: '🍇' },
+      { id: 's5_4',  name: 'メロン',         emoji: '🍈' },
+      { id: 's5_5',  name: 'さくらんぼ',     emoji: '🍒' },
+      { id: 's5_6',  name: 'りんご',         emoji: '🍎' },
+      { id: 's5_7',  name: 'みかん',         emoji: '🍊' },
+      { id: 's5_8',  name: 'すいか',         emoji: '🍉' },
+      { id: 's5_9',  name: 'ソフトクリーム', emoji: '🍦' },
+      { id: 's5_10', name: 'かきごおり',     emoji: '🍧' }
+    ],
+    10: [
+      { id: 's10_1',  name: '三色だんご',     emoji: '🍡' },
+      { id: 's10_2',  name: 'いちごだいふく', emoji: '⚪' },
+      { id: 's10_3',  name: 'どらやき',       emoji: '🥞' },
+      { id: 's10_4',  name: 'たいやき',       emoji: '🐟' },
+      { id: 's10_5',  name: 'まっちゃパフェ', emoji: '🍵' },
+      { id: 's10_6',  name: 'やきいも',       emoji: '🍠' },
+      { id: 's10_7',  name: 'せんべい',       emoji: '🍘' },
+      { id: 's10_8',  name: 'プリン',         emoji: '🍮' },
+      { id: 's10_9',  name: 'いちごドーナツ', emoji: '🍩' },
+      { id: 's10_10', name: 'ワッフル',       emoji: '🧇' }
+    ],
+    20: [
+      { id: 's20_1',  name: 'いちごショート', emoji: '🍰' },
+      { id: 's20_2',  name: 'チョコケーキ',   emoji: '🍫' },
+      { id: 's20_3',  name: 'カップケーキ',   emoji: '🧁' },
+      { id: 's20_4',  name: 'マカロン',       emoji: '🍬' },
+      { id: 's20_5',  name: 'フルーツパフェ', emoji: '🍨' },
+      { id: 's20_6',  name: 'パンケーキ',     emoji: '🍯' },
+      { id: 's20_7',  name: 'いちごクレープ', emoji: '🥐' },
+      { id: 's20_8',  name: 'アップルパイ',   emoji: '🥧' },
+      { id: 's20_9',  name: 'たんじょうケーキ', emoji: '🎂' },
+      { id: 's20_10', name: 'プリンセスケーキ', emoji: '👑' }
+    ]
+  };
+  const ALL_SWEETS = [...SWEETS_BY_MODE[5], ...SWEETS_BY_MODE[10], ...SWEETS_BY_MODE[20]];
+
+  function getStorySlides(totalSteps) {
+    return [
+      {
+        speaker: '🔔 がっこうの チャイム',
+        text: 'キーンコーンカーンコーン♪<br>小学3年生の <strong>ミミちゃん</strong>は、きょうの じゅぎょうが 終わって ランドセルを せおいました。',
+        voice: 'きょうの じゅぎょうが おわったよ！'
+      },
+      {
+        speaker: '🐰 ミミちゃん',
+        text: `「パパと ママが 待つ おうちへ かえろう！ ……あれれ！？ かえりみちに ふしぎな ピンチが <strong>${totalSteps}こ</strong>も まちうけているよ！」`,
+        voice: `あれれ？ かえりみちに ピンチが ${totalSteps}こも あるよ！`
+      },
+      {
+        speaker: '✨ おまもりの ようせい',
+        text: `「<strong>国語・算数・理科・社会・外国語・道とく</strong>の クイズを ${totalSteps}問とけば おうちに 帰れるよ！ まよったら ヒントを つかってね！」`,
+        voice: 'クイズを といて、おうちに かえろうね！'
+      },
+      {
+        speaker: '🚑 きをつけて！',
+        text: '「<strong>3回 まちがえる</strong>と 道で たおれて <strong>きゅうきゅう車で 病院</strong>へ はこばれちゃうよ！ さあ、パパと ママの もとへ しゅっぱつ！」',
+        voice: '3かい まちがえないように、がんばって しゅっぱつだー！'
+      }
+    ];
+  }
+
+  const MILESTONE_EVENTS = {
+    3: {
+      badge: '🎉 3問とっぱ プチイベント！',
+      title: 'おうちが もうすぐ 見えてきたよ！',
+      speaker: '🐰 ミミちゃん',
+      text: '「わーい！ 3つの ピンチを のりこえたよ！ あと 2問で パパと ママの いる おうちだー！」',
+      voice: 'わーい！ あと 2もんで おうちだよ！',
+      bonus: 150
+    },
+    5: {
+      badge: '🎉 5問とっぱ イベント！',
+      title: 'にぎやか しょうてんがいに とうちゃく！',
+      speaker: '🧁 ケーキ屋さんの おばさん',
+      text: '「ミミちゃん、5つの ピンチを のりこえたのね！ すごいわ！ あたたかい 夕方の しょうてんがいで ひとやすみしてね！」',
+      voice: 'やったあ！ 5もん とっぱしたよ！',
+      bonus: 200
+    },
+    10: {
+      badge: '🌟 はんぶん！ 10問とっぱ！',
+      title: 'ふしぎな こうえんに とうちゃく！',
+      speaker: '✨ こうえんの ホタルたち',
+      text: '「もう はんぶん きたよ！ キラキラ光る こうえんの ようせいが、ミミちゃんを おうえんしているよ！」',
+      voice: 'すごい！ もう はんぶん きたよ！',
+      bonus: 300
+    },
+    15: {
+      badge: '🌇 ラストスパート！ 15問とっぱ！',
+      title: 'ゆうやけの おかから おうちが見えた！',
+      speaker: '🐰 ミミちゃん',
+      text: '「あっ！ あそこに パパと ママの いる おうちの あかりが 見えるよ！ あと 5問、ぜったいに 帰るぞー！！」',
+      voice: 'あっ！ おうちの あかりが みえたよ！ あと5もん がんばるぞー！',
+      bonus: 400
+    }
+  };
+
+  function getEndingActs(totalSteps) {
+    return [
+      {
+        badge: '🏠 おうちに とうちゃく！（1/3）',
+        speaker: '🐰 ミミちゃん',
+        text: `「ただいまー！！ パパ、ママ！ ${totalSteps}この ピンチを ぜんぶ のりこえて かえってきたよー！！」`,
+        voice: 'ただいまー！ パパ、ママ！ かえってきたよー！',
+        btn: 'パパと ママの もとへ！ ▶'
+      },
+      {
+        badge: '💕 パパと ママの ぎゅーっ！（2/3）',
+        speaker: '👨‍👩‍👧 パパうさぎ ＆ ママうさぎ',
+        text: '「おかえり、ミミちゃん！！ よく ひとりで がんばったね！ ぎゅーーーっ！！」<br>パパと ママが あったかく だきしめてくれたよ！',
+        voice: 'おかえり、ミミちゃん！ ぎゅーっ！ よく がんばったね！',
+        btn: 'みんなで おいわい！ ▶'
+      },
+      {
+        badge: '🎂 おうちで ごほうびタイム！（3/3）',
+        speaker: '🍰 ママうさぎ',
+        text: '「がんばった ミミちゃんに とくべつな ごほうびを よういしておいたよ！ みんなで いっしょに たべようね♪」',
+        voice: 'わーい！ ごほうびスイーツだあ！ ありがとう！',
+        btn: 'けっかを 見る！ ▶'
+      }
+    ];
+  }
+
+  /* =========================================================
+   * 2. PERSISTENT PROFILE (localStorage wrapped in try/catch)
+   * ========================================================= */
+  const STORAGE_KEY = 'mimi_kaerimichi_3d_v3';
+  const defaultProfile = () => ({
+    head: 'rib_pink',
+    outfit: 'dress_pink',
+    bag: 'bag_red',
+    clears: 0,
+    totalCorrect: 0,
+    bestScore: 0,
+    sweets: []
+  });
+
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultProfile();
+      return Object.assign(defaultProfile(), JSON.parse(raw));
+    } catch (e) {
+      return defaultProfile();
+    }
+  }
+
+  function saveProfile(p) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    } catch (e) { /* sandbox-safe fallback */ }
+  }
+
+  let profile = loadProfile();
+
+  /* =========================================================
+   * 3. FULL 100-QUESTION DATABASE (GRADE 3 TRICKY TOPICS)
+   *    国語18 / 算数18 / 理科17 / 社会17 / 外国語15 / 道とく15
+   * ========================================================= */
+  const QUESTION_BANK = [{"id": 1, "term": 1, "s": "kokugo", "ht": "puddle", "hp": "大きな水たまりに かんばんが おちてるよ！", "q": "「うんどうかいを おこなう」の 正しい おくりがなは どれ？", "c": ["行う", "行なう", "行おう", "行かう"], "a": 0, "hint": "「行」という漢字に、さいごの1文字だけ つけるのが ルールだよ！", "exp": "「行う（おこなう）」は「行」のあとに「う」だけを つけます。"}, {"id": 2, "term": 1, "s": "kokugo", "ht": "cat", "hp": "ねこのメモが 風にとばされたよ！", "q": "「白い ねこが、にわで ねています。」の 主語（しゅご）は どれ？", "c": ["白い", "ねこが", "にわで", "ねています"], "a": 1, "hint": "「だれが・なにが」にあたる ことばが 主語だよ！", "exp": "「だれが・なにが」にあたる「ねこが」が 主語です。"}, {"id": 3, "term": 1, "s": "kokugo", "ht": "wind", "hp": "つよい風で 文がバラバラになったよ！", "q": "「きのう こうえんで 友だちと 遊んだ。」の じゅつ語は どれ？", "c": ["きのう", "こうえんで", "友だちと", "遊んだ"], "a": 3, "hint": "「どうする・どんなだ」にあたる、文のさいごの ことばだよ！", "exp": "「どうした」をあらわす「遊んだ」が じゅつ語です。"}, {"id": 4, "term": 1, "s": "kokugo", "ht": "apple", "hp": "ころがるリンゴを つかまえよう！", "q": "「あまい りんごを 食べた。」で、「りんごを」を くわしくしている ことばは？", "c": ["あまい", "りんごを", "食べた", "ない"], "a": 0, "hint": "「どんな りんご？」と きいたときの 答えになるよ！", "exp": "「あまい」が「りんごを」を くわしくしている ことばです。"}, {"id": 5, "term": 1, "s": "kokugo", "ht": "puddle", "hp": "みずたまりに 漢字が うかんでるよ！", "q": "「海・池・泳」に 同じように ついている 部しゅの 名まえは？", "c": ["きへん", "さんずい", "ごんべん", "てへん"], "a": 1, "hint": "左がわの左がわの3つの点は、水にかんけいする 部しゅだよ！", "exp": "左がわの3つの点は「さんずい」といい、水にかんけいする漢字に つきます。"}, {"id": 6, "term": 1, "s": "kokugo", "ht": "sign", "hp": "木のカンバンが 通せんぼしてるよ！", "q": "「村・林・板」に 同じように ついている 部しゅの 名まえは？", "c": ["きへん", "くさかんむり", "たけかんむり", "いとへん"], "a": 0, "hint": "左がわに「木」が ついているね！", "exp": "左がわの「木」は「きへん」といい、木にかんけいする漢字に つきます。"}, {"id": 7, "term": 1, "s": "kokugo", "ht": "sign", "hp": "ことばの じしょが ひらいたよ！", "q": "国語じてんで「きつね」「きりん」「きのこ」を ひくと、いちばん 先に 出てくるのは？", "c": ["きつね", "きりん", "きのこ", "どれも同じ"], "a": 0, "hint": "2文字目の「つ・り・の」を 五十音じゅん（あいうえお）で くらべよう！", "exp": "2文字目は「つ→の→り」のじゅんなので、「きつね」が いちばん先です。"}, {"id": 8, "term": 1, "s": "kokugo", "ht": "crow", "hp": "カラスが 漢字カードを もってるよ！", "q": "「話・語・記」に 同じように ついている 部しゅの 名まえは？", "c": ["てへん", "ごんべん", "にんべん", "いしへん"], "a": 1, "hint": "左がわに「言（ことば）」の 形が ついているよ！", "exp": "左がわの「言」は「ごんべん」といい、ことばにかんけいする漢字に つきます。"}, {"id": 9, "term": 1, "s": "kokugo", "ht": "sign", "hp": "あいさつボードが 立ちはだかるよ！", "q": "「こんにちは」の さいごの1文字として 正しいのは どれ？", "c": ["わ", "は", "あ", "を"], "a": 1, "hint": "「今日は（きょうは）よい天気ですね」の みじかい形なんだよ！", "exp": "「こんにちは」「こんばんは」は、どちらも さいごは「は」と 書きます。"}, {"id": 10, "term": 1, "s": "kokugo", "ht": "gate", "hp": "しゅくだいノートが とんでるよ！", "q": "「おちていた ノートを ひろう」の「ひろう」の漢字は どれ？", "c": ["持う", "拾う", "指う", "打う"], "a": 1, "hint": "「てへん」に「合」と 書くよ！", "exp": "「拾う（ひろう）」は てへんに「合」と 書きます。"}, {"id": 11, "term": 1, "s": "kokugo", "ht": "wind", "hp": "かぜで しゅっせきぼが めくれたよ！", "q": "「はな」「はなび」「はなし」を 国語じてんで ひくとき、いちばん 先に 出るのは？", "c": ["はな", "はなび", "はなし", "ぜんぶ同じ"], "a": 0, "hint": "文字のかずが みじかい ことばが 先に 出てくるよ！", "exp": "同じ文字から はじまるときは、みじかい「はな」が 先に 出ます。"}, {"id": 12, "term": 1, "s": "kokugo", "ht": "puddle", "hp": "あめの日の みちしるべだよ！", "q": "「あめが ふる」の ように、ものの ようすを あらわす ことばで、つぎのうち「うごき」を あらわすのは？", "c": ["あかい", "走る", "しずかだ", "りんご"], "a": 1, "hint": "「〜する」の ように うごく ことばを えらぼう！", "exp": "「走る」は うごきを あらわす ことば（どうし）です。"}, {"id": 13, "term": 2, "s": "kokugo", "ht": "sign", "hp": "みちあんないの 文字が かすれてるよ！", "q": "「なつの 天気が あつい」の「あつい」に 合う 漢字は どれ？", "c": ["暑い", "明い", "赤い", "青い"], "a": 0, "hint": "お日さまの「日」が 上に ついている 漢字だよ！", "exp": "なつの 天気の あつさには「暑い」を 使います。"}, {"id": 14, "term": 2, "s": "kokugo", "ht": "sign", "hp": "黒板の文字が とびだしてきたよ！", "q": "「とけいで タイムを はかる」の「はかる」は どの漢字？", "c": ["計る", "図る", "作る", "見る"], "a": 0, "hint": "「時計（とけい）」にも 使われている 漢字だよ！", "exp": "時間や 数を はかるときは「計る」を 使います。"}, {"id": 15, "term": 2, "s": "kokugo", "ht": "crow", "hp": "カラスが ローマ字の紙を もっていったよ！", "q": "「かっぱ」を ローマ字で 正しく 書いたものは どれ？", "c": ["kapa", "kappa", "katupa", "kapppa"], "a": 1, "hint": "小さい「っ」は、つぎの音の さいしょの文字を 2回 かさねるよ！", "exp": "小さい「っ」は つぎの「p」を 2回 かさねて「kappa」と 書きます。"}, {"id": 16, "term": 2, "s": "kokugo", "ht": "cat", "hp": "まよいネコが なにか 話しかけてるよ！", "q": "「さくら」を ローマ字で 正しく 書いたものは どれ？", "c": ["sakula", "sakura", "sacura", "sakuraa"], "a": 1, "hint": "日本語の「らりるれろ」は、「L」じゃなくて「R」を 使うよ！", "exp": "ローマ字の「ら行」は R を 使って「ra・ri・ru・re・ro」と 書きます。"}, {"id": 17, "term": 2, "s": "kokugo", "ht": "wind", "hp": "くも行きが あやしくなってきたよ！", "q": "「雨が ふってきた。（　）かさを 持って行こう。」（　）に 入る ことばは？", "c": ["しかし", "だから", "たとえば", "けれども"], "a": 1, "hint": "まえのことが わけになって、つぎの こうどうを するよ！", "exp": "前の文が わけに なるときは「だから」を 使います。"}, {"id": 18, "term": 2, "s": "kokugo", "ht": "ghost", "hp": "かげおばけが クイズを出してきたよ！", "q": "「たくさん れんしゅうした。（　）しあいには 負けてしまった。」（　）に 入るのは？", "c": ["だから", "そして", "しかし", "つまり"], "a": 2, "hint": "おもっていたことと 反たいの けっかに なったときに 使うよ！", "exp": "前の文と 反たいのことが つづくときは「しかし」を 使います。"}, {"id": 19, "term": 2, "s": "kokugo", "ht": "sign", "hp": "ローマ字の かんばんが 光ってるよ！", "q": "「とんぼ」を ローマ字で 正しく 書いたものは どれ？", "c": ["tobo", "tonbo", "tonnbo", "tonbu"], "a": 1, "hint": "「ん」は「n」で 書くよ！（bやpの前は m になることもあるよ）", "exp": "「とんぼ」は「tonbo」と 書きます。"}, {"id": 20, "term": 2, "s": "kokugo", "ht": "apple", "hp": "くだもの屋さんの メモだよ！", "q": "「りんご、みかん、（　）バナナが すきです。」（　）に 入る ことばは？", "c": ["しかし", "そして", "だから", "なぜなら"], "a": 1, "hint": "すきなものを ならべて つなぐ ことばだよ！", "exp": "同じなかまを ならべて つなぐときは「そして」を 使います。"}, {"id": 21, "term": 2, "s": "kokugo", "ht": "puddle", "hp": "みずたまりの 漢字パズル！", "q": "「テストの 答えを うつす」の「うつす」の漢字は どれ？", "c": ["写す", "送す", "運す", "通す"], "a": 0, "hint": "「写真（しゃしん）」にも 使われている 漢字だよ！", "exp": "書きうつすときは「写す」と 書きます。"}, {"id": 22, "term": 2, "s": "kokugo", "ht": "gate", "hp": "ふしぎな 門のなぞなぞ！", "q": "「あさ（　）おきて はを みがく。」の「おきる」の漢字は どれ？", "c": ["走る", "起きる", "行く", "来る"], "a": 1, "hint": "「走」に「おのれ（右がわ）」を あわせた 漢字だよ！", "exp": "ねどこから おきるときは「起きる」と 書きます。"}, {"id": 23, "term": 2, "s": "kokugo", "ht": "crow", "hp": "カラスが ことばを かくしたよ！", "q": "「早い」と「速い」の 使いわけ。「でんしゃが はやい」は どっち？", "c": ["早い", "速い", "どちらもダメ", "長い"], "a": 1, "hint": "スピードが はやいときは しんにょうの ついた 漢字だよ！", "exp": "スピードには「速い」、時間には「早い」を 使います。"}, {"id": 24, "term": 2, "s": "kokugo", "ht": "sign", "hp": "おてがみの ポストがあるよ！", "q": "「プリントを みんなに くばる」の「くばる」の漢字は どれ？", "c": ["配る", "記る", "起る", "酒る"], "a": 0, "hint": "「はいたつ」の「配」という 漢字だよ！", "exp": "「くばる」は「配る」と 書きます。"}, {"id": 25, "term": 3, "s": "kokugo", "ht": "gate", "hp": "ふしぎな門に 漢字のかぎがかかってるよ！", "q": "漢字の「区（く）」の かく数は いくつ？", "c": ["3かく", "4かく", "5かく", "6かく"], "a": 1, "hint": "さいごの「∟」は 1かくで つづけて 書くよ！", "exp": "「区」は「一・ノ・点・∟」の 4かくです。"}, {"id": 26, "term": 3, "s": "kokugo", "ht": "crow", "hp": "木の上のカラスが 鳴いているよ！", "q": "ことわざ「さるも 木から 落ちる」の 正しい 意味は どれ？", "c": ["さるは 木のぼりが へただ", "じょうずな人でも しっぱいすることがある", "高いところは あぶない", "木の実を とるのは 大へんだ"], "a": 1, "hint": "木登りが とくいな さるでも、うっかり 落ちることが あるんだね。", "exp": "どんな めい人でも、ときには しっぱいすることが あるという 意味です。"}, {"id": 27, "term": 3, "s": "kokugo", "ht": "ghost", "hp": "うわさずきのおばけが 出てきたよ！", "q": "「耳が いたい」という ことばの 意味は どれ？", "c": ["本当に 耳の病気に なった", "音楽の音が 大きすぎる", "自分の わるいところを 言われて つらい", "いい話を 聞いて うれしい"], "a": 2, "hint": "「宿題を わすれたでしょ？」と 言われて ドキッとする 気もちだよ。", "exp": "自分の わるいところを 言われて、聞くのが つらい気もちを あらわします。"}, {"id": 28, "term": 3, "s": "kokugo", "ht": "cat", "hp": "ねこが なぞなぞを 出したよ！", "q": "ことわざ「いぬも 歩けば ぼうに あたる」の 意味に ちかいのは？", "c": ["外に出ると いつも けがをする", "なにか やってみると 思いがけない いいことに 出会うことがある", "いぬは 歩くのが すきだ", "ぼうを 持って 歩こう"], "a": 1, "hint": "じっとしていないで 行動すると、ラッキーなことが あるかも！という意味だよ。", "exp": "なにか 行動してみると、思いがけない こううんに 出会うことが あるという意味です。"}, {"id": 29, "term": 3, "s": "kokugo", "ht": "sign", "hp": "漢字の かく数クイズだ！", "q": "漢字の「医（い）」の 書きじゅんで、いちばん さいごに 書くのは どれ？", "c": ["いちばん上の よこ線", "中の「矢」", "さいごの「∟」", "まんなかの たて線"], "a": 2, "hint": "「区」と同じように、中の「矢」を 書いてから「∟」で つつむよ！", "exp": "「医」は 上のよこ線→中の「矢」→さいごの「∟」の じゅんで 書きます。"}, {"id": 30, "term": 3, "s": "kokugo", "ht": "wind", "hp": "夕方の風が ふいてきたよ！", "q": "「手が かかる」という ことばの 意味は どれ？", "c": ["手が とても 長い", "せわや じゅんびが 大へんだ", "手ぶくろを はめる", "てつだって もらう"], "a": 1, "hint": "「このりょうりは 手がかかるね」のように 使うよ！", "exp": "「手がかかる」は、せわや じゅんびに たくさんの時間や くろうが いることです。"}, {"id": 31, "term": 3, "s": "kokugo", "ht": "apple", "hp": "おいしい おやつの時間だよ！", "q": "「ほっぺたが 落ちる」という ことばの 意味は どれ？", "c": ["ほっぺたが いたい", "とても おいしい", "かなしくて ないている", "ねむたい"], "a": 1, "hint": "ケーキや フルーツを 食べたときに 使うよ！", "exp": "「ほっぺたが 落ちる」は、とても おいしいことを あらわします。"}, {"id": 32, "term": 3, "s": "kokugo", "ht": "sign", "hp": "おわかれ会の お知らせだよ！", "q": "「友だちと 力を あわせて がんばる」の「あわせる」の 漢字は どれ？", "c": ["会わせる", "合わせる", "集わせる", "交わせる"], "a": 1, "hint": "「合計（ごうけい）」の「合」を 使うよ！", "exp": "力を ひとつにするときは「合わせる」と 書きます。"}, {"id": 33, "term": 3, "s": "kokugo", "ht": "puddle", "hp": "みずたまりの 反たいことば！", "q": "「きらい」の 反たいの 意味のことばは「すき」。では「安全（あんぜん）」の 反たいは？", "c": ["安心", "きけん", "元気", "しずか"], "a": 1, "hint": "あぶないことを 漢字2文字で なんというかな？", "exp": "「安全」の 反たいは「きけん」です。"}, {"id": 34, "term": 3, "s": "kokugo", "ht": "gate", "hp": "おうち前の 漢字ゲート！", "q": "「学校を やすむ」の「やすむ」は「休む」。では「しごとを おわる」の「おわる」は？", "c": ["終る", "終わる", "終える", "終わるる"], "a": 1, "hint": "「終」のあとに「わる」を つけるよ！", "exp": "「終わる（おわる）」は「終」のあとに「わる」を つけます。"}, {"id": 35, "term": 3, "s": "kokugo", "ht": "crow", "hp": "カラスの なぞなぞ！", "q": "「あたまを ひねる」という ことばの 意味は どれ？", "c": ["たいそうを する", "いっしょうけんめい 考える", "かぜを ひく", "おこる"], "a": 1, "hint": "むずかしい問題を とくときに やる ようすだよ！", "exp": "「あたまを ひねる」は、いろいろ くふうして 深く考えることです。"}, {"id": 36, "term": 3, "s": "kokugo", "ht": "sign", "hp": "さいごの 国語かんばんだよ！", "q": "「ほんとうの ことを 話す」の「ほんとう」を 正しく 漢字で 書くと？", "c": ["本当", "本東", "本答", "本等"], "a": 0, "hint": "「あたる」という 漢字を 使うよ！", "exp": "「ほんとう」は「本当」と 書きます。"}, {"id": 37, "term": 1, "s": "sansu", "ht": "sign", "hp": "お買い物のおつり計算で ピンチ！", "q": "ひき算「500 − 264」の 正しい 答えは どれ？", "c": ["246", "236", "336", "244"], "a": 1, "hint": "十のくらいが 0 だから、百のくらいから くり下げよう！490と10に 分けるとラクだよ。", "exp": "500−264＝236。一のくらいも 十のくらいも くり下がる計算は ちゅうい！"}, {"id": 38, "term": 1, "s": "sansu", "ht": "gate", "hp": "あんしょうばんごうの ドアがしまってるよ！", "q": "ひき算「403 − 158」の 正しい 答えは どれ？", "c": ["245", "255", "345", "235"], "a": 0, "hint": "13−8＝5、十のくらいは 9−5＝4、百のくらいは 3−1＝2 だよ！", "exp": "403−158＝245。十のくらいが 0 のときは、9 に なるのを おぼえておこう。"}, {"id": 39, "term": 1, "s": "sansu", "ht": "apple", "hp": "おかしを まとめて買う計算だよ！", "q": "「12 × 5」を 分けて 計算するとき、正しい 式は どれ？", "c": ["10×5 ＋ 2×5", "10×2 ＋ 5×5", "10＋5 × 2", "12×2 ＋ 12×2"], "a": 0, "hint": "12 を「10」と「2」に 分けて、それぞれに 5 を かけよう！", "exp": "12を 10と2に 分けると、10×5＝50、2×5＝10、合わせて 60になります。"}, {"id": 40, "term": 1, "s": "sansu", "ht": "gate", "hp": "時計台のカネが 鳴りそうだよ！", "q": "9時40分の 35分後は 何時何分？", "c": ["9時75分", "10時15分", "10時25分", "10時05分"], "a": 1, "hint": "9時40分から 20分で 10時に なるね。のこりの 15分を たそう！", "exp": "40分＋35分＝75分＝1時間15分。よって「10時15分」です。"}, {"id": 41, "term": 1, "s": "sansu", "ht": "ghost", "hp": "時間のまほうに かけられそう！", "q": "2時15分の 30分前は 何時何分？", "c": ["1時45分", "1時55分", "1時85分", "1時35分"], "a": 0, "hint": "まず 15分もどすと 2時ちょうど。そこから あと15分もどそう！", "exp": "2時ちょうどから 15分前なので「1時45分」になります。"}, {"id": 42, "term": 1, "s": "sansu", "ht": "sign", "hp": "おうちまでの ながさひょうしきだよ！", "q": "「1km 50m」は ぜんぶで 何m？", "c": ["150m", "1050m", "1500m", "1005m"], "a": 1, "hint": "1km ＝ 1000m だよ！百のくらいは 0 に なるね。", "exp": "1km＝1000m なので、1000＋50＝1050m です。150mと まちがえやすいよ！"}, {"id": 43, "term": 1, "s": "sansu", "ht": "apple", "hp": "いちごを みんなで 分けるよ！", "q": "いちごが 24こ あります。6人に 同じ数ずつ 分けると、1人 何こ？", "c": ["3こ", "4こ", "5こ", "6こ"], "a": 1, "hint": "24 ÷ 6 を 計算しよう！ 6のだんの 九九を 思い出してね。", "exp": "6×4＝24 なので、24÷6＝4こ です。"}, {"id": 44, "term": 1, "s": "sansu", "ht": "crow", "hp": "カラスが 0 のわり算を出してきた！", "q": "「0 ÷ 5」の 答えは いくつ？", "c": ["5", "1", "0", "50"], "a": 2, "hint": "0こ（なにもない）を 5人で 分けても、1人ぶんは 0こだよ！", "exp": "0を どんな数で わっても、答えは いつも「0」です。"}, {"id": 45, "term": 1, "s": "sansu", "ht": "sign", "hp": "たし算の ひっ算チャレンジ！", "q": "たし算「368 ＋ 275」の 正しい 答えは どれ？", "c": ["533", "633", "643", "543"], "a": 2, "hint": "8＋5＝13、十のくらいに 1 くり上がって 6＋7＋1＝14、百のくらいにも 1 くり上がるよ！", "exp": "368＋275＝643。2回 くり上がる たし算だよ！"}, {"id": 46, "term": 1, "s": "sansu", "ht": "puddle", "hp": "ストップウォッチの 秒（びょう）クイズ！", "q": "「2分 15秒」は ぜんぶで 何秒？", "c": ["75秒", "115秒", "135秒", "215秒"], "a": 2, "hint": "1分 ＝ 60秒 だから、2分 ＝ 120秒 だよ！", "exp": "120秒＋15秒＝135秒 です。"}, {"id": 47, "term": 1, "s": "sansu", "ht": "wind", "hp": "かけ算の きまりを 思い出そう！", "q": "「7 × 8」の 答えは、「7 × 7」の 答えより いくつ 大きい？", "c": ["1", "7", "8", "14"], "a": 1, "hint": "7のだんは、かける数が 1 ふえると 答えが 7 ずつ ふえるよ！", "exp": "7×7＝49、7×8＝56。56−49＝7 大きくなります。"}, {"id": 48, "term": 1, "s": "sansu", "ht": "cat", "hp": "ねこが 長さを はかってるよ！", "q": "「3km 400m」から「1km 600m」を ひくと、のこりは いくら？", "c": ["1km 800m", "2km 200m", "2km 800m", "1km 200m"], "a": 0, "hint": "400mから 600mは ひけないから、3kmから 1km（1000m）を くり下げよう！", "exp": "3400m−1600m＝1800m＝1km 800m です。"}, {"id": 49, "term": 2, "s": "sansu", "ht": "apple", "hp": "リンゴを みんなで分けることになったよ！", "q": "わり算「23 ÷ 4」の 正しい 答えは どれ？", "c": ["4 あまり 7", "5 あまり 3", "5 あまり 2", "6 あまり 1"], "a": 1, "hint": "「あまり」は、わる数（4）より 小さくなるまで わろう！", "exp": "4×5＝20 で 23−20＝3。あまりは わる数4より 小さいので「5あまり3」です。"}, {"id": 50, "term": 2, "s": "sansu", "ht": "apple", "hp": "ケーキ屋さんの はこづめを てつだうよ！", "q": "ケーキが 22こ あります。1箱に 4こずつ 入れると、ぜんぶ 入れるには 箱は いくつ いる？", "c": ["5箱", "6箱", "7箱", "4箱"], "a": 1, "hint": "22 ÷ 4 ＝ 5 あまり 2。あまった 2このケーキも 箱に 入れないとね！", "exp": "5箱だと 2こあまるので、もう1箱たして「6箱」いります。"}, {"id": 51, "term": 2, "s": "sansu", "ht": "wind", "hp": "リボンが 風にからまっちゃった！", "q": "30mのリボンから、4mのリボンを 切り取ります。4mのリボンは 何本とれる？", "c": ["6本", "7本", "8本", "9本"], "a": 1, "hint": "30 ÷ 4 ＝ 7 あまり 2。あまりの 2mで 4mのリボンは 作れるかな？", "exp": "あまりの2mでは 4mのリボンは 作れないので、答えは「7本」です。"}, {"id": 52, "term": 2, "s": "sansu", "ht": "crow", "hp": "カラスが ひっ算テストを出してきたよ！", "q": "かけ算「38 × 4」の 正しい 答えは どれ？", "c": ["122", "142", "152", "162"], "a": 2, "hint": "8×4＝32 の「3」を 十のくらいに くり上げるのを わすれずに！", "exp": "30×4＝120、8×4＝32。合わせて 152です。"}, {"id": 53, "term": 2, "s": "sansu", "ht": "apple", "hp": "はかりに のせた荷物が 重いよ！", "q": "「2kg 80g」は ぜんぶで 何g？", "c": ["280g", "2800g", "2080g", "2008g"], "a": 2, "hint": "1kg ＝ 1000g だから、2kg ＝ 2000g だよ！", "exp": "2kg＝2000g なので、2000＋80＝2080g です。"}, {"id": 54, "term": 2, "s": "sansu", "ht": "apple", "hp": "まんまるボールが 転がってきたよ！", "q": "半けいが 6cm の円の、直けいは 何cm？", "c": ["3cm", "6cm", "12cm", "18cm"], "a": 2, "hint": "直けいは、半けいの ちょうど 2倍の 長さだよ！", "exp": "直けい＝半けい×2 なので、6×2＝12cm です。"}, {"id": 55, "term": 2, "s": "sansu", "ht": "sign", "hp": "大きな数の かんばんだよ！", "q": "「1万」は、「1000」を いくつ 集めた 数？", "c": ["5こ", "10こ", "100こ", "1000こ"], "a": 1, "hint": "1000が 10こ 集まると 10000（1万）になるよ！", "exp": "1000を 10こ 集めると 10000（1万）です。"}, {"id": 56, "term": 2, "s": "sansu", "ht": "gate", "hp": "かけ算の ゲートだよ！", "q": "かけ算「205 × 4」の 正しい 答えは どれ？", "c": ["800", "820", "8020", "840"], "a": 1, "hint": "5×4＝20。十のくらいは 0×4＝0 だから、くり上がった 2 を そのまま書くよ！", "exp": "200×4＝800、5×4＝20。合わせて 820 です。"}, {"id": 57, "term": 2, "s": "sansu", "ht": "puddle", "hp": "円の まんなかを 見つけよう！", "q": "直けいが 14cm の円の、半けいは 何cm？", "c": ["7cm", "14cm", "28cm", "6cm"], "a": 0, "hint": "半けいは 直けいの ちょうど 半分だよ！ 14 ÷ 2 を しよう。", "exp": "14÷2＝7cm が 半けいです。"}, {"id": 58, "term": 2, "s": "sansu", "ht": "sign", "hp": "重さの たんいクイズ！", "q": "「1t（トン）」は 何kg？", "c": ["10kg", "100kg", "1000kg", "10000kg"], "a": 2, "hint": "1kg＝1000g と 同じように、1t＝1000kg だよ！", "exp": "1t（トン）は 1000kg です。ぞうや トラックの 重さに 使います。"}, {"id": 59, "term": 2, "s": "sansu", "ht": "cat", "hp": "ねこの おかいもの計算！", "q": "1こ 130円の パンを 3こ 買って、500円 だしました。おつりは 何円？", "c": ["110円", "120円", "210円", "390円"], "a": 0, "hint": "まず 130×3＝390円。つぎに 500−390 を 計算しよう！", "exp": "130×3＝390円。500−390＝110円が おつりです。"}, {"id": 60, "term": 2, "s": "sansu", "ht": "wind", "hp": "ボール（球）の ふしぎ！", "q": "ボール（球）を どこから 見ても、見える 形は どれ？", "c": ["三角", "しかく", "円（まる）", "ほし形"], "a": 2, "hint": "ボールは どの向きから 見ても まんまるに 見えるね！", "exp": "球（きゅう）は どこから 見ても 円に 見えます。"}, {"id": 61, "term": 3, "s": "sansu", "ht": "sign", "hp": "大きな数の かんばんが出てきたよ！", "q": "かけ算「24 × 30」の 正しい 答えは どれ？", "c": ["72", "620", "720", "740"], "a": 2, "hint": "まず 24 × 3 を 計算して、さいごに 0 を 1こ つけよう！", "exp": "24×3＝72 なので、10倍して「720」になります。0のつけわすれに ちゅうい！"}, {"id": 62, "term": 3, "s": "sansu", "ht": "puddle", "hp": "小数のとび石を わたろう！", "q": "「0.1」を 13こ 集めた数は どれ？", "c": ["0.13", "1.3", "13", "1.03"], "a": 1, "hint": "0.1 が 10こ 集まると「1」になるよ！あと 3こ分たすと…？", "exp": "0.1が 10こで 1、のこりの 3こで 0.3 なので「1.3」です。"}, {"id": 63, "term": 3, "s": "sansu", "ht": "puddle", "hp": "小数の橋が ぐらぐらしてるよ！", "q": "小数のたし算「0.7 ＋ 0.5」の 正しい 答えは どれ？", "c": ["0.12", "1.2", "1.02", "12"], "a": 1, "hint": "0.1 が 7こ と 5こ で、合わせて 12こ分だよ！", "exp": "0.1が 12こ 集まるので「1.2」です。「0.12」に しないよう ちゅうい！"}, {"id": 64, "term": 3, "s": "sansu", "ht": "wind", "hp": "テープを ぴったり切ろう！", "q": "1mのテープを 同じ長さに 5つに 分けた 3つ分の 長さは？", "c": ["3/5 m", "5/3 m", "1/5 m", "3/8 m"], "a": 0, "hint": "「いくつに 分けたか」が 下（分母）、「そのいくつ分か」が 上（分子）だよ！", "exp": "5つに 分けた 3つ分なので「3/5 m（5分の3メートル）」です。"}, {"id": 65, "term": 3, "s": "sansu", "ht": "gate", "hp": "分数のカギを あけよう！", "q": "分数のたし算「2/7 ＋ 3/7」の 正しい 答えは どれ？", "c": ["5/14", "5/7", "6/7", "6/14"], "a": 1, "hint": "分母（下の数）は 足さずに そのまま！分子（上の数）だけ 足そう。", "exp": "1/7が 2こと 3こで 5こになるので「5/7」です。分母は 足しません！"}, {"id": 66, "term": 3, "s": "sansu", "ht": "sign", "hp": "三角形の ひょうしきがあるよ！", "q": "3つの へんの長さが ぜんぶ同じ 三角形を 何という？", "c": ["二等へん三角形", "正三角形", "直角三角形", "まる三角形"], "a": 1, "hint": "2つの へんが 同じなのが 二等へん三角形、3つぜんぶ 同じなのが…？", "exp": "3つの へんの長さが すべて 同じ三角形を「正三角形」といいます。"}, {"id": 67, "term": 3, "s": "sansu", "ht": "puddle", "hp": "小数の ひき算チャレンジ！", "q": "小数のひき算「1 − 0.4」の 正しい 答えは どれ？", "c": ["0.4", "0.6", "0.96", "1.4"], "a": 1, "hint": "1 は「0.1 が 10こ」だよ！ 10 − 4 ＝ 6 だから…？", "exp": "1.0 − 0.4 ＝ 0.6 です。"}, {"id": 68, "term": 3, "s": "sansu", "ht": "gate", "hp": "分数の 1 を 考えよう！", "q": "「1 − 2/5」の 正しい 答えは どれ？", "c": ["1/5", "2/5", "3/5", "4/5"], "a": 2, "hint": "1 は「5/5（5分の5）」と同じだよ！ 5/5 − 2/5 を 計算しよう。", "exp": "1＝5/5 なので、5/5 − 2/5 ＝ 3/5 です。"}, {"id": 69, "term": 3, "s": "sansu", "ht": "apple", "hp": "2けた×2けたの 計算だよ！", "q": "かけ算「12 × 13」の 正しい 答えは どれ？", "c": ["146", "156", "166", "136"], "a": 1, "hint": "12×10＝120 と、12×3＝36 を 合わせてみよう！", "exp": "120＋36＝156 です。"}, {"id": 70, "term": 3, "s": "sansu", "ht": "sign", "hp": "□を 使った 式だよ！", "q": "「□ ＋ 18 ＝ 45」の □に 入る 数は どれ？", "c": ["27", "37", "63", "23"], "a": 0, "hint": "45 − 18 を 計算すると □が わかるよ！", "exp": "45−18＝27。27＋18＝45 で ぴったり合うね！"}, {"id": 71, "term": 3, "s": "sansu", "ht": "crow", "hp": "角（かく）の大きさクイズ！", "q": "正三角形の 3つの 角の大きさは、どうなっている？", "c": ["ぜんぶ ちがう", "ぜんぶ 同じ大きさ", "1つだけ 直角", "2つだけ 同じ"], "a": 1, "hint": "3つの へんが ぜんぶ 同じ長さだから、角も ぜんぶ 同じだよ！", "exp": "正三角形は 3つの へんも 3つの 角も すべて 同じです。"}, {"id": 72, "term": 3, "s": "sansu", "ht": "wind", "hp": "小数の 大きさくらべ！", "q": "「0.9」「1.2」「0.08」「1」の中で、いちばん 小さい 数は どれ？", "c": ["0.9", "1.2", "0.08", "1"], "a": 2, "hint": "一のくらい→十分の一のくらい の じゅんで くらべよう！", "exp": "0.08は 0.1よりも 小さいので、いちばん 小さい数です。"}, {"id": 73, "term": 1, "s": "rika", "ht": "bug", "hp": "草むらから 虫がとびだしてきたよ！", "q": "こん虫の あしは、どこから 何本 はえている？", "c": ["頭から 6本", "むねから 6本", "はらから 6本", "むねから 8本"], "a": 1, "hint": "こん虫の体は「頭・むね・はら」の3つ。まんなかから はえているよ！", "exp": "こん虫のあしは「むね」から 6本はえています。"}, {"id": 74, "term": 1, "s": "rika", "ht": "bug", "hp": "虫さんクイズで 道をあけてもらおう！", "q": "つぎのうち、こん虫では <strong>ない</strong> 生き物は どれ？", "c": ["カブトムシ", "モンシロチョウ", "クモ", "アリ"], "a": 2, "hint": "あしの数が 8本ある 生き物が 1つだけ まざっているよ！", "exp": "クモは あしが8本あり、体も 2つに 分かれているので こん虫ではありません。"}, {"id": 75, "term": 1, "s": "rika", "ht": "bug", "hp": "チョウチョが ふわっととんできたよ！", "q": "モンシロチョウの 育ち方の 正しい じゅんばんは どれ？", "c": ["たまご→さなぎ→よう虫→せい虫", "たまご→よう虫→さなぎ→せい虫", "よう虫→たまご→さなぎ→せい虫", "たまご→よう虫→せい虫"], "a": 1, "hint": "たまごから 生まれた あおむし（よう虫）が、じっと うごかなくなって さなぎになるよ！", "exp": "モンシロチョウは「たまご→よう虫→さなぎ→せい虫」の じゅんで 育ちます。"}, {"id": 76, "term": 1, "s": "rika", "ht": "bug", "hp": "バッタが ぴょんと道をふさいだよ！", "q": "つぎのうち、育つとちゅうで「さなぎ」に <strong>ならない</strong> こん虫は どれ？", "c": ["モンシロチョウ", "カブトムシ", "テントウムシ", "バッタ"], "a": 3, "hint": "子どものころから 親と よくにた 形を している虫だよ！", "exp": "バッタや トンボ、カマキリは「さなぎ」に ならずに せい虫になります。"}, {"id": 77, "term": 1, "s": "rika", "ht": "wind", "hp": "花だんに 小さなめが出てるよ！", "q": "たねから さいしょに 出てくる 2まいの葉のことを 何という？", "c": ["本葉（ほんば）", "子葉（しよう）", "親葉（おやば）", "花びら"], "a": 1, "hint": "「ふたば」とも よばれる、子どもの 葉っぱだよ！", "exp": "さいしょに 出る葉を「子葉（しよう）」、そのあとに 出る葉を「本葉」といいます。"}, {"id": 78, "term": 1, "s": "rika", "ht": "puddle", "hp": "ホウセンカが 元気がないみたい！", "q": "植物の「根・くき・葉」のうち、土から 水を すい上げるのは？", "c": ["根", "くき", "葉", "花"], "a": 0, "hint": "土の中に のびていて、体を ささえる やくめも あるよ！", "exp": "「根」は 土から水や ようぶんを すい上げ、体を ささえる はたらきがあります。"}, {"id": 79, "term": 1, "s": "rika", "ht": "bug", "hp": "キャベツの葉っぱを 見てみよう！", "q": "モンシロチョウが たまごを うみつけやすい 植物は どれ？", "c": ["ヒマワリ", "キャベツ", "ホウセンカ", "アサガオ"], "a": 1, "hint": "あおむしの 大すきな 葉っぱだよ！", "exp": "モンシロチョウは キャベツや だいこんなど、アブラナの なかまの 葉に たまごを うみます。"}, {"id": 80, "term": 1, "s": "rika", "ht": "wind", "hp": "ゴムの力で 車を 走らせよう！", "q": "ゴムの力で 走る車。車を より 遠くまで 走らせるには どうする？", "c": ["ゴムを すこしだけ のばす", "ゴムを たくさん のばす", "ゴムを はずす", "車を 重くする"], "a": 1, "hint": "ゴムを ぐーっと たくさん のばすほど、もどる力が 強くなるよ！", "exp": "ゴムを たくさん のばすほど、ものを 動かす はたらきは 大きくなります。"}, {"id": 81, "term": 1, "s": "rika", "ht": "wind", "hp": "かざ車が 回ってるよ！", "q": "風の力で 走る車。強い風を あてると、車の 進む きょりは どうなる？", "c": ["みじかくなる", "長くなる", "かわらない", "うしろに 進む"], "a": 1, "hint": "風が 強いほど、車を おす力も 強くなるよ！", "exp": "風が 強いほど、ものを 動かす はたらきは 大きくなり、遠くまで 進みます。"}, {"id": 82, "term": 1, "s": "rika", "ht": "sign", "hp": "虫めがねの 安全ルール！", "q": "虫めがねを 使うとき、ぜったいに してはいけない ことは どれ？", "c": ["葉っぱを 見る", "太陽を 見る", "石を 見る", "ありを 見る"], "a": 1, "hint": "強い光が 目に入ると、目を いためて とても きけんだよ！", "exp": "虫めがねで 太陽を 見ると 目を 大きく いためるので ぜったい ダメです。"}, {"id": 83, "term": 1, "s": "rika", "ht": "bug", "hp": "ダンゴムシが 丸くなったよ！", "q": "ダンゴムシは こん虫かな？", "c": ["こん虫である", "こん虫ではない（あしが 14本ある）", "植物である", "さかなの なかま"], "a": 1, "hint": "こん虫の あしは 6本だけだよ！ ダンゴムシの あしは もっと たくさん あるね。", "exp": "ダンゴムシは あしが14本あるため、こん虫では ありません。"}, {"id": 84, "term": 1, "s": "rika", "ht": "apple", "hp": "ホウセンカの 実が はじけたよ！", "q": "ヒマワリや ホウセンカは、花が さいた あと どうなる？", "c": ["そのまま 消える", "実が できて 中に たねが できる", "もう1回 子葉が 出る", "石になる"], "a": 1, "hint": "つぎの年に また そだつための「たね」が できるよ！", "exp": "花が 終わったあと、実が できて 中に たねが できます。"}, {"id": 85, "term": 2, "s": "rika", "ht": "ghost", "hp": "なが〜い かげが ゆれているよ！", "q": "太陽が 東の空にあるとき、もののかげは どちらの 向きに できる？", "c": ["東", "西", "南", "北"], "a": 1, "hint": "かげは いつも 太陽と 反たいのがわに できるよ！", "exp": "かげは 太陽の 反たいがわに できるので、太陽が 東にあるときは 西に できます。"}, {"id": 86, "term": 2, "s": "rika", "ht": "ghost", "hp": "夕方のかげが のびてきたよ！", "q": "朝・昼・夕方のうち、ぼうのかげが いちばん 短くなるのは いつ？", "c": ["朝", "昼ごろ", "夕方", "いつも同じ"], "a": 1, "hint": "太陽が いちばん 高いところに あるとき、かげは 短くなるよ！", "exp": "昼ごろは 太陽が いちばん 高くなるため、かげは もっとも 短くなります。"}, {"id": 87, "term": 2, "s": "rika", "ht": "sign", "hp": "キラキラした かがみが 光ってるよ！", "q": "かがみで はね返した 日光を 1まいより 3まい かさねて あてると、あたたかさは どうなる？", "c": ["かわらない", "もっと あたたかくなる", "つめたくなる", "光が消える"], "a": 1, "hint": "たくさんの光が 集まるほど、明るく あたたかくなるよ！", "exp": "はね返した 日光を かさねると、明るさも あたたかさも ふえます。"}, {"id": 88, "term": 2, "s": "rika", "ht": "sign", "hp": "虫めがねで じっけんコーナーだ！", "q": "虫めがねで 日光を集めるとき、いちばん あつくなるのは 光の丸が どうなったとき？", "c": ["いちばん 大きくなったとき", "いちばん 小さくなったとき", "ぼやけたとき", "いつでも同じ"], "a": 1, "hint": "光が 1点に ギュッと 集まったときが いちばん 強いよ！", "exp": "光の丸が いちばん 小さく 明るくなったときに 温度が いちばん 高くなります。"}, {"id": 89, "term": 2, "s": "rika", "ht": "wind", "hp": "どこからか きれいな音が聞こえるよ！", "q": "たいこや トライアングルから 音が出ているとき、物は どうなっている？", "c": ["あたたかくなっている", "小さく ふるえている", "重くなっている", "光っている"], "a": 1, "hint": "音が 鳴っているたいこに、ビーズを のせると ぴょんぴょん はねるよ！", "exp": "音が出ているとき、物は ふるえています。ふるえが 止まると 音も 止まります。"}, {"id": 90, "term": 2, "s": "rika", "ht": "gate", "hp": "くらい道の 豆電球をつけよう！", "q": "つぎのうち、電気を <strong>通す</strong> ものは どれ？", "c": ["わりばし", "わゴム", "アルミホイル", "プラスチックの じょうぎ"], "a": 2, "hint": "鉄や アルミニウムなどの「きんぞく」が 電気を 通すよ！", "exp": "アルミホイルは きんぞく（アルミニウム）なので 電気を 通します。"}, {"id": 91, "term": 2, "s": "rika", "ht": "sign", "hp": "日なたと 日かげの 温度くらべ！", "q": "晴れた日の 昼、日なたの じめんと 日かげの じめんでは、温度が 高いのは？", "c": ["日なたの じめん", "日かげの じめん", "どちらも 同じ", "日かげの方が ずっと高い"], "a": 0, "hint": "日光が じかに あたる方が あたたまるよ！", "exp": "日光が あたる 日なたの じめんの方が 温度は 高くなります。"}, {"id": 92, "term": 2, "s": "rika", "ht": "wind", "hp": "糸電話で お話ししよう！", "q": "糸電話で 声が よく きこえるのは、糸が どうなっているとき？", "c": ["ピンと はっているとき", "たるんでいるとき", "切れているとき", "水に ぬれているとき"], "a": 0, "hint": "声の ふるえが 糸を つたわって いくよ！", "exp": "糸を ピンと はると、ふるえが よく つたわって 声が きこえます。"}, {"id": 93, "term": 2, "s": "rika", "ht": "ghost", "hp": "太陽の うごきを 見てみよう！", "q": "太陽は 1日のあいだに、どの方角から のぼって どの方角へ しずむ？", "c": ["西から のぼって 東へ しずむ", "東から のぼって 西へ しずむ", "北から のぼって 南へ しずむ", "南から のぼって 北へ しずむ"], "a": 1, "hint": "朝は 東の空、昼は 南の空、夕方は 西の空に いくよ！", "exp": "太陽は 東からのぼり、南の空を通って 西へ しずみます。"}, {"id": 94, "term": 2, "s": "rika", "ht": "wind", "hp": "たいこの 音の大きさクイズ！", "q": "たいこを 強く たたいて 大きな音を 出すと、たいこの ふるえ方は どうなる？", "c": ["小さくなる", "大きくなる", "かわらない", "止まる"], "a": 1, "hint": "音が 大きいほど、ものの ふるえも 大きくなるよ！", "exp": "大きな音を 出すと、ものの ふるえ方は 大きくなります。"}, {"id": 95, "term": 2, "s": "rika", "ht": "gate", "hp": "豆電球の つなぎ方！", "q": "かん電池と 豆電球を どう線で つなぐとき、明かりが つくのは どれ？", "c": ["＋きょくだけに つなぐ", "−きょくだけに つなぐ", "＋きょくと −きょくを 1つの わ に なるように つなぐ", "どう線を 1本だけ つなぐ"], "a": 2, "hint": "電気の通り道が ぐるっと 1つの わ（かいろ）に なるように つなごう！", "exp": "＋きょくから −きょくまで 1つの わ に つなぐと 電気が 通って 明かりが つきます。"}, {"id": 96, "term": 3, "s": "rika", "ht": "gate", "hp": "空きかんの 明かりが つかないよ！？", "q": "ペンキが ぬってある 空きかんに どう線をつけても 電気がつかない。どうすればつく？", "c": ["水に ぬらす", "紙やすりで ペンキを けずる", "ひやす", "あきらめる"], "a": 1, "hint": "ペンキは 電気を 通さないよ！中の きんぞくを 出してあげよう。", "exp": "ペンキや サビは 電気を 通さないため、けずって きんぞくを出すと 電気が通ります。"}, {"id": 97, "term": 3, "s": "rika", "ht": "magnet", "hp": "おおきな じしゃくが 道をふさいでるよ！", "q": "つぎのうち、じしゃくに <strong>つく</strong> ものは どれ？", "c": ["1円玉（アルミ）", "10円玉（どう）", "鉄のクリップ", "ガラスのビー玉"], "a": 2, "hint": "きんぞくでも アルミや どうは つかないよ！「鉄」だけが じしゃくにつくんだ。", "exp": "じしゃくにつくのは「鉄」で できたものだけです。アルミや どうは つきません。"}, {"id": 98, "term": 3, "s": "rika", "ht": "magnet", "hp": "じしゃくパワーで とびらを あけよう！", "q": "じしゃくの「Nきょく」と「Nきょく」を 近づけると どうなる？", "c": ["引き合う", "しりぞけ合う", "くっついて はなれない", "なにも おきない"], "a": 1, "hint": "同じきょくどうしは 反ぱつして、ちがうきょくどうし（NとS）が 引き合うよ！", "exp": "同じきょくどうし（NとN、SとS）は しりぞけ合い、ちがうきょくどうしは 引き合います。"}, {"id": 99, "term": 3, "s": "rika", "ht": "magnet", "hp": "ねんどざいくが 落ちてるよ！", "q": "ねんどを まるめたり、ぺったんこに のばしたりして 形をかえると、重さは どうなる？", "c": ["重くなる", "軽くなる", "かわらない", "0gになる"], "a": 2, "hint": "ねんどの りょうは ふえたり へったり していないよ！", "exp": "形をかえたり 小さく分けたりしても、ものの重さは かわりません。"}, {"id": 100, "term": 3, "s": "rika", "ht": "apple", "hp": "同じ大きさの 玉が 2つあるよ！", "q": "同じ大きさの「鉄の玉」と「木の玉」では、重さは どうなる？", "c": ["どちらも 同じ重さ", "鉄の玉のほうが 重い", "木の玉のほうが 重い", "くらべられない"], "a": 1, "hint": "ものの しゅるいが ちがうと、同じ大きさでも 重さが ちがうよ！", "exp": "同じ大きさでも、ものの しゅるいによって 重さは ちがいます（鉄のほうが 重い）。"}, {"id": 101, "term": 3, "s": "rika", "ht": "magnet", "hp": "じしゃくの つよさクイズ！", "q": "ぼうじしゃくで、鉄のクリップが いちばん たくさん つく場所は どこ？", "c": ["まんなか", "りょうはし（Nきょく・Sきょく）", "どこでも 同じ", "つかない"], "a": 1, "hint": "Nきょくと Sきょくの はしっこが いちばん 引きつける力が 強いよ！", "exp": "ぼうじしゃくは りょうはし（きょく）がいちばん 強く 鉄を 引きつけます。"}, {"id": 102, "term": 3, "s": "rika", "ht": "magnet", "hp": "紙をはさんだ じしゃく！", "q": "じしゃくと 鉄のクリップの あいだに、うすい紙を 1まい はさむと どうなる？", "c": ["まったく つかなくなる", "紙を はさんでも 引きつけ合う", "紙が もえる", "鉄が 消える"], "a": 1, "hint": "じしゃくの力は、紙や したじきを とおして つたわるよ！", "exp": "じしゃくの力は 紙や プラスチックなどを はさんでも はたらきます。"}, {"id": 103, "term": 3, "s": "rika", "ht": "magnet", "hp": "水にうかべた ぼうじしゃく！", "q": "ぼうじしゃくを 発ぽうスチロールに のせて 水にうかべると、Nきょくは どちらを 向いて 止まる？", "c": ["東", "西", "南", "北"], "a": 3, "hint": "ほういじしんの 赤いはり（Nきょく）と 同じ方角だよ！", "exp": "Nきょくは いつも 北（North）、Sきょくは 南（South）を 向いて 止まります。"}, {"id": 104, "term": 3, "s": "rika", "ht": "apple", "hp": "しおと さとうの 重さくらべ！", "q": "同じ大きさの カップに すりきり1ぱいの「しお」と「さとう」。重さは 同じかな？", "c": ["どちらも 同じ", "しおのほうが 重い", "さとうのほうが 重い", "0gになる"], "a": 1, "hint": "同じ大きさでも しゅるいが ちがうと 重さが ちがうよ！", "exp": "同じ大きさでも、しおのほうが さとうより 重くなります。"}, {"id": 105, "term": 3, "s": "rika", "ht": "gate", "hp": "電気を通す 10円玉！", "q": "10円玉は じしゃくには つかないけれど、電気は 通すかな？", "c": ["電気も 通さない", "電気は 通す", "水に 入れると 通す", "夜だけ 通す"], "a": 1, "hint": "10円玉は「どう」という きんぞくだよ！ きんぞくは 電気を 通すんだ。", "exp": "アルミや どうは じしゃくには つきませんが、電気は 通します。"}, {"id": 106, "term": 3, "s": "rika", "ht": "magnet", "hp": "じしゃくに くっついた 鉄のくぎ！", "q": "じしゃくに くっつけた 鉄のくぎに、べつの 鉄のクリップを 近づけると どうなる？", "c": ["くぎが じしゃくのようになって クリップがつく", "なにも おきない", "くぎが おれる", "クリップが にげる"], "a": 0, "hint": "鉄は じしゃくに くっついていると、じしゃくの せいしつを もつよ！", "exp": "鉄は じしゃくにつくと じしゃくになり、ほかの鉄を 引きつけます。"}, {"id": 107, "term": 1, "s": "shakai", "ht": "sign", "hp": "分かれ道で ほういじしんを使うよ！", "q": "地図の上が「北」のとき、右がわは どの方角？", "c": ["南", "東", "西", "北西"], "a": 1, "hint": "上が北、下が南、右が東、左が西だよ！", "exp": "地図の上が北のとき、下が南、右が東、左が西になります。"}, {"id": 108, "term": 1, "s": "shakai", "ht": "sign", "hp": "地図記号の かんばんが出たよ！", "q": "地図記号の「〒」は、どんな たてものを あらわしている？", "c": ["しょうぼうしょ", "ゆうびん局", "市役所", "図書かん"], "a": 1, "hint": "ポストや 手紙にも ついている マークだよ！", "exp": "「〒」は ゆうびん局の 地図記号です。"}, {"id": 109, "term": 1, "s": "shakai", "ht": "sign", "hp": "学校の近くの 地図を見てみよう！", "q": "地図記号の「文」は、どんな たてものを あらわしている？", "c": ["本屋さん", "小学校・中学校", "交番", "びじゅつかん"], "a": 1, "hint": "勉強する「文（ふみ）」の 漢字から できているよ！", "exp": "「文」は 小学校・中学校の 地図記号です（高校は 丸の中に文）。"}, {"id": 110, "term": 1, "s": "shakai", "ht": "sign", "hp": "白い たてもののマークを 見つけたよ！", "q": "たて長の 五角形の中に 十字（＋）がある 地図記号は どれ？", "c": ["病院", "お寺", "神社", "こうえん"], "a": 0, "hint": "きゅうきゅう車や ほけん室の マークと にているよ！", "exp": "たての形の中に 十字がある 地図記号は「病院」です。"}, {"id": 111, "term": 1, "s": "shakai", "ht": "sign", "hp": "町の安全を守る マークだよ！", "q": "「×」（バツじるし）の 地図記号は、なにを あらわしている？", "c": ["立ち入りきんし", "交番", "しょうぼうしょ", "工場"], "a": 1, "hint": "おまわりさんの ぼうを 2本かさねた 形だよ！", "exp": "「×」は 交番の 地図記号です（けいさつしょは 丸の中に×）。"}, {"id": 112, "term": 1, "s": "shakai", "ht": "sign", "hp": "赤い車の きちのマークだよ！", "q": "「Y」を さかさまにしたような 形の地図記号は、なにを あらわしている？", "c": ["しょうぼうしょ", "交番", "市役所", "くだもの畑"], "a": 0, "hint": "昔、火事を 消すときに 使った「さすまた」という 道具の形だよ！", "exp": "さすまたの形をした 地図記号は「しょうぼうしょ」です。"}, {"id": 113, "term": 1, "s": "shakai", "ht": "sign", "hp": "市役所（しやくしょ）の マークは？", "q": "二重の丸「◎」の 地図記号は、なにを あらわしている？", "c": ["市役所", "駅", "病院", "学校"], "a": 0, "hint": "市の 大切なしごとをする 中心の たてものだよ！", "exp": "二重丸「◎」は 市役所（区役所）の 地図記号です。"}, {"id": 114, "term": 1, "s": "shakai", "ht": "sign", "hp": "とりいの マークだよ！", "q": "「⛩」のような とりいの形をした 地図記号は、なにを あらわしている？", "c": ["お寺", "神社", "学校", "こうえん"], "a": 1, "hint": "お正月や お祭りで 行く 場所だよ！", "exp": "とりいの形は「神社」、まんじは「お寺」の 地図記号です。"}, {"id": 115, "term": 1, "s": "shakai", "ht": "puddle", "hp": "町の ようすを 高いところから 見よう！", "q": "市の中で、駅や お店、高いビルが たくさん 集まっていることが多いのは どんな場所？", "c": ["山の 上", "平らな 土地で 交通のべんりな ところ", "海の 中", "森の おく"], "a": 1, "hint": "人が 集まりやすい 駅のまわりは にぎやかに なりやすいよ！", "exp": "平らな土地や 駅のまわりは お店や人が 多く集まります。"}, {"id": 116, "term": 1, "s": "shakai", "ht": "sign", "hp": "ほういの きほんクイズ！", "q": "北と 東の ちょうど まんなかの 方角を 何という？", "c": ["東北", "北東（ほくとう）", "南東", "北西"], "a": 1, "hint": "「北」か「南」を 先に 言うのが ルールだよ！", "exp": "北と東の あいだは「北東」、南と西の あいだは「南西」といいます。"}, {"id": 117, "term": 1, "s": "shakai", "ht": "wind", "hp": "地図の きまりクイズ！", "q": "地図記号で「黒と白の しまもようの 線」は、なにを あらわしている？", "c": ["川", "JRなどの 鉄道（線路）", "高速どうろ", "ふねの道"], "a": 1, "hint": "電車が 走る 道だよ！", "exp": "白黒の しまもようの線は 鉄道（JR線など）を あらわします。"}, {"id": 118, "term": 2, "s": "shakai", "ht": "ghost", "hp": "しずかな森の近くに マークがあるよ！", "q": "お寺の「まんじ」の 地図記号は、なにを あらわしている？", "c": ["神社", "お寺", "おしろ", "おんせん"], "a": 1, "hint": "とりいの形が 神社、「まんじ」のマークは…？", "exp": "「まんじ」はお寺の 地図記号です。"}, {"id": 119, "term": 2, "s": "shakai", "ht": "sign", "hp": "のどかな道の 地図を見よう！", "q": "「V」が 2つならんだような（V V）地図記号は、なにを あらわしている？", "c": ["田んぼ", "畑", "森", "茶畑"], "a": 1, "hint": "やさいの ふたばが ならんでいる ようすだよ！", "exp": "「V V」は 畑の 地図記号です。"}, {"id": 120, "term": 2, "s": "shakai", "ht": "puddle", "hp": "カエルが鳴く場所の 地図記号だよ！", "q": "短い たて線が 2本ならんだ「‖」の 地図記号は、なにを あらわしている？", "c": ["畑", "田んぼ", "こうえん", "くるまおきば"], "a": 1, "hint": "お米の いねを かったあとの 形から できているよ！", "exp": "たて線2本の「‖」は 田んぼの 地図記号です。畑と まちがえやすいよ！"}, {"id": 121, "term": 2, "s": "shakai", "ht": "apple", "hp": "しょうてんがいのスーパーを 通るよ！", "q": "スーパーマーケットで、入り口の近くに きのうや今日の しゅんの やさいや くだものを ならべるくふうは なぜ？", "c": ["重いから すぐおきたい", "お客さんに 楽しく 買い物をしてもらうため", "うしろに おく場所がないから", "お店の人しか 買えないから"], "a": 1, "hint": "入ったしゅんかんに「あ、おいしそう！」と ワクワクする くふうだよ。", "exp": "色あざやかな しゅんの食べものを 入り口におき、買い物を 楽しくする くふうです。"}, {"id": 122, "term": 2, "s": "shakai", "ht": "apple", "hp": "工場見学の かんばんがあるよ！", "q": "工場で たくさんの品物を 安全に・早く作るための くふうとして 正しいのは？", "c": ["きかいを使わず ぜんぶ手で作る", "しごとを ぶんたんしたり きかいを使ったりして チェックもする", "チェックをしないで すぐ出す", "夜中に 電気を消して作る"], "a": 1, "hint": "きかいの力と、安全チェックが 大切なんだよ！", "exp": "工場では しごとのぶんたんや きかいの力、安全チェックのくふうで 品物を作ります。"}, {"id": 123, "term": 2, "s": "shakai", "ht": "apple", "hp": "農家（のうか）の しごとクイズ！", "q": "農家の人が、冬でも いちごや トマトを そだてるために 使うものは？", "c": ["ビニールハウス", "れいぞうこ", "テント", "プール"], "a": 0, "hint": "中を 太陽の光で あたたかく たもつ たてものだよ！", "exp": "ビニールハウスを使うと、寒い冬でも 中をあたたかくして やさいや いちごを そだてられます。"}, {"id": 124, "term": 2, "s": "shakai", "ht": "sign", "hp": "スーパーの うらがわ見学！", "q": "スーパーマーケットの うらがわ（バックヤード）で している しごとは どれ？", "c": ["おきゃくさんと あそぶ", "肉やさかなを 切って パックにつめたり ねだんをはったりする", "やさいを 土から そだてる", "お金を つくる"], "a": 1, "hint": "売り場に ならべる前の じゅんびをする 場所だよ！", "exp": "バックヤードでは、品物を 切ったり パックにつめたりして 売り場に出す じゅんびをします。"}, {"id": 125, "term": 2, "s": "shakai", "ht": "apple", "hp": "バーコードの ひみつ！", "q": "スーパーの レジで「ピッ」と 読み取る バーコードの よいところは？", "c": ["ねだんが 早く 正しく わかり、どんな品物が 売れたかも わかる", "おかしが ただになる", "音が おもしろいだけ", "品物が 軽くなる"], "a": 0, "hint": "計算が 早いだけでなく、つぎに 何を たくさん しいれるかも わかるよ！", "exp": "バーコードで 計算が 早くせいかくになり、よく売れる品物の じょうほうも わかります。"}, {"id": 126, "term": 2, "s": "shakai", "ht": "sign", "hp": "しゅっ荷（しゅっか）の トラックだ！", "q": "工場で作った 品物を お店まで 運ぶとき、つめたい 食べ物を 運ぶのは？", "c": ["ダンプカー", "ほれい車（れいぞうトラック）", "しょうぼう車", "パトカー"], "a": 1, "hint": "中が れいぞうこのように つめたく なっている トラックだよ！", "exp": "ほれい車を使うと、肉やさかな、アイスなどを しんせんなまま 運べます。"}, {"id": 127, "term": 2, "s": "shakai", "ht": "puddle", "hp": "お茶の 地図記号だよ！", "q": "丸い点が 3つ 三角にならんだ「∴」の 地図記号は、なにを あらわしている？", "c": ["茶畑", "田んぼ", "森", "こうえん"], "a": 0, "hint": "お茶の 実（み）の 形から できているよ！", "exp": "「∴」は 茶畑の 地図記号です。"}, {"id": 128, "term": 2, "s": "shakai", "ht": "apple", "hp": "ちさんちしょうって？", "q": "自分の 住んでいる ちいきで とれた やさいを、そのちいきで 食べるよいところは？", "c": ["運ぶ きょりが 短く、しんせんで おいしい", "ねだんが 100倍になる", "1年じゅう 雪がふる", "やさいが なくなる"], "a": 0, "hint": "近くで とれたての やさいは とっても しんせんだよ！", "exp": "近くで とれたものを 食べると、しんせんで 運ぶエネルギーも 少なくて すみます。"}, {"id": 129, "term": 2, "s": "shakai", "ht": "sign", "hp": "工場の せいけつルール！", "q": "食べものを作る 工場に 入るとき、はくいや ぼうし、マスクを つけるのは なぜ？", "c": ["かっこいいから", "かみの毛や ほこりが 食べものに入らないようにするため", "寒いから", "かくれんぼするため"], "a": 1, "hint": "みんなが 安心して 食べられるように せいけつを 守るんだよ！", "exp": "ごみ・ほこり・ばいきんが 食べものに入らないよう、せいけつを 守っています。"}, {"id": 130, "term": 3, "s": "shakai", "ht": "sign", "hp": "もしものときの 電話ばんごうクイズ！", "q": "火事や 急な病気・けがで しょうぼう車や きゅうきゅう車を よぶ 電話ばんごうは？", "c": ["110番", "119番", "117番", "177番"], "a": 1, "hint": "「ひゃくじゅうきゅう」…「きゅう」きゅう車の「きゅう（9）」で おぼえよう！", "exp": "火事・きゅうきゅうは「119番」、けいさつ（じけん・じこ）は「110番」です。"}, {"id": 131, "term": 3, "s": "shakai", "ht": "sign", "hp": "おまわりさんからの クイズだよ！", "q": "じけんや 交通じこが 起きたときに けいさつへ かける 電話ばんごうは？", "c": ["110番", "119番", "118番", "100番"], "a": 0, "hint": "パトカーを よぶときは「ひゃくとおばん」だよ！", "exp": "じけんや じこの 急なれんらくは「110番」です。"}, {"id": 132, "term": 3, "s": "shakai", "ht": "gate", "hp": "学校の てんじょうに ついているあれは？", "q": "火事のとき、あつさを 感じて てんじょうから 自動で 水をまく 道具の名まえは？", "c": ["しょうかせん", "スプリンクラー", "火事とびら", "けむりセンサー"], "a": 1, "hint": "水を「まきちらす」という 意味の カタカナの名まえだよ！", "exp": "てんじょうから 自動で水をまく 道具を「スプリンクラー」といいます。"}, {"id": 133, "term": 3, "s": "shakai", "ht": "ghost", "hp": "タイムスリップ！？ 昔の道具が出てきたよ！", "q": "昔、炭（すみ）を もやして 魚をやいたり おゆを わかしたりした 道具は？", "c": ["しちりん", "せんたくいた", "ちゃぶだい", "くろ電話"], "a": 0, "hint": "土で作られた まるいコンロのような 道具だよ！", "exp": "炭を使って りょうりをする 昔の道具を「しちりん」といいます。"}, {"id": 134, "term": 3, "s": "shakai", "ht": "puddle", "hp": "昔の せんたくグッズを 見つけたよ！", "q": "昔、せんたくきが なかったころ、服のよごれを こすり落としていた 道具は？", "c": ["ひばち", "せんたくいた", "あんどん", "かまど"], "a": 1, "hint": "ギザギザのみぞが ほってある 木の板だよ！", "exp": "たらいと「せんたくいた」を 使って 手で せんたくをしていました。"}, {"id": 135, "term": 3, "s": "shakai", "ht": "sign", "hp": "町のくらしマップを 見よう！", "q": "お年よりや 体のふじゆうな人など、だれもが 使いやすいようにする くふうを 何という？", "c": ["ユニバーサルデザイン", "リサイクル", "エコロジー", "キャンペーン"], "a": 0, "hint": "点字ブロックや スロープなどが そのれいだよ！", "exp": "だれもが 使いやすい くふうを「ユニバーサルデザイン」といいます。"}, {"id": 136, "term": 3, "s": "shakai", "ht": "sign", "hp": "しょうぼうしょの 24時間！", "q": "しょうぼうしょの 人が、夜も こうたいで しょうぼうしょに とまっているのは なぜ？", "c": ["おうちが 遠いから", "いつ火事や 急病が 起きても すぐに 出動できるようにするため", "ゲームをするため", "星を見るため"], "a": 1, "hint": "火事や 急病は 夜中でも 起きることが あるからね！", "exp": "24時間いつでも すぐに出動して みんなの命を守るためです。"}, {"id": 137, "term": 3, "s": "shakai", "ht": "sign", "hp": "町の しょうかせんを 見つけたよ！", "q": "道ばたにある 黄色や赤の「消火せん」は、何のために あるの？", "c": ["お花に 水をやるため", "火事のとき しょうぼう車が 水を たくさん 使うため", "手を あらうため", "プールにするため"], "a": 1, "hint": "火事を 消すには とても たくさんの 水が いるんだよ！", "exp": "消火せんは、火事のときに しょうぼう車が ホースをつないで 水を出すために あります。"}, {"id": 138, "term": 3, "s": "shakai", "ht": "ghost", "hp": "昔の あかりクイズ！", "q": "昔、電気の 明かりが なかったころ、油や ろうそくで 部屋を てらした 道具は？", "c": ["あんどん", "せんたくいた", "こたつ", "テレビ"], "a": 0, "hint": "木と 和紙（わし）で できた、やさしい光の 道具だよ！", "exp": "昔は「あんどん」や ろうそくを 使って 夜のあかりにしていました。"}, {"id": 139, "term": 3, "s": "shakai", "ht": "sign", "hp": "交番（こうばん）の しごと！", "q": "交番の おまわりさんの しごととして 正しいものは どれ？", "c": ["町の パトロールや 道あんない、落とし物の せわ", "やさいを 作る", "電車を 運転する", "パンを やく"], "a": 0, "hint": "町の 安全を守り、こまった人を 助ける しごとだよ！", "exp": "交番の おまわりさんは パトロールや 道あんない、落とし物の たいおうなどを しています。"}, {"id": 140, "term": 3, "s": "shakai", "ht": "ghost", "hp": "昔の 電話を 知ってる？", "q": "昔の「くろ電話」は、どうやって 電話ばんごうを おした？", "c": ["画面を タッチした", "丸いダイヤルに 指を入れて ジーコジーコと 回した", "声で よんだ", "ボタンを れんだした"], "a": 1, "hint": "丸い あなに 指を入れて くるっと 回していたんだよ！", "exp": "昔のくろ電話は、丸いダイヤルを 指で回して ばんごうを かけました。"}, {"id": 141, "term": 1, "s": "eigo", "ht": "cat", "hp": "外国の お友だちと あいさつしよう！", "q": "えいごで「おはよう！」は どれ？", "c": ["Good morning!（グッド モーニング）", "Good night!（グッド ナイト）", "Thank you!（サンキュー）", "See you!（シー ユー）"], "a": 0, "hint": "朝（モーニング）の あいさつだよ！", "exp": "「おはよう」は Good morning!、「おやすみ」は Good night! です。"}, {"id": 142, "term": 1, "s": "eigo", "ht": "cat", "hp": "お友だちが 話しかけてきたよ！", "q": "「How are you?（元気？）」と 聞かれて「元気だよ！」と 答えるのは どれ？", "c": ["I'm fine!（アイム ファイン）", "Good bye!（グッド バイ）", "Sorry!（ソーリー）", "Hello!（ハロー）"], "a": 0, "hint": "「ファイン（元気）」を 使って 答えよう！", "exp": "「元気だよ！」は I'm fine! や I'm good! と 答えます。"}, {"id": 143, "term": 1, "s": "eigo", "ht": "apple", "hp": "カラフルな 風船が とんできたよ！", "q": "「あか色」を えいごで 言うと どれ？", "c": ["Blue（ブルー）", "Red（レッド）", "Yellow（イエロー）", "Green（グリーン）"], "a": 1, "hint": "りんごや いちごの 色だよ！", "exp": "赤は Red、青は Blue、黄色は Yellow、みどりは Green です。"}, {"id": 144, "term": 1, "s": "eigo", "ht": "apple", "hp": "また カラフルな 風船だ！", "q": "「むらさき色」を えいごで 言うと どれ？", "c": ["Pink（ピンク）", "Purple（パープル）", "White（ホワイト）", "Black（ブラック）"], "a": 1, "hint": "ぶどうの 色「パープル」だよ！", "exp": "むらさき色は Purple（パープル）です。"}, {"id": 145, "term": 1, "s": "eigo", "ht": "sign", "hp": "えいごで 数を かぞえよう！", "q": "数字の「8」を えいごで 言うと どれ？", "c": ["Six（シックス）", "Seven（セブン）", "Eight（エイト）", "Nine（ナイン）"], "a": 2, "hint": "ワン・ツー・スリー・フォー・ファイブ・シックス・セブン… つぎは？", "exp": "6は Six、7は Seven、8は Eight、9は Nine です。"}, {"id": 146, "term": 1, "s": "eigo", "ht": "sign", "hp": "えいごの数クイズ もう1問！", "q": "数字の「10」を えいごで 言うと どれ？", "c": ["Five（ファイブ）", "Ten（テン）", "Two（ツー）", "One（ワン）"], "a": 1, "hint": "両手の 指を ぜんぶ 合わせた 数「テン」だよ！", "exp": "10は Ten（テン）です。"}, {"id": 147, "term": 1, "s": "eigo", "ht": "cat", "hp": "おれいの ことばを 言おう！", "q": "えいごで「ありがとう！」は どれ？", "c": ["Hello!（ハロー）", "Thank you!（サンキュー）", "See you!（シー ユー）", "Yes!（イエス）"], "a": 1, "hint": "みんなも よく 知っている「サンキュー！」だよ！", "exp": "「ありがとう」は Thank you! です。"}, {"id": 148, "term": 1, "s": "eigo", "ht": "cat", "hp": "バイバイの あいさつ！", "q": "「またね！」を えいごで 言うと どれ？", "c": ["Good morning!（グッド モーニング）", "See you!（シー ユー）", "Nice to meet you!（ナイス トゥ ミート ユー）", "Here you are!（ヒア ユー アー）"], "a": 1, "hint": "「また 会おうね」という意味の「シー ユー！」だよ。", "exp": "「またね！」は See you! です。"}, {"id": 149, "term": 1, "s": "eigo", "ht": "apple", "hp": "おいしい くだものえいご！", "q": "「りんご」を えいごで 言うと どれ？", "c": ["Apple（アップル）", "Orange（オレンジ）", "Banana（バナナ）", "Melon（メロン）"], "a": 0, "hint": "アップルパイの「アップル」だよ！", "exp": "りんごは Apple（アップル）です。"}, {"id": 150, "term": 1, "s": "eigo", "ht": "sign", "hp": "天気の えいごクイズ！", "q": "「晴れ（はれ）」を えいごで 言うと どれ？", "c": ["Rainy（レイニー）", "Sunny（サニー）", "Snowy（スノーウィー）", "Cloudy（クラウディー）"], "a": 1, "hint": "太陽（サン）が出ているから「サニー」だよ！", "exp": "晴れは Sunny、雨は Rainy、雪は Snowy、くもりは Cloudy です。"}, {"id": 151, "term": 2, "s": "eigo", "ht": "apple", "hp": "ミミちゃんの おなかが グ〜ッと鳴ったよ！", "q": "「おなかが すいた！」を えいごで 言うと どれ？", "c": ["I'm happy.（アイム ハッピー）", "I'm hungry.（アイム ハングリー）", "I'm fine.（アイム ファイン）", "I'm sleepy.（アイム スリーピー）"], "a": 1, "hint": "おなかぺこぺこは「ハングリー」だよ！", "exp": "おなかがすいたは I'm hungry.、うれしいは I'm happy. です。"}, {"id": 152, "term": 2, "s": "eigo", "ht": "ghost", "hp": "ふわぁ〜 ねむくなってきちゃった…", "q": "「ねむいよ〜」を えいごで 言うと どれ？", "c": ["I'm sleepy.（アイム スリーピー）", "I'm sunny.（アイム サニー）", "I'm sad.（アイム サッド）", "I'm cold.（アイム コールド）"], "a": 0, "hint": "ねむる（スリープ）から できた「スリーピー」だよ！", "exp": "ねむいは I'm sleepy. といいます。"}, {"id": 153, "term": 2, "s": "eigo", "ht": "apple", "hp": "あまいかおりが ただよってきたよ！", "q": "「いちご」を えいごで 言うと どれ？", "c": ["Peach（ピーチ）", "Grape（グレープ）", "Strawberry（ストロベリー）", "Lemon（レモン）"], "a": 2, "hint": "ケーキや アイスにも ある「ストロベリー」だよ！", "exp": "いちごは Strawberry、ももは Peach、ぶどうは Grape です。"}, {"id": 154, "term": 2, "s": "eigo", "ht": "cat", "hp": "かわいい 動物クイズ！", "q": "「うさぎ」を えいごで 言うと どれ？", "c": ["Dog（ドッグ）", "Cat（キャット）", "Rabbit（ラビット）", "Bear（ベアー）"], "a": 2, "hint": "ミミちゃんのことだよ！「ラビット」だね！", "exp": "うさぎは Rabbit、いぬは Dog、ねこは Cat、くまは Bear です。"}, {"id": 155, "term": 2, "s": "eigo", "ht": "apple", "hp": "すきなものを えいごで 話そう！", "q": "「わたしは アイスが すきです」を えいごで 言うと どれ？", "c": ["I like ice cream.（アイ ライク アイスクリーム）", "I don't like ice cream.（アイ ドント ライク…）", "Good night!（グッド ナイト）", "Thank you!（サンキュー）"], "a": 0, "hint": "「すき」は「ライク（like）」を 使うよ！", "exp": "「わたしは〜が すきです」は I like 〜. といいます。"}, {"id": 156, "term": 2, "s": "eigo", "ht": "apple", "hp": "お友だちに 聞いてみよう！", "q": "「あなたは りんごが すきですか？」と 聞くときは どれ？", "c": ["I like apples.（アイ ライク アップルズ）", "Do you like apples?（ドゥ ユー ライク アップルズ？）", "Hello!（ハロー）", "See you!（シー ユー）"], "a": 1, "hint": "相手に 聞くときは「ドゥ ユー ライク〜？」だよ！", "exp": "「〜が すきですか？」は Do you like 〜? と 聞きます。"}, {"id": 157, "term": 2, "s": "eigo", "ht": "cat", "hp": "茶色い 子犬が とおりかかったよ！", "q": "「茶色」を えいごで 言うと どれ？", "c": ["Black（ブラック）", "Blue（ブルー）", "Brown（ブラウン）", "White（ホワイト）"], "a": 2, "hint": "くまさんや チョコレートの 色「ブラウン」だよ！", "exp": "茶色は Brown（ブラウン）です。"}, {"id": 158, "term": 2, "s": "eigo", "ht": "sign", "hp": "スポーツの えいごクイズ！", "q": "「やきゅう」を えいごで 言うと どれ？", "c": ["Soccer（サッカー）", "Baseball（ベースボール）", "Tennis（テニス）", "Swimming（スイミング）"], "a": 1, "hint": "ベースを 走る「ベースボール」だよ！", "exp": "やきゅうは Baseball、水泳は Swimming です。"}, {"id": 159, "term": 2, "s": "eigo", "ht": "sign", "hp": "11より大きいの 数を かぞえよう！", "q": "数字の「12」を えいごで 言うと どれ？", "c": ["Ten（テン）", "Eleven（イレブン）", "Twelve（トゥエルブ）", "Twenty（トゥエンティ）"], "a": 2, "hint": "10が テン、11が イレブン、12は「トゥエルブ」だよ！", "exp": "12は Twelve（トゥエルブ）です。20が Twenty です。"}, {"id": 160, "term": 2, "s": "eigo", "ht": "cat", "hp": "プレゼントを わたすときの えいご！", "q": "ものを わたすときの「はい、どうぞ！」は えいごで どれ？", "c": ["Here you are.（ヒア ユー アー）", "Sorry.（ソーリー）", "I'm sleepy.（アイム スリーピー）", "Good morning.（グッド モーニング）"], "a": 0, "hint": "「ヒア ユー アー」と 言うと、相手が「サンキュー！」と 返してくれるよ！", "exp": "「はい、どうぞ」は Here you are. といいます。"}, {"id": 161, "term": 3, "s": "eigo", "ht": "sign", "hp": "形の えいごクイズ！", "q": "「まる（円）」を えいごで 言うと どれ？", "c": ["Circle（サークル）", "Triangle（トライアングル）", "Square（スクエア）", "Star（スター）"], "a": 0, "hint": "まるい わっかを「サークル」というよ！", "exp": "まるは Circle、三角は Triangle、しかくは Square、ほしは Star です。"}, {"id": 162, "term": 3, "s": "eigo", "ht": "sign", "hp": "もうひとつ 形の えいご！", "q": "「三角」を えいごで 言うと どれ？", "c": ["Heart（ハート）", "Triangle（トライアングル）", "Circle（サークル）", "Star（スター）"], "a": 1, "hint": "音楽で 使う 三角のがっき「トライアングル」と同じだよ！", "exp": "三角は Triangle（トライアングル）です。"}, {"id": 163, "term": 3, "s": "eigo", "ht": "sign", "hp": "アルファベットの パズルだよ！", "q": "「A・B・C・（　）・E」の（　）に入る アルファベットは どれ？", "c": ["D", "F", "G", "H"], "a": 0, "hint": "ABCの うたを 思いだしてみよう！「エー・ビー・シー・？」", "exp": "A・B・C・D・E の じゅんばんです。"}, {"id": 164, "term": 3, "s": "eigo", "ht": "sign", "hp": "大文字と 小文字の クイズ！", "q": "大文字「A」の 小文字は どれ？", "c": ["a", "b", "e", "o"], "a": 0, "hint": "いちばん さいしょの アルファベットだよ！", "exp": "大文字 A の 小文字は a です。"}, {"id": 165, "term": 3, "s": "eigo", "ht": "sign", "hp": "にている アルファベットに ちゅうい！", "q": "大文字「B」の 小文字は どれ？", "c": ["d", "b", "p", "q"], "a": 1, "hint": "大文字の「B」は 右がわに おなかが 出ているね。小文字も 右がわだよ！", "exp": "Bの小文字は「b」、Dの小文字は「d」です。"}, {"id": 166, "term": 3, "s": "eigo", "ht": "cat", "hp": "「これ なあに？」と 聞いてみよう！", "q": "えいごで「これは 何ですか？」は どれ？", "c": ["What's this?（ワッツ ディス？）", "How are you?（ハウ アー ユー？）", "See you!（シー ユー）", "I'm fine!（アイム ファイン）"], "a": 0, "hint": "なぞなぞで よく 使う「ワッツ ディス？」だよ！", "exp": "「これは 何ですか？」は What's this? と 聞きます。"}, {"id": 167, "term": 3, "s": "eigo", "ht": "cat", "hp": "動物の えいごクイズ！", "q": "「ぞう」を えいごで 言うと どれ？", "c": ["Lion（ライオン）", "Elephant（エレファント）", "Monkey（モンキー）", "Panda（パンダ）"], "a": 1, "hint": "長い鼻の「エレファント」だよ！", "exp": "ぞうは Elephant、さるは Monkey です。"}, {"id": 168, "term": 3, "s": "eigo", "ht": "gate", "hp": "さいごの アルファベットは？", "q": "アルファベットの いちばん さいご（26番目）の文字は どれ？", "c": ["X", "Y", "Z", "W"], "a": 2, "hint": "「エックス・ワイ・？」の さいごだよ！", "exp": "アルファベットは A から はじまって Z で 終わります。"}, {"id": 169, "term": 3, "s": "eigo", "ht": "apple", "hp": "おいしい 食べものえいご！", "q": "「たまご」を えいごで 言うと どれ？", "c": ["Milk（ミルク）", "Egg（エッグ）", "Bread（ブレッド）", "Cake（ケーキ）"], "a": 1, "hint": "イースターエッグの「エッグ」だよ！", "exp": "たまごは Egg、ぎゅうにゅうは Milk、パンは Bread です。"}, {"id": 170, "term": 3, "s": "eigo", "ht": "cat", "hp": "おうちへ 帰る前の えいご！", "q": "えいごで「おやすみなさい」は どれ？", "c": ["Good morning!（グッド モーニング）", "Good afternoon!（グッド アフタヌーン）", "Good night!（グッド ナイト）", "Hello!（ハロー）"], "a": 2, "hint": "夜（ナイト）ねる前の あいさつだよ！", "exp": "「おやすみなさい」は Good night! です。"}, {"id": 171, "term": 1, "s": "dotoku", "ht": "sign", "hp": "おうだん歩道の しんごうが チカチカ！", "q": "おうだん歩道の 青しんごうが チカチカ 点めつしはじめた。どうするのが 正しい？", "c": ["走って いそいでわたる", "わたるのを やめて、つぎの青しんごうを待つ", "友だちと手をつないで走る", "車を見ないでわたる"], "a": 1, "hint": "青の点めつは「これから わたってはいけません」の 合図だよ！", "exp": "青しんごうが 点めつしたら むりに わたらず、つぎの青しんごうまで 安全に待ちましょう。"}, {"id": 172, "term": 1, "s": "dotoku", "ht": "sign", "hp": "見通しのわるい 曲がり角に来たよ！", "q": "見通しの悪い 曲がり角に来たとき、どう 行動する？", "c": ["そのまま かけぬける", "いったん止まって、右・左をよく 見る", "大きな声を出して走る", "下だけ見て歩く"], "a": 1, "hint": "じてん車や 車が 急に 出てくるかもしれないよ！", "exp": "見通しの悪い角では かならず 一度止まり、右と左の 安全を たしかめます。"}, {"id": 173, "term": 1, "s": "dotoku", "ht": "cat", "hp": "友だちが 元気がなさそうだよ…", "q": "友だちが テストで しっぱいして 落ちこんでいる。どんな ことばをかける？", "c": ["「なんで できなかったの？」と わらう", "「つぎは だいじょうぶだよ、いっしょに がんばろう」と はげます", "見ないふりをする", "みんなに いいふらす"], "a": 1, "hint": "自分が 落ちこんだときに 言われたら うれしいことばを 考えよう！", "exp": "相手の気もちに よりそって、あたたかく はげますことが 大切です。"}, {"id": 174, "term": 1, "s": "dotoku", "ht": "cat", "hp": "こうえんで 1人ぼっちの子を見つけたよ。", "q": "グループあそびで 1人だけ なかまはずれに されそうな子がいる。どうする？", "c": ["「いっしょに やろう！」と 声をかける", "だまって 見ているだけ", "知らないふりをして にげる", "「こっち来ないで」と言う"], "a": 0, "hint": "ゆう気を出して ひとこと声をかけると、みんなが 楽しくなるよ！", "exp": "だれもが 楽しくすごせるよう、思いやりをもって 声をかけましょう。"}, {"id": 175, "term": 1, "s": "dotoku", "ht": "sign", "hp": "図書かんの前を 通っているよ！", "q": "図書かんで 本を読んでいるとき、友だちを見つけた。どうする？", "c": ["大きな声で 名まえをよぶ", "しずかに 手をふるか、小さな声で話す", "本を投げて合図する", "いすの上で ジャンプする"], "a": 1, "hint": "図書かんは、まわりの人が 集中して本を読む みんなの場所だよ！", "exp": "みんなの場所では まわりの人の めいわくにならないよう、しずかにすごしましょう。"}, {"id": 176, "term": 1, "s": "dotoku", "ht": "sign", "hp": "朝の あいさつロード！", "q": "朝、学校へ行くとちゅうで ちいきの人や 先生に 会った。どうする？", "c": ["うつむいて 通りすぎる", "明るい声で「おはようございます！」と あいさつする", "かくれる", "走り去る"], "a": 1, "hint": "元気な あいさつは、自分も 相手も 気もちよくなるよ！", "exp": "自分から すすんで 明るいあいさつをすると、みんなが えがおになります。"}, {"id": 177, "term": 1, "s": "dotoku", "ht": "apple", "hp": "きゅう食の 時間だよ！", "q": "きゅう食で ちょっと にがてな やさいが 出た。どうするのが よい？", "c": ["こっそり ごみばこに すてる", "ひと口だけでも 食べてみようと チャレンジする", "友だちの お皿に 勝手に入れる", "お皿を ひっくり返す"], "a": 1, "hint": "作ってくれた人や 食べ物の命に かんしゃして、すこしでも 食べてみよう！", "exp": "食べ物や 作ってくれた人に かんしゃして、にがてなものも ひと口チャレンジしてみましょう。"}, {"id": 178, "term": 1, "s": "dotoku", "ht": "puddle", "hp": "学校の ろうかで ピンチ！", "q": "つぎの 休み時間に 早く こう庭へ 行きたいとき、ろうかは どう通る？", "c": ["ぜん力で 走る", "ぶつからないように 右がわを 歩く", "ともだちを おしながら走る", "スキップで とび回る"], "a": 1, "hint": "ろうかを 走ると、曲がり角で 人と ぶつかって 大けがをするかも！", "exp": "ろうかは 走らず、安全に 右がわを 歩きましょう。"}, {"id": 179, "term": 1, "s": "dotoku", "ht": "cat", "hp": "かりた ものの ルール！", "q": "友だちに けしゴムを かりた。使い終わったあと どうする？", "c": ["そのまま 自分の ふでばこに入れる", "「ありがとう」と言って すぐに 返す", "つくえの 上に なげて返す", "わすれたふりをする"], "a": 1, "hint": "かしてくれた 友だちに かんしゃの気もちを つたえよう！", "exp": "かりたものは 大切に使い、「ありがとう」と言って きちんと 返しましょう。"}, {"id": 180, "term": 1, "s": "dotoku", "ht": "wind", "hp": "はやね・はやおきの 話！", "q": "明日も 学校がある日の 夜、ゲームや どうがを 見たくなった。どうする？", "c": ["夜おそくまで ずっと見る", "決めた時間を 守って、はやく ねる", "あさまで おきている", "おうちの人に かくれて見る"], "a": 1, "hint": "しっかり ねむると、明日も 元気に 勉強や 遊びが できるよ！", "exp": "きそく正しい せいかつを 心がけ、決めた時間を 守りましょう。"}, {"id": 181, "term": 2, "s": "dotoku", "ht": "puddle", "hp": "あわわ！ 大切なものを こわしちゃった…", "q": "ろうかを走ってしまい、友だちの 作品を こわしてしまった。どうする？", "c": ["だれも見ていないから にげる", "ほかの人の せいにする", "すぐに「ごめんなさい」と 正直にあやまり、先生にもつたえる", "こわれた所を かくす"], "a": 2, "hint": "しっぱいしたときこそ、正直に あやまる ゆう気が 大切だよ！", "exp": "うそをついたり かくしたりせず、すぐに 正直にあやまって そうだんしましょう。"}, {"id": 182, "term": 2, "s": "dotoku", "ht": "puddle", "hp": "こうえんの ゴミ箱が いっぱいだよ！", "q": "こうえんで おかしを食べたあと、ゴミ箱がいっぱいだった。どうする？", "c": ["ゴミ箱のよこに そのままおく", "草むらに かくす", "ゴミは おうちへ持ち帰る", "友だちに おしつける"], "a": 2, "hint": "風で とんでいくと、こうえんや しぜんが よごれてしまうよ！", "exp": "ゴミ箱がいっぱいのときや ないときは、かならず おうちへ持ち帰りましょう。"}, {"id": 183, "term": 2, "s": "dotoku", "ht": "sign", "hp": "バスに乗っている ばめんを 思いうかべよう！", "q": "電車やバスで、お年よりや けがをした人が 立っていた。どうする？", "c": ["ねたふりをする", "「どうぞ」と せきをゆずる", "ゲームに 集中する", "知らないふりをする"], "a": 1, "hint": "こまっている人に 気づいたら、やさしい行動を しよう！", "exp": "お年よりや 体のふじゆうな方には、すすんで せきをゆずりましょう。"}, {"id": 184, "term": 2, "s": "dotoku", "ht": "cat", "hp": "1年生が ころんで ないているよ！", "q": "転んで ひざを すりむいた 下級生を見つけた。どうする？", "c": ["「だいじょうぶ？」と声をかけて、大人のところへ あんないする", "いそいでいるから 通りすぎる", "「気をつけないからだよ」と しかる", "わらって見る"], "a": 0, "hint": "やさしい お姉さんとして、安心させてあげよう！", "exp": "けがをした人を見たら、声をかけて ほけん室や 大人のところへ あんないしましょう。"}, {"id": 185, "term": 2, "s": "dotoku", "ht": "apple", "hp": "おうちのごはんを 思い出したよ！", "q": "毎日 おいしいごはんを 作ってくれる家族に、どんな気もちや 行動が 大切？", "c": ["作ってもらうのが 当たり前だと思う", "「いただきます」「ありがとう」と かんしゃをつたえる", "きらいなものは だまって のこす", "もんくを言う"], "a": 1, "hint": "かんしゃの気もちは、ことばにして つたえると とっても よろこばれるよ！", "exp": "家族への かんしゃの気もちを「ありがとう」「ごちそうさま」のことばで つたえましょう。"}, {"id": 186, "term": 2, "s": "dotoku", "ht": "cat", "hp": "友だちの いいところ！", "q": "友だちが 絵を とっても じょうずに かいた。どんな気もちで 声をかける？", "c": ["「すごいね！色づかいが きれい！」と すなおに ほめる", "「たいしたことないよ」と言う", "くやしいから むしする", "絵を かくす"], "a": 0, "hint": "友だちの よいところを 見つけて ほめると、おたがい うれしくなるよ！", "exp": "友だちの よいところを すなおに みとめて ほめ合いましょう。"}, {"id": 187, "term": 2, "s": "dotoku", "ht": "sign", "hp": "おそうじの 時間だよ！", "q": "教室の おそうじで、みんなが きらいな すみっこの ゴミを見つけた。どうする？", "c": ["見なかったことにする", "すすんで きれいに はきとる", "ほかの人に おしつける", "つくえの下に かくす"], "a": 1, "hint": "みんなが 使う 教室を きれいにすると、気もちも スッキリするよ！", "exp": "だれも 見ていないところでも、みんなのために すすんで はたらけるのは すばらしいことです。"}, {"id": 188, "term": 2, "s": "dotoku", "ht": "puddle", "hp": "落とし物を 見つけたよ！", "q": "道ばたに だれかの さいふが 落ちていた。どうする？", "c": ["そのまま 自分のものにする", "おうちの人に 話して、いっしょに 交番へ とどける", "けって 遊ぶ", "草むらに なげる"], "a": 1, "hint": "落とした人は とても こまっているよ！", "exp": "落とし物を見つけたら 自分のものにせず、大人や 交番に とどけましょう。"}, {"id": 189, "term": 2, "s": "dotoku", "ht": "wind", "hp": "ブランコの じゅんばん！", "q": "こうえんの ブランコに 乗りたいけれど、ほかの子が ならんでいる。どうする？", "c": ["よこから わりこむ", "うしろに ならんで、じゅんばんを 守る", "乗っている子を どかす", "大きな声で おこる"], "a": 1, "hint": "みんなで 使う 遊ぐは、ルールを 守ると みんなが 楽しいよ！", "exp": "じゅんばんを守って、ゆずり合って 遊びましょう。"}, {"id": 190, "term": 2, "s": "dotoku", "ht": "apple", "hp": "おうちでの おてつだい！", "q": "ママが たくさんの せんたくものを たたんでいて 大へんそう。どうする？", "c": ["「てつだおうか？」と 声をかけて いっしょに たたむ", "テレビを見て そのままにする", "せんたくものを ちらかす", "しらんぷりする"], "a": 0, "hint": "家族の一員として、できることを すすんで やってみよう！", "exp": "家族の 大へんさに 気づいたら、すすんで おてつだいを しましょう。"}, {"id": 191, "term": 3, "s": "dotoku", "ht": "bug", "hp": "こうえんで バッタを つかまえたよ！", "q": "こうえんで バッタをつかまえたけれど、おうちで さいごまで せわできない。どうする？", "c": ["そのまま 虫かごに 入れっぱなしにする", "元の草むらに やさしく にがしてあげる", "ポケットに入れて わすれる", "暗い箱に とじこめる"], "a": 1, "hint": "小さな生き物にも 大切な「命」があるよ！", "exp": "さいごまで そだてられないときは、元のしぜんへ やさしく 返してあげましょう。"}, {"id": 192, "term": 3, "s": "dotoku", "ht": "wind", "hp": "きゅう食当番の日のことを 思い出したよ！", "q": "係や 当番のしごとが、ちょっと めんどうだなと思ったとき、どうする？", "c": ["こっそり サボる", "友だちに ぜんぶまかせる", "みんなのために、さいごまで しっかり やりとげる", "とちゅうで 帰ってしまう"], "a": 2, "hint": "自分の やくわりを やりとげると、みんなも助かって 自分も気もちいいよ！", "exp": "自分の やくわりは さいごまで しっかり やりぬくことが 大切です。"}, {"id": 193, "term": 3, "s": "dotoku", "ht": "cat", "hp": "いろんな国の お友だちと話すよ！", "q": "自分とちがう 考えや、ちがう国の 文化をもつ人がいたとき、どう考える？", "c": ["自分の考えだけが 正しいと おしつける", "「いろんな考え方や 文化があって いいね」と 思い合う", "ちがうから なかよくしない", "からかう"], "a": 1, "hint": "みんな ちがって、みんな いいんだよ！", "exp": "ちがいを 大切にし合い、よいところを 見つけ合う心が 大切です。"}, {"id": 194, "term": 3, "s": "dotoku", "ht": "gate", "hp": "やくそくの時間に おくれそうだよ！", "q": "友だちと遊ぶ やくそくの時間に おくれそうになった。どうするのが よい？", "c": ["なにも言わずに そのまま行く", "行かずに やめる", "れんらくできるなら すぐつたえ、着いたら「ごめんね」と あやまる", "友だちの せいにする"], "a": 2, "hint": "待っている友だちは 心配しているよ！", "exp": "やくそくを守るのが 一番ですが、おくれるときは すぐつたえ、きちんと あやまりましょう。"}, {"id": 195, "term": 3, "s": "dotoku", "ht": "ghost", "hp": "さいごのピンチ！ 自分の身を守るクイズ！", "q": "ゲームや ネットで、知らない人に「本名や 住所を 教えて」と言われた。どうする？", "c": ["なかよくなりたいから 教える", "ぜったいに教えず、すぐに おうちの人に そうだんする", "住所だけ 教える", "友だちの名まえを 教える"], "a": 1, "hint": "大切な 自分のことは、知らない人に ぜったい ひみつだよ！", "exp": "知らない人に 名まえや住所・学校名などは ぜったい教えず、すぐ大人に そうだんしましょう。"}, {"id": 196, "term": 3, "s": "dotoku", "ht": "sign", "hp": "じてん車の 安全ルール！", "q": "じてん車に 乗るとき、頭を守るために 大切なことは？", "c": ["ヘルメットを 正しく かぶる", "ぼうしを かぶらない", "かさを さして かたてで 運転する", "友だちと 2人乗りする"], "a": 0, "hint": "もし 転んだときに、大切な 頭を 守ってくれるよ！", "exp": "じてん車に乗るときは ヘルメットを 正しくかぶり、交通ルールを 守りましょう。"}, {"id": 197, "term": 3, "s": "dotoku", "ht": "cat", "hp": "なやんでいる 友だちが いるよ。", "q": "友だちが「だれにも 言わないでね」と 大切な ひみつを 話してくれた。どうする？", "c": ["ほかの友だちに すぐ話す", "やくそくを守って、ほかの人には 言わない", "黒板に 書く", "大きな声で 話す"], "a": 1, "hint": "友だちは あなたを しんじて 話してくれたんだよ！（あぶないことなら 大人へそうだんしてね）", "exp": "友だちとの やくそくを守り、しんらいを 大切にしましょう。"}, {"id": 198, "term": 3, "s": "dotoku", "ht": "puddle", "hp": "水や 電気を 大切に！", "q": "手を あらい終わったあと、水道のじゃ口が ポタポタ 出ていた。どうする？", "c": ["そのまま 立ち去る", "きっちり しめて、水を むだにしない", "もっと たくさん 出す", "ほかの人に まかせる"], "a": 1, "hint": "水や 電気は みんなのかぎりある たいせつな しげんだよ！", "exp": "使わない水や 電気は こまめに 止めて、しげんを 大切にしましょう。"}, {"id": 199, "term": 3, "s": "dotoku", "ht": "wind", "hp": "4年生に むけて！", "q": "むずかしい 勉強や 運動に ぶつかったとき、どんな気もちが 大切？", "c": ["「どうせ むりだ」と すぐあきらめる", "「すこしずつ れんしゅうすれば できる！」と あきらめずに つづける", "ほかの人の せいにする", "にげだす"], "a": 1, "hint": "あきらめずに チャレンジすると、できることが どんどん ふえるよ！", "exp": "むずかしいことにも あきらめず、こつこつ 取り組む心が 自分を 大きく 育てます。"}, {"id": 200, "term": 3, "s": "dotoku", "ht": "apple", "hp": "おうちが もうすぐだよ！", "q": "1年間 いっしょに すごした 友だちや 先生、家族への気もちとして すてきなのは？", "c": ["「1年間 ありがとう！」と かんしゃの気もちを つたえる", "なにも 思わない", "けんかして おわる", "わすれてしまう"], "a": 0, "hint": "たくさんの人に ささえられて まいにち 楽しく すごせているんだね！", "exp": "まわりの人への「ありがとう」の気もちを 大切にして、つぎの学年へ 進みましょう。"}];
+
+  /* =========================================================
+   * 4. WEB AUDIO API SYNTHESIZER
+   * ========================================================= */
+  const Sound = (() => {
+    let ctx = null;
+    let muted = false;
+
+    function ensure() {
+      if (muted) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+
+    function tone(freq, dur, type = 'sine', vol = 0.16, delay = 0) {
+      const c = ensure();
+      if (!c) return;
+      const now = c.currentTime + delay;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    return {
+      isMuted: () => muted,
+      toggleMute() { muted = !muted; return muted; },
+      tap() { tone(700, 0.06, 'sine', 0.12); },
+      dress() { tone(880, 0.07, 'triangle', 0.13, 0); tone(1174, 0.1, 'triangle', 0.13, 0.06); },
+      story() { tone(523, 0.08, 'triangle', 0.12, 0); tone(659, 0.11, 'triangle', 0.12, 0.07); },
+      hint() { tone(880, 0.09, 'triangle', 0.14, 0); tone(1320, 0.16, 'triangle', 0.15, 0.08); },
+      correct(combo) {
+        const shift = Math.min(combo - 1, 7) * 28;
+        tone(523 + shift, 0.09, 'triangle', 0.17, 0);
+        tone(659 + shift, 0.09, 'triangle', 0.17, 0.08);
+        tone(784 + shift, 0.12, 'triangle', 0.18, 0.16);
+        tone(1046 + shift, 0.22, 'sine', 0.18, 0.24);
+      },
+      wrong() {
+        tone(190, 0.15, 'sawtooth', 0.11, 0);
+        tone(138, 0.24, 'sawtooth', 0.11, 0.14);
+      },
+      milestone() {
+        [523, 659, 784, 1046, 1318].forEach((n, i) => tone(n, 0.18, 'triangle', 0.16, i * 0.085));
+      },
+      siren() {
+        for (let i = 0; i < 4; i++) {
+          tone(960, 0.30, 'sine', 0.14, i * 0.64);
+          tone(770, 0.30, 'sine', 0.14, i * 0.64 + 0.32);
+        }
+      },
+      hugWarm() {
+        [523, 659, 784, 987, 1046].forEach((n, i) => tone(n, 0.26, 'sine', 0.15, i * 0.12));
+      },
+      clearFanfare() {
+        [523, 659, 784, 659, 784, 1046, 1318, 1568].forEach((n, i) => tone(n, 0.22, 'triangle', 0.17, i * 0.095));
+      }
+    };
+  })();
+
+
+  /* =========================================================
+   * 4.5 CUTE MIMI-CHAN VOICE (Web Speech API ja-JP)
+   * ========================================================= */
+  const Voice = (() => {
+    let preferredVoice = null;
+
+    function pickVoice() {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        const voices = window.speechSynthesis.getVoices() || [];
+        const ja = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+        preferredVoice =
+          ja.find(v => /kyoko|nanami|haruka|ayumi|sayaka|google/i.test(v.name)) ||
+          ja[0] || null;
+      } catch (e) {}
+    }
+
+    try {
+      if ('speechSynthesis' in window) {
+        pickVoice();
+        window.speechSynthesis.onvoiceschanged = pickVoice;
+      }
+    } catch (e) {}
+
+    function stop() {
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
+
+    function speak(text, pitch = 1.62, rate = 1.08) {
+      if (Sound.isMuted() || !text) return;
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ja-JP';
+        if (preferredVoice) u.voice = preferredVoice;
+        u.pitch = pitch;
+        u.rate = rate;
+        u.volume = 0.92;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    const okLines = ['やったー！ せいかい！', 'すごいね！ ピンチを ふきとばしたよ！', 'やったあ！ つぎへ すすもう！', 'かんぺき！'];
+    const ngLines = ['いたた… もういちど がんばろう！', 'あわわ！ ざんねん…', 'ううっ、つぎは せいかいするぞ！'];
+
+    return {
+      speak,
+      stop,
+      ok() { speak(okLines[Math.floor(Math.random() * okLines.length)], 1.68, 1.12); },
+      ng() { speak(ngLines[Math.floor(Math.random() * ngLines.length)], 1.48, 1.02); },
+      dress() { speak('わあ！ かわいい！ にあうかな？', 1.7, 1.1); }
+    };
+  })();
+
+  /* =========================================================
+   * 5. HIGH-CRAFT THREE.JS 3D ENGINE
+   * ========================================================= */
+  const World3D = (() => {
+    const container = document.getElementById('world3d');
+    let renderer, scene, camera;
+    let hemiLight, dirLight, houseLight, sirenLight;
+    let skyDome, skyTextures = [];
+    let sunMesh, starsGroup, cloudsGroup, firefliesGroup;
+    let usachan, papaUsagi, mamaUsagi, ambulance, homeGroup, cakeTable, milestoneArch;
+    let obstacleGroup = null;
+    let particles = [];
+    let heartParticles = [];
+    let smokePuffs = [];
+
+    let stepDist = 11.5;
+    const HOME_Z = -20 * 11.5 - 6;
+
+    // --- High-Craft Procedural Canvas Textures ---
+    function makeSkyTexture(topHex, midHex, botHex) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      const gr = g.createLinearGradient(0, 0, 0, 512);
+      gr.addColorStop(0.0, topHex);
+      gr.addColorStop(0.45, midHex);
+      gr.addColorStop(0.72, botHex);
+      gr.addColorStop(1.0, botHex);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 512, 512);
+      // Soft painted horizon wisps
+      g.fillStyle = 'rgba(255,255,255,0.16)';
+      for (let i = 0; i < 14; i++) {
+        g.beginPath();
+        g.ellipse(Math.random() * 512, 160 + Math.random() * 110, 45 + Math.random() * 55, 10 + Math.random() * 10, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      return tex;
+    }
+
+    function makeRoadTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const g = c.getContext('2d');
+      g.fillStyle = '#9A887B';
+      g.fillRect(0, 0, 256, 512);
+      // Brick / stone paving rows
+      g.strokeStyle = 'rgba(65, 50, 40, 0.24)';
+      g.lineWidth = 2;
+      for (let y = 0; y < 512; y += 32) {
+        g.beginPath(); g.moveTo(18, y); g.lineTo(238, y); g.stroke();
+        const offset = (y / 32) % 2 === 0 ? 0 : 28;
+        for (let x = 22 + offset; x < 235; x += 56) {
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke();
+        }
+      }
+      // Subtle pebble speckles
+      for (let i = 0; i < 450; i++) {
+        g.fillStyle = i % 2 === 0 ? 'rgba(255,245,235,0.12)' : 'rgba(60,45,35,0.12)';
+        g.fillRect(18 + Math.random() * 220, Math.random() * 512, 4, 3);
+      }
+      // Warm stone curbs
+      g.fillStyle = '#E8DACB';
+      g.fillRect(0, 0, 18, 512);
+      g.fillRect(238, 0, 18, 512);
+      g.fillStyle = '#C9B5A3';
+      g.fillRect(16, 0, 3, 512);
+      g.fillRect(237, 0, 3, 512);
+      // Center dashes
+      g.fillStyle = '#FFF7EB';
+      for (let y = 14; y < 512; y += 64) g.fillRect(123, y, 10, 32);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 36);
+      return tex;
+    }
+
+    function makeGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = '#6AB85E';
+      g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 650; i++) {
+        const r = Math.random();
+        g.fillStyle = r < 0.45 ? '#80CE72' : (r < 0.85 ? '#549E4B' : (r < 0.94 ? '#FFF3B0' : '#FFC2D9'));
+        g.fillRect(Math.random() * 256, Math.random() * 256, r >= 0.85 ? 4 : 5, r >= 0.85 ? 4 : 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(24, 52);
+      return tex;
+    }
+
+    function makeAwningTexture(colorA, colorB) {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 64;
+      const g = c.getContext('2d');
+      for (let x = 0; x < 128; x += 16) {
+        g.fillStyle = (x / 16) % 2 === 0 ? colorA : colorB;
+        g.fillRect(x, 0, 16, 64);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeRoofTileTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#D96244';
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(90,25,15,0.28)';
+      g.lineWidth = 2;
+      for (let y = 0; y < 128; y += 16) {
+        for (let x = 0; x < 128; x += 24) {
+          g.beginPath();
+          g.arc(x + ((y / 16) % 2 ? 12 : 0), y, 12, 0, Math.PI);
+          g.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    // --- Detailed 3D Sculpted Bunny Builder ---
+    function createBunny(opts) {
+      const {
+        scale = 1,
+        furColor = 0xFFFFFF,
+        earInner = 0xFFC2D9,
+        outfitColor = 0xFF7CA8,
+        trimColor = 0xFFF5F8,
+        hasRandoseru = false,
+        bagColor = 0xE63946,
+        headAccessory = null,
+        hasGlasses = false,
+        hasTie = false,
+        hasApron = false,
+        hasPearls = false,
+        hasLashes = false
+      } = opts;
+
+      const root = new THREE.Group();
+      const furMat = new THREE.MeshStandardMaterial({ color: furColor, roughness: 0.52, metalness: 0.04 });
+      const innerMat = new THREE.MeshStandardMaterial({ color: earInner, roughness: 0.58 });
+      const outfitMat = new THREE.MeshStandardMaterial({ color: outfitColor, roughness: 0.46 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.5 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x5A3A31, roughness: 0.35 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1E1F30, roughness: 0.15, metalness: 0.12 });
+      const cheekMat = new THREE.MeshStandardMaterial({ color: 0xFF8FB8, roughness: 0.6 });
+
+      // Layered Dress / Coat
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.02, 28), outfitMat);
+      body.position.y = 0.72;
+      body.castShadow = true;
+      root.add(body);
+
+      // Lace hem trim around skirt
+      const laceHem = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 10, 28), trimMat);
+      laceHem.rotation.x = Math.PI / 2;
+      laceHem.position.y = 0.24;
+      root.add(laceHem);
+
+      // Cute Peter Pan Collar
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 10, 22), trimMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 1.15;
+      root.add(collar);
+
+      if (hasTie) {
+        const tieMat = new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.4 });
+        const tie = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.36, 4), tieMat);
+        tie.rotation.x = Math.PI;
+        tie.position.set(0, 0.92, 0.33);
+        root.add(tie);
+      }
+
+      if (hasApron) {
+        const apron = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.51, 0.72, 20, 1, false, -0.95, 1.9),
+          new THREE.MeshStandardMaterial({ color: 0xFFFBF5, roughness: 0.62 })
+        );
+        apron.position.set(0, 0.65, 0.06);
+        root.add(apron);
+        const pocket = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.16, 0.04),
+          new THREE.MeshStandardMaterial({ color: 0xFFD6E0, roughness: 0.6 })
+        );
+        pocket.position.set(0, 0.56, 0.48);
+        root.add(pocket);
+      }
+
+      if (hasPearls) {
+        const pearlMat = new THREE.MeshStandardMaterial({ color: 0xFFFDF9, roughness: 0.18, metalness: 0.25 });
+        for (let i = -3; i <= 3; i++) {
+          const ang = i * 0.28;
+          const p = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), pearlMat);
+          p.position.set(Math.sin(ang) * 0.28, 1.12 - Math.cos(ang) * 0.03, Math.cos(ang) * 0.28);
+          root.add(p);
+        }
+      }
+
+      // Feet + Cute Shoes
+      const makeFoot = (x) => {
+        const fg = new THREE.Group();
+        fg.position.set(x, 0.15, 0.06);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.22, 12), furMat);
+        leg.position.y = 0.08;
+        const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), shoeMat);
+        shoe.scale.set(0.95, 0.65, 1.45);
+        shoe.position.z = 0.04;
+        shoe.castShadow = true;
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 16), trimMat);
+        strap.rotation.x = Math.PI / 2;
+        strap.position.set(0, 0.07, 0.03);
+        fg.add(leg, shoe, strap);
+        return fg;
+      };
+      const leftFoot = makeFoot(-0.20);
+      const rightFoot = makeFoot(0.20);
+      root.add(leftFoot, rightFoot);
+
+      // Articulated Arms + Paws
+      const makeArm = (side) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.34, 0.96, 0.04);
+        pivot.rotation.z = side * 0.18;
+        const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), outfitMat);
+        sleeve.position.y = -0.04;
+        const arm = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), furMat);
+        arm.scale.set(0.88, 1.75, 0.88);
+        arm.position.y = -0.22;
+        arm.castShadow = true;
+        pivot.add(sleeve, arm);
+        return pivot;
+      };
+      const leftArmPivot = makeArm(-1);
+      const rightArmPivot = makeArm(1);
+      root.add(leftArmPivot, rightArmPivot);
+
+      // Fluffy Tail
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), furMat);
+      tail.position.set(0, 0.44, -0.46);
+      root.add(tail);
+
+      // Sculpted Glossy Randoseru (with straps & gold clasp)
+      let bagMat = null;
+      if (hasRandoseru) {
+        const bag = new THREE.Group();
+        bagMat = new THREE.MeshStandardMaterial({ color: bagColor, roughness: 0.25, metalness: 0.14 });
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.30), bagMat);
+        box.castShadow = true;
+        bag.add(box);
+        const flap = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.16, 0.33), bagMat);
+        flap.position.set(0, 0.26, 0.01);
+        bag.add(flap);
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xFFD166, metalness: 0.65, roughness: 0.2 });
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.04), goldMat);
+        buckle.position.set(0, -0.14, -0.16);
+        const sideHook = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 8, 12), goldMat);
+        sideHook.position.set(0.30, 0.02, 0);
+        bag.add(buckle, sideHook);
+        // Shoulder straps wrapping forward
+        [-0.22, 0.22].forEach(sx => {
+          const strap = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.04, 8, 18, Math.PI), bagMat);
+          strap.rotation.y = Math.PI / 2;
+          strap.position.set(sx, 0.06, 0.18);
+          bag.add(strap);
+        });
+        bag.position.set(0, 0.86, -0.36);
+        root.add(bag);
+      }
+
+      // Head Group
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.54, 0);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.50, 28, 24), furMat);
+      head.scale.set(1.07, 0.96, 0.99);
+      head.castShadow = true;
+      headGroup.add(head);
+
+      // Expressive Eyes with Double Specular Glints & Lashes
+      [-0.19, 0.19].forEach((ex, idx) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 14), darkMat);
+        eye.position.set(ex, 0.05, 0.43);
+        headGroup.add(eye);
+        const glintBig = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), new THREE.MeshBasicMaterial({ color: 0xFFFFFF }));
+        glintBig.position.set(ex + 0.026, 0.085, 0.495);
+        const glintSmall = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), new THREE.MeshBasicMaterial({ color: 0xFFFFFF }));
+        glintSmall.position.set(ex - 0.024, 0.025, 0.495);
+        headGroup.add(glintBig, glintSmall);
+
+        if (hasLashes) {
+          const lash = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.016, 0.016), darkMat);
+          lash.position.set(ex + (idx === 0 ? -0.07 : 0.07), 0.10, 0.46);
+          lash.rotation.z = idx === 0 ? -0.45 : 0.45;
+          headGroup.add(lash);
+        }
+      });
+
+      // Cute Nose, Smile & Rosy Cheeks
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), cheekMat);
+      nose.scale.set(1.3, 0.85, 0.9);
+      nose.position.set(0, -0.035, 0.485);
+      headGroup.add(nose);
+
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 16, Math.PI), darkMat);
+      smile.rotation.z = Math.PI;
+      smile.position.set(0, -0.095, 0.465);
+      headGroup.add(smile);
+
+      [-0.31, 0.31].forEach(cx => {
+        const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), cheekMat);
+        cheek.scale.set(1.25, 0.72, 0.38);
+        cheek.position.set(cx, -0.075, 0.40);
+        headGroup.add(cheek);
+      });
+
+      // Papa's Glasses
+      if (hasGlasses) {
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x3A3F58, metalness: 0.55, roughness: 0.25 });
+        const lensMat = new THREE.MeshStandardMaterial({ color: 0xCBEBF9, transparent: true, opacity: 0.35, roughness: 0.1 });
+        [-0.19, 0.19].forEach(gx => {
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.018, 10, 22), glassMat);
+          rim.position.set(gx, 0.05, 0.485);
+          const lens = new THREE.Mesh(new THREE.CircleGeometry(0.115, 18), lensMat);
+          lens.position.set(gx, 0.05, 0.485);
+          headGroup.add(rim, lens);
+        });
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.02), glassMat);
+        bridge.position.set(0, 0.05, 0.485);
+        headGroup.add(bridge);
+      }
+
+      // Articulated Bunny Ears
+      const earOuterGeo = new THREE.SphereGeometry(0.16, 18, 16);
+      const makeEar = (side) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.20, 0.42, 0);
+        pivot.rotation.z = -side * 0.14;
+        const outer = new THREE.Mesh(earOuterGeo, furMat);
+        outer.scale.set(0.84, 2.58, 0.54);
+        outer.position.y = 0.35;
+        outer.castShadow = true;
+        const inner = new THREE.Mesh(earOuterGeo, innerMat);
+        inner.scale.set(0.48, 1.92, 0.30);
+        inner.position.set(0, 0.33, 0.06);
+        pivot.add(outer, inner);
+        return pivot;
+      };
+      const leftEarPivot = makeEar(-1);
+      const rightEarPivot = makeEar(1);
+      headGroup.add(leftEarPivot, rightEarPivot);
+
+      // Dynamic Head Accessory Mount (swappable for Dress-Up!)
+      const accMount = new THREE.Group();
+      headGroup.add(accMount);
+
+      // Dizzy stars ring
+      const dizzyRing = new THREE.Group();
+      dizzyRing.position.y = 0.96;
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2;
+        const st = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.11, 0),
+          new THREE.MeshBasicMaterial({ color: 0xFFE66D })
+        );
+        st.position.set(Math.cos(ang) * 0.52, 0, Math.sin(ang) * 0.52);
+        dizzyRing.add(st);
+      }
+      dizzyRing.visible = false;
+      headGroup.add(dizzyRing);
+
+      root.add(headGroup);
+      root.scale.setScalar(scale);
+
+      root.userData = {
+        leftFoot, rightFoot, leftArmPivot, rightArmPivot,
+        leftEarPivot, rightEarPivot, headGroup, dizzyRing,
+        outfitMat, trimMat, bagMat, accMount
+      };
+
+      if (headAccessory) {
+        applyHeadAccessory(root, headAccessory);
+      }
+      return root;
+    }
+
+    function applyHeadAccessory(bunny, item) {
+      const mount = bunny.userData.accMount;
+      while (mount.children.length) mount.remove(mount.children[0]);
+      if (!item) return;
+
+      const mat = new THREE.MeshStandardMaterial({ color: item.color, roughness: 0.3, metalness: item.type === 'tiara' ? 0.65 : 0.1 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xFFD166, roughness: 0.25, metalness: 0.55 });
+
+      if (item.type === 'ribbon') {
+        const rib = new THREE.Group();
+        const w1 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), mat);
+        w1.scale.set(1.35, 0.82, 0.5); w1.position.x = -0.13;
+        const w2 = w1.clone(); w2.position.x = 0.13;
+        const knot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), goldMat);
+        rib.add(w1, w2, knot);
+        rib.position.set(0.32, 0.62, 0.12);
+        rib.rotation.z = -0.3;
+        mount.add(rib);
+      } else if (item.type === 'flower') {
+        const fl = new THREE.Group();
+        for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI * 2;
+          const petal = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), mat);
+          petal.position.set(Math.cos(ang) * 0.11, Math.sin(ang) * 0.11, 0);
+          petal.scale.set(1, 1, 0.5);
+          fl.add(petal);
+        }
+        const center = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), goldMat);
+        center.position.z = 0.04;
+        fl.add(center);
+        fl.position.set(0.32, 0.58, 0.18);
+        mount.add(fl);
+      } else if (item.type === 'tiara') {
+        const tiara = new THREE.Group();
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 10, 20, Math.PI), goldMat);
+        band.rotation.x = Math.PI / 2;
+        band.position.y = 0.45;
+        const gem = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.09, 0),
+          new THREE.MeshStandardMaterial({ color: 0xFF3377, roughness: 0.1, metalness: 0.3, emissive: 0xFF3377, emissiveIntensity: 0.25 })
+        );
+        gem.position.set(0, 0.57, 0.20);
+        const s1 = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.15, 6), goldMat);
+        s1.position.set(-0.11, 0.53, 0.16);
+        const s2 = s1.clone(); s2.position.x = 0.11;
+        tiara.add(band, gem, s1, s2);
+        mount.add(tiara);
+      } else if (item.type === 'star') {
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.18, 0),
+          new THREE.MeshStandardMaterial({ color: item.color, emissive: item.color, emissiveIntensity: 0.35, roughness: 0.2 })
+        );
+        star.position.set(0, 0.62, 0.18);
+        mount.add(star);
+      }
+    }
+
+    function applyDressUp(prof) {
+      if (!usachan) return;
+      const headItem = DRESS_HEAD.find(i => i.id === prof.head) || DRESS_HEAD[0];
+      const outfitItem = DRESS_OUTFIT.find(i => i.id === prof.outfit) || DRESS_OUTFIT[0];
+      const bagItem = DRESS_BAG.find(i => i.id === prof.bag) || DRESS_BAG[0];
+
+      usachan.userData.outfitMat.color.setHex(outfitItem.color);
+      usachan.userData.trimMat.color.setHex(outfitItem.trim);
+      if (usachan.userData.bagMat) usachan.userData.bagMat.color.setHex(bagItem.color);
+      applyHeadAccessory(usachan, headItem);
+    }
+
+    // --- Detailed 3D Home Cottage + Garden Cake Table ---
+    function createHome() {
+      const g = new THREE.Group();
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xFFF5E6, roughness: 0.68 });
+      const timberMat = new THREE.MeshStandardMaterial({ color: 0x7F4F24, roughness: 0.72 });
+      const roofMat = new THREE.MeshStandardMaterial({ map: makeRoofTileTexture(), roughness: 0.55 });
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x9C5A2C, roughness: 0.55 });
+      const winMat = new THREE.MeshBasicMaterial({ color: 0xFFE885 });
+
+      const walls = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.6, 5.6), wallMat);
+      walls.position.y = 2.3;
+      walls.castShadow = true;
+      walls.receiveShadow = true;
+      g.add(walls);
+
+      // Timber corner beams
+      [-3.58, 3.58].forEach(bx => {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.6, 0.24), timberMat);
+        beam.position.set(bx, 2.3, 2.78);
+        g.add(beam);
+      });
+
+      // Tiled Roof
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(5.9, 3.2, 4), roofMat);
+      roof.position.y = 6.1;
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = true;
+      g.add(roof);
+
+      // Chimney
+      const chim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 2.4, 0.9),
+        new THREE.MeshStandardMaterial({ color: 0xB56576, roughness: 0.75 })
+      );
+      chim.position.set(2.1, 6.0, -0.7);
+      g.add(chim);
+
+      // Door with brass handle & porch awning
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.45, 0.18), doorMat);
+      door.position.set(0, 1.22, 2.82);
+      const knob = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xFFD166, metalness: 0.7, roughness: 0.2 })
+      );
+      knob.position.set(0.48, 1.18, 2.94);
+      const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 1.2), roofMat);
+      porchRoof.position.set(0, 2.65, 3.3);
+      porchRoof.rotation.x = 0.22;
+      g.add(door, knob, porchRoof);
+
+      // Glowing Windows with Mullions & Flowerboxes
+      [-2.15, 2.15].forEach(wx => {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.35, 0.14), winMat);
+        win.position.set(wx, 2.55, 2.82);
+        const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.08, 0.18), timberMat);
+        hBar.position.set(wx, 2.55, 2.84);
+        const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.38, 0.18), timberMat);
+        vBar.position.set(wx, 2.55, 2.84);
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.28, 0.35), timberMat);
+        box.position.set(wx, 1.76, 2.95);
+        const flowers = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 10, 8),
+          new THREE.MeshStandardMaterial({ color: 0xFF6B9D, roughness: 0.6 })
+        );
+        flowers.scale.set(2.4, 0.8, 0.8);
+        flowers.position.set(wx, 1.98, 2.98);
+        g.add(win, hBar, vBar, box, flowers);
+      });
+
+      // White Picket Fence & Welcome Mat
+      const fenceMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.55 });
+      [-4.6, -3.7, -2.8, 2.8, 3.7, 4.6].forEach(fx => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.05, 0.18), fenceMat);
+        post.position.set(fx, 0.52, 3.85);
+        g.add(post);
+      });
+      const mat = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.05, 0.8),
+        new THREE.MeshStandardMaterial({ color: 0xFFB703, roughness: 0.8 })
+      );
+      mat.position.set(0, 0.04, 3.45);
+      g.add(mat);
+
+      g.position.set(0, 0, HOME_Z - 3.6);
+      return g;
+    }
+
+    // Celebration Sweets Table for Ending Act 3!
+    function createCakeTable() {
+      const g = new THREE.Group();
+      const tableTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.85, 0.85, 0.12, 20),
+        new THREE.MeshStandardMaterial({ color: 0xFFFDF8, roughness: 0.4 })
+      );
+      tableTop.position.y = 0.78;
+      const leg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.22, 0.78, 12),
+        new THREE.MeshStandardMaterial({ color: 0xD4A373, roughness: 0.6 })
+      );
+      leg.position.y = 0.39;
+      // 2-Tier Strawberry Cake!
+      const c1 = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.46, 0.46, 0.32, 20),
+        new THREE.MeshStandardMaterial({ color: 0xFFF8F0, roughness: 0.45 })
+      );
+      c1.position.y = 0.99;
+      const c2 = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.30, 0.30, 0.25, 20),
+        new THREE.MeshStandardMaterial({ color: 0xFFCAD4, roughness: 0.45 })
+      );
+      c2.position.y = 1.27;
+      const berry = new THREE.Mesh(
+        new THREE.SphereGeometry(0.10, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.25 })
+      );
+      berry.position.y = 1.46;
+      g.add(tableTop, leg, c1, c2, berry);
+      g.position.set(0, 0, HOME_Z + 2.35);
+      g.visible = false;
+      return g;
+    }
+
+    // Golden Milestone Arch for 5/10/15 events
+    function createMilestoneArch() {
+      const g = new THREE.Group();
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xFFD166, metalness: 0.45, roughness: 0.25 });
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xFF6B9D, roughness: 0.35 });
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.22, 12, 32, Math.PI), goldMat);
+      arch.position.y = 0.1;
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), pinkMat);
+      star.position.y = 2.85;
+      g.add(arch, star);
+      g.visible = false;
+      return g;
+    }
+
+    // Detailed 3D Ambulance
+    function createAmbulance() {
+      const g = new THREE.Group();
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.24, metalness: 0.1 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.3 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x8ECAE6, roughness: 0.1, metalness: 0.3 });
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x22222E, roughness: 0.8 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.8, 4.2), whiteMat);
+      body.position.set(0, 1.3, 0); body.castShadow = true; g.add(body);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.0, 1.1), whiteMat);
+      hood.position.set(0, 0.92, 2.5); hood.castShadow = true; g.add(hood);
+      const wind = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.72, 0.15), glassMat);
+      wind.position.set(0, 1.62, 2.08); wind.rotation.x = -0.22; g.add(wind);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.26, 4.24), redMat);
+      stripe.position.set(0, 0.92, 0); g.add(stripe);
+
+      [-1.07, 1.07].forEach(sx => {
+        const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.75), redMat);
+        hBar.position.set(sx, 1.62, -0.3);
+        const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.75, 0.24), redMat);
+        vBar.position.set(sx, 1.62, -0.3);
+        g.add(hBar, vBar);
+      });
+
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xFF002B });
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.32, 16), beaconMat);
+      beacon.position.set(0, 2.35, 1.2); g.add(beacon);
+
+      const wheels = [];
+      [[-1.05, 1.8], [1.05, 1.8], [-1.05, -1.2], [1.05, -1.2]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.32, 18), tireMat);
+        w.rotation.z = Math.PI / 2; w.position.set(wx, 0.46, wz); w.castShadow = true;
+        g.add(w); wheels.push(w);
+      });
+
+      g.userData = { beaconMat, wheels };
+      g.visible = false;
+      return g;
+    }
+
+    // Build Rich Multi-Layered Scenery across all 4 Areas
+    function buildScenery() {
+      const group = new THREE.Group();
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7F4F24, roughness: 0.85 });
+      const leaf1 = new THREE.MeshStandardMaterial({ color: 0x52B788, roughness: 0.68 });
+      const leaf2 = new THREE.MeshStandardMaterial({ color: 0x40916C, roughness: 0.68 });
+      const blossomMat = new THREE.MeshStandardMaterial({ color: 0xFFB3C6, roughness: 0.65 });
+      const fenceMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.6 });
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x3D405B, metalness: 0.45, roughness: 0.38 });
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xFFE885 });
+      const awningTex1 = makeAwningTexture('#FF6B9D', '#FFFFFF');
+      const awningTex2 = makeAwningTexture('#3A86FF', '#FFFFFF');
+
+      // School building behind start (z = +5)
+      const school = new THREE.Group();
+      const sWall = new THREE.Mesh(new THREE.BoxGeometry(10, 5.2, 4.2), new THREE.MeshStandardMaterial({ color: 0xFFF4E6, roughness: 0.7 }));
+      sWall.position.y = 2.6;
+      const sRoof = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.7, 4.6), new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.55 }));
+      sRoof.position.y = 5.4;
+      const clock = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.16, 18), new THREE.MeshBasicMaterial({ color: 0xFFFFFF }));
+      clock.rotation.x = Math.PI / 2; clock.position.set(0, 4.2, -2.15);
+      school.add(sWall, sRoof, clock);
+      school.position.set(-7.5, 0, 5);
+      group.add(school);
+
+      for (let i = 0; i < 21; i++) {
+        const z = -i * 11.5;
+        const areaIdx = Math.min(3, Math.floor(i / 5));
+
+        [-1, 1].forEach(side => {
+          const xBase = side * (4.6 + (i % 2) * 0.7);
+
+          // Roadside flower bush
+          const bush = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), i % 3 === 0 ? blossomMat : leaf1);
+          bush.scale.set(1.3, 0.85, 1.1);
+          bush.position.set(side * 3.45, 0.38, z - 4.5);
+          group.add(bush);
+
+          if (areaIdx === 0) {
+            // Area 1: School Road — layered trees & white picket fence
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 1.7, 10), trunkMat);
+            trunk.position.y = 0.85;
+            const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.15, 14, 12), i % 2 ? blossomMat : leaf1);
+            c1.position.y = 2.25; c1.castShadow = true;
+            const c2 = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), i % 2 ? blossomMat : leaf2);
+            c2.position.set(0.55, 2.75, 0.2);
+            tree.add(trunk, c1, c2);
+            tree.position.set(xBase, 0, z - 2);
+            group.add(tree);
+
+            const fence = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 4.2), fenceMat);
+            fence.position.set(side * 3.25, 0.36, z - 1.5);
+            group.add(fence);
+          } else if (areaIdx === 1) {
+            // Area 2: Shopping Street — striped awnings, glowing windows, overhead garlands
+            const shop = new THREE.Group();
+            const colors = [0xFFD6E0, 0xCDE8FF, 0xFFF3B0, 0xE2D4F0];
+            const b = new THREE.Mesh(
+              new THREE.BoxGeometry(3.4, 3.8 + (i % 2) * 0.9, 4.8),
+              new THREE.MeshStandardMaterial({ color: colors[(i + (side > 0 ? 1 : 0)) % colors.length], roughness: 0.62 })
+            );
+            b.position.y = 1.9; b.castShadow = true;
+            const win = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.4, 2.4), bulbMat);
+            win.position.set(-side * 1.72, 1.4, 0);
+            const awn = new THREE.Mesh(
+              new THREE.BoxGeometry(1.3, 0.22, 4.0),
+              new THREE.MeshStandardMaterial({ map: side > 0 ? awningTex1 : awningTex2, roughness: 0.5 })
+            );
+            awn.position.set(-side * 1.9, 2.4, 0);
+            awn.rotation.z = side * 0.28;
+            shop.add(b, win, awn);
+            shop.position.set(side * 6.0, 0, z - 2);
+            group.add(shop);
+          } else if (areaIdx === 2) {
+            // Area 3: Magical Twilight Park — tiered pine trees & benches
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.6, 10), trunkMat);
+            trunk.position.y = 0.8;
+            const t1 = new THREE.Mesh(new THREE.ConeGeometry(1.4, 2.1, 12), leaf2);
+            t1.position.y = 2.2; t1.castShadow = true;
+            const t2 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 1.8, 12), leaf1);
+            t2.position.y = 3.3; t2.castShadow = true;
+            tree.add(trunk, t1, t2);
+            tree.position.set(xBase + side * 0.6, 0, z - 1);
+            group.add(tree);
+
+            if (side === 1 && i % 2 === 0) {
+              const bench = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 1.8), trunkMat);
+              bench.position.set(3.6, 0.28, z - 5);
+              group.add(bench);
+            }
+          } else {
+            // Area 4: Starry Hill — vintage glowing streetlamps
+            const lamp = new THREE.Group();
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 3.6, 10), poleMat);
+            pole.position.y = 1.8;
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.25, 8), poleMat);
+            cap.position.y = 3.82;
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), bulbMat);
+            bulb.position.y = 3.56;
+            lamp.add(pole, cap, bulb);
+            lamp.position.set(side * 3.85, 0, z - 2);
+            group.add(lamp);
+          }
+        });
+      }
+
+      // Drifting 3D Fluffy Clouds
+      cloudsGroup = new THREE.Group();
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.9, transparent: true, opacity: 0.9 });
+      for (let c = 0; c < 18; c++) {
+        const cl = new THREE.Group();
+        [[-0.8, 0], [0, 0.3], [0.85, 0]].forEach(([cx, cy], idx) => {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(idx === 1 ? 1.15 : 0.85, 12, 10), cloudMat);
+          puff.position.set(cx, cy, 0);
+          cl.add(puff);
+        });
+        cl.position.set((Math.random() - 0.5) * 65, 11 + Math.random() * 8, -c * 14);
+        cl.scale.setScalar(1.2 + Math.random() * 0.9);
+        cloudsGroup.add(cl);
+      }
+      scene.add(cloudsGroup);
+
+      // Magical Fireflies for Area 3 & 4
+      firefliesGroup = new THREE.Group();
+      const ffMat = new THREE.MeshBasicMaterial({ color: 0xFFE66D });
+      for (let f = 0; f < 35; f++) {
+        const ff = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), ffMat);
+        ff.position.set((Math.random() - 0.5) * 14, 0.8 + Math.random() * 3.2, -110 - Math.random() * 120);
+        ff.userData = { baseY: ff.position.y, phase: Math.random() * Math.PI * 2 };
+        firefliesGroup.add(ff);
+      }
+      scene.add(firefliesGroup);
+
+      scene.add(group);
+    }
+
+    function spawnObstacle(type, zPos) {
+      if (obstacleGroup) { scene.remove(obstacleGroup); obstacleGroup = null; }
+      const g = new THREE.Group();
+
+      if (type === 'puddle') {
+        const water = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.5, 1.5, 0.08, 24),
+          new THREE.MeshStandardMaterial({ color: 0x4CC9F0, roughness: 0.08, metalness: 0.35 })
+        );
+        water.position.y = 0.05; g.add(water);
+      } else if (type === 'ghost') {
+        const ghostMat = new THREE.MeshStandardMaterial({
+          color: 0xECEBFF, transparent: true, opacity: 0.9, roughness: 0.3, emissive: 0x5A4FCF, emissiveIntensity: 0.25
+        });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 18), ghostMat);
+        body.scale.set(1, 1.35, 1); body.position.y = 1.25;
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x222244 });
+        [-0.22, 0.22].forEach(ex => {
+          const e = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), eyeMat);
+          e.position.set(ex, 1.45, 0.68); g.add(e);
+        });
+        g.add(body);
+      } else if (type === 'apple') {
+        const apple = new THREE.Mesh(new THREE.SphereGeometry(0.85, 22, 18), new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.22 }));
+        apple.position.y = 0.9; apple.castShadow = true;
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), new THREE.MeshStandardMaterial({ color: 0x40916C, roughness: 0.6 }));
+        leaf.scale.set(1.5, 0.4, 0.8); leaf.position.set(0.25, 1.75, 0);
+        g.add(apple, leaf);
+      } else if (type === 'crow') {
+        const blackMat = new THREE.MeshStandardMaterial({ color: 0x222230, roughness: 0.45 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 14), blackMat);
+        body.scale.set(1, 0.85, 1.3); body.position.y = 1.4;
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0xFFB703, roughness: 0.4 }));
+        beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.42, 0.82);
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.55), blackMat);
+        wingL.position.set(-0.75, 1.5, 0);
+        const wingR = wingL.clone(); wingR.position.x = 0.75;
+        g.add(body, beak, wingL, wingR);
+      } else if (type === 'cat') {
+        const catMat = new THREE.MeshStandardMaterial({ color: 0xF4A261, roughness: 0.6 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 14), catMat); body.position.y = 0.65;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 14), catMat); head.position.set(0, 1.25, 0.25);
+        [-0.25, 0.25].forEach(ex => {
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 8), catMat);
+          ear.position.set(ex, 1.65, 0.25); g.add(ear);
+        });
+        g.add(body, head);
+      } else if (type === 'magnet') {
+        const red = new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.3 });
+        const blue = new THREE.MeshStandardMaterial({ color: 0x3A86FF, roughness: 0.3 });
+        const left = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.3, 0.38), red); left.position.set(-0.55, 1.0, 0);
+        const right = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.3, 0.38), blue); right.position.set(0.55, 1.0, 0);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.38, 0.38), red); top.position.set(0, 1.55, 0);
+        g.add(left, right, top);
+      } else if (type === 'bug') {
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.68, 18, 14), new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.25 }));
+        shell.scale.set(1, 0.72, 1.2); shell.position.y = 0.52;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), new THREE.MeshStandardMaterial({ color: 0x222230, roughness: 0.4 }));
+        head.position.set(0, 0.45, 0.75); g.add(shell, head);
+      } else if (type === 'gate') {
+        const pillarMat = new THREE.MeshStandardMaterial({ color: 0xFFB703, roughness: 0.35, metalness: 0.25 });
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.2, 0.35), pillarMat); p1.position.set(-1.1, 1.1, 0);
+        const p2 = p1.clone(); p2.position.x = 1.1;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.4, 0.4), pillarMat); bar.position.set(0, 2.1, 0);
+        g.add(p1, p2, bar);
+      } else if (type === 'wind') {
+        const windMat = new THREE.MeshStandardMaterial({ color: 0x90E0EF, transparent: true, opacity: 0.72, roughness: 0.2 });
+        for (let r = 0; r < 4; r++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35 + r * 0.22, 0.08, 10, 20), windMat);
+          ring.rotation.x = Math.PI / 2; ring.position.y = 0.35 + r * 0.48; g.add(ring);
+        }
+      } else {
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0xB07D4F, roughness: 0.75 });
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.8, 10), woodMat); pole.position.y = 0.9;
+        const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.95, 0.18), new THREE.MeshStandardMaterial({ color: 0xFFF3D6, roughness: 0.6 }));
+        board.position.set(0, 1.55, 0); g.add(pole, board);
+      }
+
+      g.position.set(0, 0, zPos);
+      g.userData = { type, cleared: false, scale: 1 };
+      scene.add(g);
+      obstacleGroup = g;
+    }
+
+    function burstSparkles(x, y, z, colorHex = 0xFFE66D, count = 26) {
+      const geo = new THREE.OctahedronGeometry(0.13, 0);
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? colorHex : (i % 3 === 1 ? 0xFF6B9D : 0x4CC9F0) });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        const angle = Math.random() * Math.PI * 2;
+        const spd = 2.0 + Math.random() * 4.0;
+        m.userData = { vx: Math.cos(angle) * spd, vy: 2.8 + Math.random() * 4.2, vz: Math.sin(angle) * spd, life: 1.1 };
+        scene.add(m);
+        particles.push(m);
+      }
+    }
+
+    function spawnFloatingHeart(x, y, z) {
+      const mat = new THREE.MeshBasicMaterial({ color: Math.random() > 0.35 ? 0xFF4D88 : 0xFFD166 });
+      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), mat);
+      m.position.set(x + (Math.random() - 0.5) * 2.5, y, z + (Math.random() - 0.5) * 1.5);
+      m.userData = { vy: 1.15 + Math.random() * 1.0, life: 1.9 };
+      scene.add(m);
+      heartParticles.push(m);
+    }
+
+    function init() {
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(AREAS[0].fog, 0.014);
+
+      camera = new THREE.PerspectiveCamera(48, container.clientWidth / container.clientHeight, 0.1, 220);
+      camera.position.set(0, 2.2, 4.6);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.02;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      // Gradient SkyDome for all 4 Areas
+      skyTextures = AREAS.map(a => makeSkyTexture(a.skyTop, a.skyMid, a.skyBot));
+      skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(140, 24, 18),
+        new THREE.MeshBasicMaterial({ map: skyTextures[0], side: THREE.BackSide, fog: false })
+      );
+      scene.add(skyDome);
+
+      // Warm Balanced Lights
+      hemiLight = new THREE.HemisphereLight(0xFFFDF8, 0xE6D3C3, 0.72);
+      scene.add(hemiLight);
+
+      dirLight = new THREE.DirectionalLight(0xFFF4DC, 0.85);
+      dirLight.position.set(12, 22, 14);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      scene.add(dirLight);
+
+      // Ground & Cobblestone Road
+      const grassMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(160, 340),
+        new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.94 })
+      );
+      grassMesh.rotation.x = -Math.PI / 2;
+      grassMesh.position.set(0, -0.02, -115);
+      grassMesh.receiveShadow = true;
+      scene.add(grassMesh);
+
+      const roadMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.6, 280),
+        new THREE.MeshStandardMaterial({ map: makeRoadTexture(), roughness: 0.85 })
+      );
+      roadMesh.rotation.x = -Math.PI / 2;
+      roadMesh.position.set(0, 0.01, -118);
+      roadMesh.receiveShadow = true;
+      scene.add(roadMesh);
+
+      // Sun / Stars
+      sunMesh = new THREE.Mesh(new THREE.SphereGeometry(2.8, 20, 16), new THREE.MeshBasicMaterial({ color: 0xFFF4B8 }));
+      sunMesh.position.set(15, 17, -75);
+      scene.add(sunMesh);
+
+      starsGroup = new THREE.Group();
+      const starGeo = new THREE.SphereGeometry(0.18, 8, 8);
+      const starMat = new THREE.MeshBasicMaterial({ color: 0xFFF6CC });
+      for (let i = 0; i < 70; i++) {
+        const st = new THREE.Mesh(starGeo, starMat);
+        st.position.set((Math.random() - 0.5) * 95, 14 + Math.random() * 26, -35 - Math.random() * 230);
+        starsGroup.add(st);
+      }
+      starsGroup.visible = false;
+      scene.add(starsGroup);
+
+      buildScenery();
+
+      homeGroup = createHome();
+      scene.add(homeGroup);
+      cakeTable = createCakeTable();
+      scene.add(cakeTable);
+      milestoneArch = createMilestoneArch();
+      scene.add(milestoneArch);
+
+      houseLight = new THREE.PointLight(0xFFD166, 2.5, 24);
+      houseLight.position.set(0, 3.4, HOME_Z + 1.6);
+      scene.add(houseLight);
+
+      // Characters
+      usachan = createBunny({
+        scale: 0.92,
+        furColor: 0xFFFFFF,
+        outfitColor: 0xFF7CA8,
+        trimColor: 0xFFF5F8,
+        hasRandoseru: true,
+        bagColor: 0xE63946,
+        hasLashes: true
+      });
+      applyDressUp(profile);
+      scene.add(usachan);
+
+      papaUsagi = createBunny({
+        scale: 1.24,
+        furColor: 0xF7F2EC,
+        earInner: 0xE8C8B8,
+        outfitColor: 0x3A86FF,
+        trimColor: 0xFFFFFF,
+        hasGlasses: true,
+        hasTie: true
+      });
+      papaUsagi.position.set(-1.35, 0, HOME_Z + 0.5);
+      scene.add(papaUsagi);
+
+      mamaUsagi = createBunny({
+        scale: 1.14,
+        furColor: 0xFFFBF7,
+        earInner: 0xFFC2D9,
+        outfitColor: 0xFF9F68,
+        trimColor: 0xFFF5E6,
+        hasApron: true,
+        hasPearls: true,
+        hasLashes: true,
+        headAccessory: { type: 'ribbon', color: 0xE63946 }
+      });
+      mamaUsagi.position.set(1.35, 0, HOME_Z + 0.5);
+      scene.add(mamaUsagi);
+
+      ambulance = createAmbulance();
+      scene.add(ambulance);
+      sirenLight = new THREE.PointLight(0xFF002B, 0, 16);
+      scene.add(sirenLight);
+    }
+
+    function resize() {
+      if (!renderer || !camera) return;
+      const w = container.clientWidth || 360;
+      const h = container.clientHeight || 640;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    let currentArea = -1;
+    let targetFog = new THREE.Color(AREAS[0].fog);
+
+    function setAreaTheme(areaIdx) {
+      if (areaIdx === currentArea) return;
+      currentArea = areaIdx;
+      const a = AREAS[areaIdx] || AREAS[0];
+      targetFog.setHex(a.fog);
+      skyDome.material.map = skyTextures[areaIdx] || skyTextures[0];
+      skyDome.material.needsUpdate = true;
+      sunMesh.material.color.setHex(a.sun);
+      starsGroup.visible = areaIdx === 3;
+    }
+
+    function update(dt, st) {
+      if (!renderer) return;
+      scene.fog.color.lerp(targetFog, dt * 2.5);
+      skyDome.position.z = usachan.position.z;
+
+      const u = usachan.userData;
+      const p = papaUsagi.userData;
+      const m = mamaUsagi.userData;
+      const t = st.t;
+
+      // Drifting clouds & fireflies
+      if (cloudsGroup) {
+        cloudsGroup.children.forEach((cl, i) => {
+          cl.position.x += dt * (0.35 + (i % 3) * 0.15);
+          if (cl.position.x > 38) cl.position.x = -38;
+        });
+      }
+      if (firefliesGroup) {
+        firefliesGroup.children.forEach(ff => {
+          ff.position.y = ff.userData.baseY + Math.sin(t * 2.5 + ff.userData.phase) * 0.4;
+        });
+      }
+
+      // Chimney smoke puffs near home
+      if ((st.mode === 'ENDING' || st.mode === 'CLEAR' || st.idx >= 15) && Math.random() < dt * 2.4) {
+        const puff = new THREE.Mesh(
+          new THREE.SphereGeometry(0.26, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.55 })
+        );
+        puff.position.set(2.1, 7.2, HOME_Z - 4.3);
+        puff.userData = { life: 2.2 };
+        scene.add(puff);
+        smokePuffs.push(puff);
+      }
+      for (let i = smokePuffs.length - 1; i >= 0; i--) {
+        const sp = smokePuffs[i];
+        sp.userData.life -= dt;
+        sp.position.y += dt * 0.9;
+        sp.position.x += dt * 0.25;
+        sp.scale.addScalar(dt * 0.5);
+        sp.material.opacity = Math.max(0, sp.userData.life * 0.25);
+        if (sp.userData.life <= 0) { scene.remove(sp); smokePuffs.splice(i, 1); }
+      }
+
+      // Milestone Arch visibility
+      milestoneArch.visible = (st.mode === 'MILESTONE');
+      if (milestoneArch.visible) {
+        milestoneArch.position.set(0, 0, usachan.position.z - 2.6);
+      }
+
+      // --- Character Positions & Animations by State ---
+      const desiredZ = (st.mode === 'ENDING' || st.mode === 'CLEAR')
+        ? (st.mode === 'ENDING' && st.endingAct === 0 ? HOME_Z + 3.4 : HOME_Z + 0.95)
+        : (-st.idx * stepDist);
+
+      if (st.mode === 'TITLE' || st.mode === 'STORY') {
+        usachan.position.set(0, Math.abs(Math.sin(t * 3.5)) * 0.06, 0);
+        usachan.rotation.set(0, Math.sin(t * 0.65) * 0.38, 0);
+        u.dizzyRing.visible = false;
+      } else if (st.mode === 'DRESSUP') {
+        // Live turntable preview!
+        usachan.position.set(0, Math.abs(Math.sin(t * 4.0)) * 0.08, 0);
+        usachan.rotation.set(0, t * 0.9, 0);
+        u.dizzyRing.visible = false;
+      } else if (st.mode === 'MILESTONE') {
+        usachan.position.z += (desiredZ - usachan.position.z) * Math.min(1, dt * 4);
+        usachan.position.y = Math.abs(Math.sin(t * 7)) * 0.55;
+        usachan.rotation.set(0, Math.sin(t * 3) * 0.5, 0); // Faces camera happily!
+        u.leftArmPivot.rotation.x = -2.2;
+        u.rightArmPivot.rotation.x = -2.2;
+        u.dizzyRing.visible = false;
+      } else if (st.mode === 'ENDING' || st.mode === 'CLEAR') {
+        usachan.position.z += (desiredZ - usachan.position.z) * Math.min(1, dt * 3.2);
+        usachan.rotation.z = 0;
+        u.dizzyRing.visible = false;
+
+        if (st.mode === 'ENDING' && st.endingAct === 0) {
+          // Act 1: Running eagerly toward Papa & Mama waving!
+          usachan.rotation.y = Math.PI;
+          usachan.position.y = Math.abs(Math.sin(t * 14)) * 0.25;
+          papaUsagi.position.set(-1.35, Math.abs(Math.sin(t * 6)) * 0.14, HOME_Z + 0.6);
+          mamaUsagi.position.set(1.35, Math.abs(Math.sin(t * 6 + 1)) * 0.14, HOME_Z + 0.6);
+          papaUsagi.rotation.set(0, 0.15, 0);
+          mamaUsagi.rotation.set(0, -0.15, 0);
+          p.rightArmPivot.rotation.x = -2.5 + Math.sin(t * 12) * 0.35;
+          m.leftArmPivot.rotation.x = -2.5 + Math.sin(t * 12) * 0.35;
+          cakeTable.visible = false;
+        } else if (st.mode === 'ENDING' && st.endingAct === 1) {
+          // Act 2: Warm 3D Family Group Hug!
+          usachan.rotation.y = Math.PI;
+          usachan.position.y = Math.abs(Math.sin(t * 4)) * 0.08;
+          papaUsagi.position.x += (-0.66 - papaUsagi.position.x) * Math.min(1, dt * 4);
+          papaUsagi.position.z += (HOME_Z + 0.92 - papaUsagi.position.z) * Math.min(1, dt * 4);
+          papaUsagi.rotation.set(0, 0.72, -0.16);
+          p.leftArmPivot.rotation.set(-1.25, 0, -0.4);
+          p.rightArmPivot.rotation.set(-1.25, 0, 0.55);
+
+          mamaUsagi.position.x += (0.66 - mamaUsagi.position.x) * Math.min(1, dt * 4);
+          mamaUsagi.position.z += (HOME_Z + 0.92 - mamaUsagi.position.z) * Math.min(1, dt * 4);
+          mamaUsagi.rotation.set(0, -0.72, 0.16);
+          m.leftArmPivot.rotation.set(-1.25, 0, -0.55);
+          m.rightArmPivot.rotation.set(-1.25, 0, 0.4);
+
+          u.leftArmPivot.rotation.set(-1.15, 0, 0);
+          u.rightArmPivot.rotation.set(-1.15, 0, 0);
+          cakeTable.visible = false;
+          if (Math.random() < dt * 9) spawnFloatingHeart(0, 1.8, HOME_Z + 0.9);
+        } else {
+          // Act 3 & CLEAR: Family Celebration Jump around Cake Table!
+          usachan.rotation.y = 0;
+          usachan.position.y = Math.abs(Math.sin(t * 6.5)) * 0.45;
+          papaUsagi.position.x += (-1.25 - papaUsagi.position.x) * Math.min(1, dt * 4);
+          papaUsagi.position.y = Math.abs(Math.sin(t * 6.5 + 0.8)) * 0.35;
+          papaUsagi.rotation.set(0, 0.25, 0);
+          p.leftArmPivot.rotation.set(-2.3, 0, 0);
+          p.rightArmPivot.rotation.set(-2.3, 0, 0);
+
+          mamaUsagi.position.x += (1.25 - mamaUsagi.position.x) * Math.min(1, dt * 4);
+          mamaUsagi.position.y = Math.abs(Math.sin(t * 6.5 + 1.6)) * 0.35;
+          mamaUsagi.rotation.set(0, -0.25, 0);
+          m.leftArmPivot.rotation.set(-2.3, 0, 0);
+          m.rightArmPivot.rotation.set(-2.3, 0, 0);
+
+          u.leftArmPivot.rotation.set(-2.2, 0, 0);
+          u.rightArmPivot.rotation.set(-2.2, 0, 0);
+          cakeTable.visible = true;
+          if (Math.random() < dt * 7) spawnFloatingHeart(0, 2.0, HOME_Z + 1.2);
+        }
+      } else {
+        // PLAYING / PAUSED / AMBULANCE / GAMEOVER
+        usachan.position.z += (desiredZ - usachan.position.z) * Math.min(1, dt * 4.5);
+        usachan.rotation.y = Math.PI;
+        cakeTable.visible = false;
+        papaUsagi.position.set(-1.35, 0, HOME_Z + 0.5);
+        mamaUsagi.position.set(1.35, 0, HOME_Z + 0.5);
+        p.leftArmPivot.rotation.set(0, 0, 0); p.rightArmPivot.rotation.set(0, 0, 0);
+        m.leftArmPivot.rotation.set(0, 0, 0); m.rightArmPivot.rotation.set(0, 0, 0);
+        u.leftArmPivot.rotation.set(0, 0, -0.18); u.rightArmPivot.rotation.set(0, 0, 0.18);
+
+        const isMoving = Math.abs(desiredZ - usachan.position.z) > 0.15;
+        if (st.usaMood === 'faint') {
+          usachan.rotation.z += (-Math.PI / 2 - usachan.rotation.z) * Math.min(1, dt * 8);
+          usachan.position.y = 0.35;
+          u.dizzyRing.visible = true;
+          u.dizzyRing.rotation.y = t * 5;
+        } else {
+          usachan.rotation.z += (0 - usachan.rotation.z) * Math.min(1, dt * 10);
+          const jumpY = Math.sin(st.usaJump * Math.PI) * 1.45;
+          const walkBob = isMoving ? Math.abs(Math.sin(t * 14)) * 0.22 : Math.abs(Math.sin(t * 3.5)) * 0.06;
+          usachan.position.y = jumpY + walkBob;
+          u.dizzyRing.visible = st.usaMood === 'worried';
+          if (u.dizzyRing.visible) u.dizzyRing.rotation.y = t * 5;
+          const swing = isMoving ? Math.sin(t * 14) * 0.38 : Math.sin(t * 3.5) * 0.06;
+          u.leftFoot.position.z = 0.06 + swing * 0.32;
+          u.rightFoot.position.z = 0.06 - swing * 0.32;
+        }
+      }
+
+      // Ears natural bounce
+      u.leftEarPivot.rotation.x = Math.sin(t * 5.8) * 0.14;
+      u.rightEarPivot.rotation.x = Math.sin(t * 5.8 + 0.6) * 0.14;
+
+      // Obstacle animation
+      if (obstacleGroup) {
+        obstacleGroup.rotation.y += dt * (obstacleGroup.userData.type === 'wind' ? 5.0 : 1.1);
+        if (obstacleGroup.userData.cleared) {
+          obstacleGroup.userData.scale = Math.max(0, obstacleGroup.userData.scale - dt * 4.5);
+          obstacleGroup.scale.setScalar(obstacleGroup.userData.scale);
+          obstacleGroup.position.y += dt * 4;
+        }
+      }
+
+      // Ambulance Cutscene
+      if (st.mode === 'AMBULANCE') {
+        ambulance.visible = true;
+        const targetAmbZ = usachan.position.z - 0.8;
+        ambulance.position.x = 1.65;
+        if (st.ambulanceTimer < 0.05) ambulance.position.z = usachan.position.z - 22;
+        ambulance.position.z += (targetAmbZ - ambulance.position.z) * Math.min(1, dt * 2.6);
+        ambulance.userData.wheels.forEach(w => (w.rotation.x += dt * 10));
+        const flash = Math.floor(t * 10) % 2 === 0;
+        ambulance.userData.beaconMat.color.setHex(flash ? 0xFF002B : 0xFF99AA);
+        sirenLight.intensity = flash ? 4.2 : 0.4;
+        sirenLight.position.set(ambulance.position.x, 2.8, ambulance.position.z + 1.0);
+      } else {
+        ambulance.visible = false;
+        sirenLight.intensity = 0;
+      }
+
+      sunMesh.position.z = usachan.position.z - 75;
+
+      // --- Dynamic Camera Choreography ---
+      const shakeX = st.shakeTime > 0 ? (Math.random() - 0.5) * 0.35 : 0;
+      const shakeY = st.shakeTime > 0 ? (Math.random() - 0.5) * 0.25 : 0;
+
+      if (st.mode === 'TITLE') {
+        camera.position.set(Math.sin(t * 0.45) * 2.0, 2.15, 4.5);
+        camera.lookAt(0, 1.2, 0);
+      } else if (st.mode === 'DRESSUP') {
+        camera.position.set(0, 2.05, 4.0);
+        camera.lookAt(0, 0.85, 0); // Frames Usachan cleanly in upper half above dress-up panel
+      } else if (st.mode === 'STORY') {
+        const ang = st.storyIdx * 0.45 + t * 0.14;
+        camera.position.set(Math.sin(ang) * 2.9, 2.3, 4.2 + Math.cos(ang) * 0.6);
+        camera.lookAt(0, 1.2, -1.5);
+      } else if (st.mode === 'MILESTONE') {
+        camera.position.set(Math.sin(t * 0.7) * 1.6, 2.35, usachan.position.z + 4.4);
+        camera.lookAt(0, 1.25, usachan.position.z - 0.8);
+      } else if (st.mode === 'ENDING' || st.mode === 'CLEAR') {
+        if (st.mode === 'ENDING' && st.endingAct === 0) {
+          camera.position.set(1.6, 2.4, HOME_Z + 7.2);
+          camera.lookAt(0, 1.4, HOME_Z + 0.5);
+        } else if (st.mode === 'ENDING' && st.endingAct === 1) {
+          // Close, intimate 3D orbit around the family hug!
+          camera.position.set(Math.sin(t * 0.65) * 2.3, 2.15, HOME_Z + 4.3);
+          camera.lookAt(0, 1.25, HOME_Z + 0.9);
+        } else {
+          camera.position.set(Math.sin(t * 0.5) * 2.8, 2.55, HOME_Z + 6.2);
+          camera.lookAt(0, 1.0, HOME_Z + 1.0);
+        }
+      } else if (st.mode === 'AMBULANCE' || st.mode === 'GAMEOVER') {
+        camera.position.set(-2.8 + shakeX, 2.8 + shakeY, usachan.position.z + 5.8);
+        camera.lookAt(0.6, 1.1, usachan.position.z - 0.5);
+      } else {
+        const camZ = usachan.position.z + 5.6;
+        camera.position.x += (0.45 + shakeX - camera.position.x) * Math.min(1, dt * 6);
+        camera.position.y += (2.85 + shakeY - camera.position.y) * Math.min(1, dt * 6);
+        camera.position.z += (camZ - camera.position.z) * Math.min(1, dt * 5);
+        camera.lookAt(0, 0.25, usachan.position.z - 4.2);
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.userData.life -= dt * 1.3;
+        pt.position.x += pt.userData.vx * dt;
+        pt.position.y += pt.userData.vy * dt;
+        pt.position.z += pt.userData.vz * dt;
+        pt.userData.vy -= 9.5 * dt;
+        pt.rotation.x += dt * 6; pt.rotation.y += dt * 6;
+        pt.scale.setScalar(Math.max(0.01, pt.userData.life));
+        if (pt.userData.life <= 0) { scene.remove(pt); particles.splice(i, 1); }
+      }
+
+      for (let i = heartParticles.length - 1; i >= 0; i--) {
+        const hp = heartParticles[i];
+        hp.userData.life -= dt;
+        hp.position.y += hp.userData.vy * dt;
+        hp.rotation.y += dt * 3;
+        hp.scale.setScalar(Math.max(0.01, hp.userData.life / 1.9));
+        if (hp.userData.life <= 0) { scene.remove(hp); heartParticles.splice(i, 1); }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    return {
+      init, resize, update, setAreaTheme, spawnObstacle, applyDressUp,
+      clearObstacle() {
+        if (obstacleGroup) {
+          obstacleGroup.userData.cleared = true;
+          burstSparkles(0, 1.3, obstacleGroup.position.z, 0xFFE66D, 28);
+        }
+      },
+      burstAtUsachan(colorHex = 0xFFD166) {
+        if (usachan) burstSparkles(usachan.position.x, 1.4, usachan.position.z, colorHex, 30);
+      },
+      setTotalSteps(n) { stepDist = (20 * 11.5) / n; },
+      getStepZ: idx => -idx * stepDist - 3.6
+    };
+  })();
+
+  /* =========================================================
+   * 6. GAME STATE & RANDOM 20-QUESTION GENERATOR
+   * ========================================================= */
+  const MAX_HEARTS = 3;
+
+  const state = {
+    mode: 'TITLE', // TITLE | DRESSUP | STORY | PLAYING | MILESTONE | PAUSED | AMBULANCE | GAMEOVER | ENDING | CLEAR
+    selectedTerm: 'all', // '1' | '2' | '3' | 'all'
+    selectedCount: 20,   // 5 | 10 | 20
+    storyIdx: 0,
+    endingAct: 0,
+    questions: [],
+    idx: 0,
+    hearts: MAX_HEARTS,
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    hintUsed: false,
+    answered: false,
+    pendingAmbulance: false,
+    missed: [],
+    t: 0,
+    usaMood: 'normal',
+    usaJump: 0,
+    shakeTime: 0,
+    ambulanceTimer: 0
+  };
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function getTermLabel(t) {
+    if (t === '1') return '1学期';
+    if (t === '2') return '2学期';
+    if (t === '3') return '3学期';
+    return '全学期';
+  }
+
+  function pickQuestions(count) {
+    const pool = state.selectedTerm === 'all'
+      ? QUESTION_BANK
+      : QUESTION_BANK.filter(q => String(q.term) === state.selectedTerm);
+    const bySub = { kokugo: [], sansu: [], rika: [], shakai: [], eigo: [], dotoku: [] };
+    pool.forEach(q => bySub[q.s].push(q));
+    const keys = shuffle(Object.keys(bySub));
+    const perSub = count === 20 ? 3 : (count === 10 ? 1 : 0);
+    const chosen = [], leftovers = [];
+    keys.forEach((k, i) => {
+      const arr = shuffle(bySub[k]);
+      const take = count === 5 ? (i < 5 ? 1 : 0) : perSub;
+      chosen.push(...arr.slice(0, take));
+      leftovers.push(...arr.slice(take));
+    });
+    const extra = shuffle(leftovers).slice(0, Math.max(0, count - chosen.length));
+    return shuffle([...chosen, ...extra]).slice(0, count);
+  }
+
+  /* =========================================================
+   * 7. DOM REFERENCES & CONTROLLERS
+   * ========================================================= */
+  const $ = id => document.getElementById(id);
+  const elHudLayer = $('hudLayer');
+  const elQuizDrawer = $('quizDrawer');
+  const elAreaName = $('areaName');
+  const elStepCount = $('stepCount');
+  const elProgFill = $('progFill');
+  const elHeartsWrap = $('heartsWrap');
+  const elScorePill = $('scorePill');
+  const elComboPill = $('comboPill');
+  const elSubjectBadge = $('subjectBadge');
+  const elHappenText = $('happenText');
+  const elQuestionText = $('questionText');
+  const elHintBtn = $('hintBtn');
+  const elHintBox = $('hintBox');
+  const elChoicesWrap = $('choicesWrap');
+  const elFeedbackBox = $('feedbackBox');
+  const elFeedbackTitle = $('feedbackTitle');
+  const elFeedbackExp = $('feedbackExp');
+  const elNextBtn = $('nextBtn');
+
+  let floatTimer = null;
+  function showFloatPop(text) {
+    const el = $('floatPop');
+    el.textContent = text;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(floatTimer);
+    floatTimer = setTimeout(() => el.classList.remove('show'), 750);
+  }
+
+  function updateMuteUI() {
+    const m = Sound.isMuted();
+    $('muteBtn').textContent = m ? '🔇' : '🔊';
+    $('titleMuteBtn').textContent = m ? '🔇 おと・こえ：オフ' : '🔊 おと・こえ：オン';
+    if (m) Voice.stop();
+  }
+
+  function updateTitleBadge() {
+    $('titleStatsBadge').textContent = `3D × 全200問 ｜ クリア ${profile.clears}回 ｜ 🍰 ${profile.sweets.length}/${ALL_SWEETS.length}`;
+  }
+
+  function showScreen(mode) {
+    state.mode = mode;
+    $('titleScreen').classList.toggle('show', mode === 'TITLE');
+    $('dressScreen').classList.toggle('show', mode === 'DRESSUP');
+    $('storyScreen').classList.toggle('show', mode === 'STORY');
+    $('milestoneScreen').classList.toggle('show', mode === 'MILESTONE');
+    $('endingScreen').classList.toggle('show', mode === 'ENDING');
+    $('clearScreen').classList.toggle('show', mode === 'CLEAR');
+    $('gameoverScreen').classList.toggle('show', mode === 'GAMEOVER');
+    $('pauseModal').classList.toggle('show', mode === 'PAUSED');
+    $('ambulanceBanner').classList.toggle('show', mode === 'AMBULANCE');
+    elHudLayer.classList.toggle('show', mode === 'PLAYING' || mode === 'PAUSED' || mode === 'AMBULANCE');
+    elQuizDrawer.classList.toggle('hidden-cutscene', mode === 'AMBULANCE');
+  }
+
+  function getAreaIdx(stepIdx, total) {
+    return Math.min(3, Math.floor((stepIdx / total) * 4));
+  }
+
+  function updateHUD() {
+    const total = state.selectedCount;
+    const areaIdx = getAreaIdx(state.idx, total);
+    elAreaName.textContent = AREAS[areaIdx].name;
+    elStepCount.textContent = `${Math.min(state.idx + 1, total)} / ${total}ぽ`;
+    elProgFill.style.width = `${(state.idx / total) * 100}%`;
+    elHeartsWrap.querySelectorAll('.heart').forEach((h, i) => h.classList.toggle('lost', i >= state.hearts));
+    elScorePill.textContent = `【${getTermLabel(state.selectedTerm)}】スコア ${state.score}`;
+    if (state.combo >= 2) {
+      elComboPill.textContent = `✨ ${state.combo}れんぞく！`;
+      elComboPill.classList.add('show');
+    } else {
+      elComboPill.classList.remove('show');
+    }
+  }
+
+  /* --- Dress-Up & Sweets UI --- */
+  function renderDressUpUI() {
+    const pane = $('dressPane');
+    pane.innerHTML = '';
+
+    const renderSection = (title, items, key) => {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<div class="dress-cat-title">${title}</div>`;
+      const grid = document.createElement('div');
+      grid.className = 'item-grid';
+      items.forEach(item => {
+        const unlocked = item.req(profile);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `item-card${profile[key] === item.id ? ' selected' : ''}${unlocked ? '' : ' locked'}`;
+        btn.innerHTML = `
+          <span class="item-swatch" style="background:${item.hex};color:#fff;">${unlocked ? (item.icon || '✨') : '🔒'}</span>
+          <span>${item.name}</span>
+          ${unlocked ? '' : `<span style="font-size:9px;color:#8A5A00;">${item.reqText}</span>`}
+        `;
+        if (unlocked) {
+          btn.addEventListener('click', () => {
+            profile[key] = item.id;
+            saveProfile(profile);
+            World3D.applyDressUp(profile);
+            World3D.burstAtUsachan(item.color);
+            Sound.dress();
+            Voice.dress();
+            renderDressUpUI();
+          });
+        }
+        grid.appendChild(btn);
+      });
+      wrap.appendChild(grid);
+      pane.appendChild(wrap);
+    };
+
+    renderSection('🎀 あたまの リボン・アクセ', DRESS_HEAD, 'head');
+    renderSection('👗 おようふく（ワンピース）', DRESS_OUTFIT, 'outfit');
+    renderSection('🎒 ランドセルの色', DRESS_BAG, 'bag');
+
+    // 30-Item Sweets Collection Tab (grouped by 5 / 10 / 20 modes!)
+    const sPane = $('sweetsPane');
+    sPane.innerHTML = `<div class="dress-cat-title">ぜんぶで 30しゅるい！（あつめた数：${profile.sweets.length} / ${ALL_SWEETS.length}）</div>`;
+    [
+      { mode: 5,  label: '🍓 5問コース（フルーツ＆アイス）' },
+      { mode: 10, label: '🍡 10問コース（わがし＆おやつ）' },
+      { mode: 20, label: '🍰 20問コース（ごうかスイーツ）' }
+    ].forEach(grp => {
+      const items = SWEETS_BY_MODE[grp.mode];
+      const ownedCount = items.filter(sw => profile.sweets.includes(sw.id)).length;
+      const h = document.createElement('div');
+      h.className = 'sweet-section-title';
+      h.textContent = `${grp.label}  ${ownedCount}/${items.length}`;
+      sPane.appendChild(h);
+      const sGrid = document.createElement('div');
+      sGrid.className = 'sweet-grid';
+      items.forEach(sw => {
+        const has = profile.sweets.includes(sw.id);
+        const card = document.createElement('div');
+        card.className = `sweet-card${has ? '' : ' locked'}`;
+        card.innerHTML = `<span class="sweet-emoji">${has ? sw.emoji : '❓'}</span><div>${has ? sw.name : '？？？'}</div>`;
+        sGrid.appendChild(card);
+      });
+      sPane.appendChild(sGrid);
+    });
+  }
+
+  function openDressScreen() {
+    Sound.tap();
+    World3D.setAreaTheme(0);
+    renderDressUpUI();
+    showScreen('DRESSUP');
+  }
+
+  /* --- Story Intro --- */
+  function renderStorySlide() {
+    const slides = getStorySlides(state.selectedCount);
+    const slide = slides[state.storyIdx];
+    $('storySpeaker').textContent = slide.speaker;
+    $('storyText').innerHTML = slide.text;
+    $('storyDots').querySelectorAll('.story-dot').forEach((d, i) => d.classList.toggle('active', i === state.storyIdx));
+    $('storyNextBtn').textContent = state.storyIdx === slides.length - 1 ? '🏠 しゅっぱつする！ ▶' : 'つぎへ ▶';
+    if (slide.voice) Voice.speak(slide.voice, 1.62, 1.06);
+  }
+
+  function openStoryIntro() {
+    Sound.story();
+    state.storyIdx = 0;
+    World3D.setAreaTheme(0);
+    showScreen('STORY');
+    renderStorySlide();
+  }
+
+  /* --- Core Gameplay --- */
+  function startGame() {
+    Sound.tap();
+    World3D.setTotalSteps(state.selectedCount);
+    state.questions = pickQuestions(state.selectedCount);
+    state.idx = 0;
+    state.hearts = MAX_HEARTS;
+    state.score = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.missed = [];
+    state.pendingAmbulance = false;
+    state.usaMood = 'normal';
+    state.usaJump = 0;
+    World3D.setAreaTheme(0);
+    showScreen('PLAYING');
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const q = state.questions[state.idx];
+    const sub = SUBJECTS[q.s];
+    const areaIdx = getAreaIdx(state.idx, state.selectedCount);
+
+    state.hintUsed = false;
+    state.answered = false;
+    state.pendingAmbulance = false;
+    state.usaMood = 'normal';
+
+    World3D.setAreaTheme(areaIdx);
+    World3D.spawnObstacle(q.ht, World3D.getStepZ(state.idx));
+    updateHUD();
+
+    elSubjectBadge.innerHTML = `<ruby>${sub.name}<rt>${sub.ruby}</rt></ruby>`;
+    elSubjectBadge.style.background = sub.color;
+    elHappenText.textContent = q.hp;
+    elQuestionText.innerHTML = q.q;
+
+    elHintBtn.textContent = `${sub.charm}（ヒント）`;
+    elHintBtn.disabled = false;
+    elHintBox.classList.remove('show');
+    elHintBox.textContent = '';
+
+    elFeedbackBox.classList.remove('show', 'ok', 'ng');
+    elQuizDrawer.scrollTop = 0;
+
+    elChoicesWrap.innerHTML = '';
+    q.c.forEach((choiceText, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      btn.type = 'button';
+      btn.innerHTML = `<span class="choice-num">${i + 1}</span><span>${choiceText}</span>`;
+      btn.addEventListener('click', () => handleAnswer(i));
+      elChoicesWrap.appendChild(btn);
+    });
+  }
+
+  function handleHint() {
+    if (state.mode !== 'PLAYING' || state.answered || state.hintUsed) return;
+    const q = state.questions[state.idx];
+    state.hintUsed = true;
+    Sound.hint();
+    Voice.speak('ヒントを みてみよう！', 1.66, 1.1);
+    elHintBtn.disabled = true;
+    elHintBox.textContent = `💡 ヒント：${q.hint}`;
+    elHintBox.classList.add('show');
+  }
+
+  function handleAnswer(choiceIdx) {
+    if (state.mode !== 'PLAYING' || state.answered) return;
+    state.answered = true;
+
+    const q = state.questions[state.idx];
+    const btns = elChoicesWrap.querySelectorAll('.choice-btn');
+    btns.forEach(b => (b.disabled = true));
+
+    const isCorrect = choiceIdx === q.a;
+    btns[q.a].classList.add('correct');
+
+    if (isCorrect) {
+      state.combo += 1;
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      const comboBonus = Math.min((state.combo - 1) * 20, 200);
+      const noHintBonus = state.hintUsed ? 0 : 50;
+      const gained = 100 + comboBonus + noHintBonus;
+      state.score += gained;
+      state.usaMood = 'happy';
+      state.usaJump = 0.01;
+
+      profile.totalCorrect += 1;
+      saveProfile(profile);
+
+      World3D.clearObstacle();
+      Sound.correct(state.combo);
+      Voice.ok();
+      showFloatPop(`+${gained}点！${state.combo >= 3 ? ' 🔥' : ''}`);
+
+      elFeedbackBox.className = 'feedback-box show ok';
+      elFeedbackTitle.textContent = `⭕ せいかい！ ＋${gained}点${noHintBonus ? '（ノーヒントボーナス！）' : ''}`;
+      elFeedbackExp.textContent = q.exp;
+      const nextStep = state.idx + 1;
+      if (nextStep >= state.selectedCount) {
+        elNextBtn.textContent = '🏠 パパとママの待つ おうちへ！ ▶';
+      } else if (isMilestoneStep(nextStep, state.selectedCount)) {
+        elNextBtn.textContent = `🎉 ${nextStep}問とっぱ イベントを見る！ ▶`;
+      } else {
+        elNextBtn.textContent = 'つぎの ピンチへ すすむ ▶';
+      }
+    } else {
+      btns[choiceIdx].classList.add('wrong');
+      state.combo = 0;
+      state.hearts = Math.max(0, state.hearts - 1);
+      state.shakeTime = 0.4;
+      state.missed.push({ q: q.q, ans: q.c[q.a], exp: q.exp, sub: SUBJECTS[q.s].name });
+
+      $('damageFlash').classList.add('show');
+      setTimeout(() => $('damageFlash').classList.remove('show'), 320);
+      Sound.wrong();
+      Voice.ng();
+
+      if (state.hearts <= 0) {
+        state.pendingAmbulance = true;
+        state.usaMood = 'faint';
+        elFeedbackBox.className = 'feedback-box show ng';
+        elFeedbackTitle.textContent = '❌ ざんねん… たいりょくが 0 に なっちゃった！';
+        elFeedbackExp.textContent = `せいかいは「${q.c[q.a]}」。${q.exp}`;
+        elNextBtn.textContent = '🚑 きゅうきゅうしゃが くるよ… ▶';
+      } else {
+        state.usaMood = 'worried';
+        elFeedbackBox.className = 'feedback-box show ng';
+        elFeedbackTitle.textContent = `❌ ざんねん！ のこりハート ${state.hearts}`;
+        elFeedbackExp.textContent = `せいかいは「${q.c[q.a]}」。${q.exp}`;
+        elNextBtn.textContent = 'きをとりなおして つぎへ ▶';
+      }
+    }
+
+    updateHUD();
+    setTimeout(() => { elQuizDrawer.scrollTop = elQuizDrawer.scrollHeight; }, 40);
+  }
+
+  function isMilestoneStep(step, total) {
+    if (total === 5) return step === 3;
+    if (total === 10) return step === 5;
+    return step === 5 || step === 10 || step === 15;
+  }
+
+  function handleNext() {
+    if (state.mode !== 'PLAYING' || !state.answered) return;
+    if (state.pendingAmbulance) { triggerAmbulance(); return; }
+
+    Sound.tap();
+    state.idx += 1;
+
+    if (state.idx >= state.selectedCount) {
+      startEndingSequence();
+    } else if (isMilestoneStep(state.idx, state.selectedCount)) {
+      triggerMilestoneEvent(state.idx);
+    } else {
+      renderQuestion();
+    }
+  }
+
+  /* --- 5 / 10 / 15 Question Milestone Events --- */
+  function triggerMilestoneEvent(step) {
+    const ev = MILESTONE_EVENTS[step];
+    const nextAreaIdx = getAreaIdx(step, state.selectedCount);
+    World3D.setAreaTheme(nextAreaIdx);
+    World3D.burstAtUsachan(0xFFD166);
+    Sound.milestone();
+    if (ev.voice) Voice.speak(ev.voice, 1.66, 1.08);
+
+    state.score += ev.bonus;
+
+    $('msBadge').textContent = ev.badge;
+    $('msTitle').textContent = ev.title;
+    $('msSpeaker').textContent = ev.speaker;
+    $('msText').textContent = ev.text;
+    $('msReward').textContent = `🎁 とっぱボーナス ＋${ev.bonus}点！`;
+    showScreen('MILESTONE');
+  }
+
+  /* --- 3-Act Ending Animation with Papa & Mama Usagi --- */
+  function renderEndingAct() {
+    const acts = getEndingActs(state.selectedCount);
+    const act = acts[state.endingAct];
+    $('endingBadge').textContent = act.badge;
+    $('endingSpeaker').textContent = act.speaker;
+    $('endingText').innerHTML = act.text;
+    $('endingNextBtn').textContent = act.btn;
+    if (act.voice) Voice.speak(act.voice, state.endingAct === 1 ? 1.28 : 1.66, 1.05);
+  }
+
+  function startEndingSequence() {
+    elProgFill.style.width = '100%';
+    state.endingAct = 0;
+    World3D.setAreaTheme(3);
+    Sound.story();
+    showScreen('ENDING');
+    renderEndingAct();
+  }
+
+  function advanceEnding() {
+    if (state.endingAct < 2) {
+      state.endingAct += 1;
+      if (state.endingAct === 1) {
+        Sound.hugWarm();
+        World3D.burstAtUsachan(0xFF4D88);
+      } else {
+        Sound.clearFanfare();
+        World3D.burstAtUsachan(0xFFD166);
+      }
+      renderEndingAct();
+    } else {
+      triggerClear();
+    }
+  }
+
+  function triggerClear() {
+    state.score += state.hearts * 300;
+    profile.clears += 1;
+    profile.bestScore = Math.max(profile.bestScore, state.score);
+
+    // Award an uncollected sweet from the SELECTED MODE (5 / 10 / 20)!
+    const modeSweets = SWEETS_BY_MODE[state.selectedCount] || SWEETS_BY_MODE[20];
+    const unowned = modeSweets.filter(sw => !profile.sweets.includes(sw.id));
+    let rewardMsg = `🍰 ${state.selectedCount}問コースの ごほうびを ぜんぶ 集めたよ！ べつのコースも やってみてね！`;
+    if (unowned.length > 0) {
+      const got = unowned[0];
+      profile.sweets.push(got.id);
+      rewardMsg = `${got.emoji} ${state.selectedCount}問コースのごほうび「<strong>${got.name}</strong>」を ゲット！<br>ずかんや きせかえも 見てみてね！`;
+    }
+    saveProfile(profile);
+    updateTitleBadge();
+
+    let rank = '🎉 Bランク！';
+    if (state.hearts === MAX_HEARTS) rank = '🌟 Sランク！（パーフェクト！）';
+    else if (state.hearts >= 2) rank = '✨ Aランク！';
+
+    $('clearRank').textContent = rank;
+    $('clearScore').textContent = state.score;
+    $('clearHearts').textContent = `${state.hearts} / 3`;
+    $('clearCombo').textContent = state.maxCombo;
+    $('clearRewardBox').innerHTML = rewardMsg;
+
+    showScreen('CLEAR');
+  }
+
+  function triggerAmbulance() {
+    state.usaMood = 'faint';
+    state.ambulanceTimer = 0;
+    showScreen('AMBULANCE');
+    Sound.siren();
+    Voice.speak('ううっ… たおれちゃった… きゅうきゅうしゃだあ…', 1.45, 0.96);
+  }
+
+  function triggerGameOver() {
+    $('goStep').textContent = `${state.idx}/${state.selectedCount}`;
+    $('goScore').textContent = state.score;
+    $('goCombo').textContent = state.maxCombo;
+
+    const list = $('missedReviewList');
+    list.innerHTML = '<strong>📝 まちがえた もんだいの ふくしゅう</strong>';
+    state.missed.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'review-item';
+      div.innerHTML = `<div>【${item.sub}】${item.q}</div><div class="review-ans">せいかい：${item.ans}</div><div>💡 ${item.exp}</div>`;
+      list.appendChild(div);
+    });
+    showScreen('GAMEOVER');
+  }
+
+  /* =========================================================
+   * 8. MAIN LOOP & EVENT BINDINGS
+   * ========================================================= */
+  let rafId = null;
+  let lastTs = 0;
+
+  function loop(ts) {
+    const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.1) : 0.016;
+    lastTs = ts;
+    state.t += dt;
+
+    if (state.usaJump > 0) {
+      state.usaJump += dt * 2.2;
+      if (state.usaJump >= 1) state.usaJump = 0;
+    }
+    if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+    if (state.mode === 'AMBULANCE') {
+      state.ambulanceTimer += dt;
+      if (state.ambulanceTimer >= 2.7) triggerGameOver();
+    }
+
+    World3D.update(dt, state);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function startLoop() {
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    lastTs = 0;
+    rafId = requestAnimationFrame(loop);
+  }
+
+  $('termGrid').querySelectorAll('.term-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      Sound.tap();
+      state.selectedTerm = btn.dataset.term;
+      $('termGrid').querySelectorAll('.term-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  $('countGrid').querySelectorAll('.term-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      Sound.tap();
+      state.selectedCount = Number(btn.dataset.count);
+      $('countGrid').querySelectorAll('.term-btn').forEach(b => b.classList.toggle('active', b === btn));
+      $('titleSubtitle').textContent = `〜おうちまで あと${state.selectedCount}歩〜`;
+    });
+  });
+
+  $('startBtn').addEventListener('click', openStoryIntro);
+  $('openDressBtn').addEventListener('click', openDressScreen);
+  $('clearDressBtn').addEventListener('click', openDressScreen);
+  $('closeDressBtn').addEventListener('click', () => {
+    Sound.tap();
+    updateTitleBadge();
+    showScreen('TITLE');
+  });
+
+  $('tabDress').addEventListener('click', () => {
+    Sound.tap();
+    $('tabDress').classList.add('active');
+    $('tabSweets').classList.remove('active');
+    $('dressPane').style.display = 'flex';
+    $('sweetsPane').style.display = 'none';
+  });
+  $('tabSweets').addEventListener('click', () => {
+    Sound.tap();
+    $('tabSweets').classList.add('active');
+    $('tabDress').classList.remove('active');
+    $('dressPane').style.display = 'none';
+    $('sweetsPane').style.display = 'flex';
+  });
+
+  $('storyNextBtn').addEventListener('click', () => {
+    if (state.storyIdx < 3) {
+      Sound.story();
+      state.storyIdx += 1;
+      renderStorySlide();
+    } else {
+      startGame();
+    }
+  });
+  $('storySkipBtn').addEventListener('click', startGame);
+
+  $('msContinueBtn').addEventListener('click', () => {
+    Sound.tap();
+    showScreen('PLAYING');
+    renderQuestion();
+  });
+
+  $('endingNextBtn').addEventListener('click', advanceEnding);
+
+  $('hintBtn').addEventListener('click', handleHint);
+  $('nextBtn').addEventListener('click', handleNext);
+  $('muteBtn').addEventListener('click', () => { Sound.toggleMute(); updateMuteUI(); });
+  $('titleMuteBtn').addEventListener('click', () => { Sound.toggleMute(); updateMuteUI(); });
+
+  $('pauseBtn').addEventListener('click', () => {
+    if (state.mode === 'PLAYING') { Sound.tap(); showScreen('PAUSED'); }
+  });
+  $('resumeBtn').addEventListener('click', () => {
+    if (state.mode === 'PAUSED') { Sound.tap(); showScreen('PLAYING'); }
+  });
+  $('restartFromPauseBtn').addEventListener('click', startGame);
+  $('titleFromPauseBtn').addEventListener('click', () => {
+    Sound.tap(); World3D.setAreaTheme(0); updateTitleBadge(); showScreen('TITLE');
+  });
+
+  $('clearRetryBtn').addEventListener('click', startGame);
+  $('clearTitleBtn').addEventListener('click', () => {
+    Sound.tap(); World3D.setAreaTheme(0); updateTitleBadge(); showScreen('TITLE');
+  });
+  $('goRetryBtn').addEventListener('click', startGame);
+  $('goTitleBtn').addEventListener('click', () => {
+    Sound.tap(); World3D.setAreaTheme(0); updateTitleBadge(); showScreen('TITLE');
+  });
+
+  window.addEventListener('keydown', e => {
+    if (state.mode === 'PLAYING') {
+      if (!state.answered && ['1', '2', '3', '4'].includes(e.key)) handleAnswer(Number(e.key) - 1);
+      else if (!state.answered && (e.key === 'h' || e.key === 'H')) handleHint();
+      else if (state.answered && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleNext(); }
+      else if (e.key === 'Escape') showScreen('PAUSED');
+    } else if (state.mode === 'STORY' && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault(); $('storyNextBtn').click();
+    } else if (state.mode === 'MILESTONE' && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault(); $('msContinueBtn').click();
+    } else if (state.mode === 'ENDING' && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault(); advanceEnding();
+    } else if (state.mode === 'PAUSED' && e.key === 'Escape') {
+      showScreen('PLAYING');
+    }
+  });
+
+  window.addEventListener('resize', () => World3D.resize());
+
+  window.onload = () => {
+    World3D.init();
+    updateMuteUI();
+    updateTitleBadge();
+    showScreen('TITLE');
+    startLoop();
+  };
+})();
+</script>
+</body>
+</html>
