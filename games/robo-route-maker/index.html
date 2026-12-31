@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#E8F4FD" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23E8F4FD'/%3E%3Cline x1='32' y1='10' x2='32' y2='20' stroke='%230D47A1' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='9' r='5' fill='%23FFD54F' stroke='%23F57C00' stroke-width='2'/%3E%3Crect x='12' y='19' width='40' height='32' rx='10' fill='%232196F3' stroke='%230D47A1' stroke-width='3'/%3E%3Crect x='18' y='25' width='28' height='16' rx='6' fill='%231A2B49'/%3E%3Ccircle cx='26' cy='33' r='4' fill='%234DD0E1'/%3E%3Ccircle cx='38' cy='33' r='4' fill='%234DD0E1'/%3E%3C/svg%3E" />
+  <title>がっちゃん！ろぼ・るーとめーかー</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- Animated sky, drifting clouds & pastel gears background -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <!-- Celebration confetti overlay canvas -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="app" id="app">
+    <!-- ==================== GAMEPLAY SCREEN (PLAYING / RUNNING) ==================== -->
+    <div class="play-screen" id="play-screen">
+      <header class="hud">
+        <div class="hud-left">
+          <div class="stage-pill" id="hud-stage-badge">
+            <span class="battery-mini" aria-hidden="true">
+              <svg viewBox="0 0 28 18" width="24" height="16">
+                <rect x="1.5" y="2" width="21" height="14" rx="3.5" fill="#1B5E20" stroke="#4CAF50" stroke-width="2.2"/>
+                <rect x="23" y="5.5" width="3.5" height="7" rx="1.5" fill="#4CAF50"/>
+                <rect x="4" y="4.5" width="5" height="9" rx="1.5" fill="#69F0AE"/>
+                <rect x="10.2" y="4.5" width="5" height="9" rx="1.5" fill="#69F0AE"/>
+                <rect x="16.4" y="4.5" width="4" height="9" rx="1.5" fill="#FFF176"/>
+              </svg>
+            </span>
+            <span id="hud-stage-text">すてーじ 1</span>
+          </div>
+          <div class="star-pill" id="hud-stars" aria-label="ほし"></div>
+        </div>
+
+        <div class="hud-right">
+          <button class="hud-btn" id="btn-hud-stages" type="button" aria-label="すてーじ">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="2" fill="currentColor"/>
+              <rect x="14" y="3" width="7" height="7" rx="2" fill="currentColor"/>
+              <rect x="3" y="14" width="7" height="7" rx="2" fill="currentColor"/>
+              <rect x="14" y="14" width="7" height="7" rx="2" fill="currentColor"/>
+            </svg>
+            <span>すてーじ</span>
+          </button>
+          <button class="hud-btn hud-btn-robo" id="btn-hud-custom" type="button" aria-label="ろぼ">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <line x1="12" y1="2.5" x2="12" y2="6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="12" cy="2.5" r="2" fill="#FFD54F"/>
+              <rect x="4" y="6.5" width="16" height="13" rx="4" fill="currentColor"/>
+              <circle cx="9.2" cy="12.5" r="1.8" fill="#FFFFFF"/>
+              <circle cx="14.8" cy="12.5" r="1.8" fill="#FFFFFF"/>
+            </svg>
+            <span>ろぼ</span>
+          </button>
+          <button class="hud-btn hud-btn-sound" id="btn-hud-mute" type="button" aria-label="おと">
+            <span class="sound-icon" id="hud-sound-icon" aria-hidden="true"></span>
+            <span>おと</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Gentle speech bubble message banner -->
+      <div class="speech-wrap">
+        <div class="speech-bubble" id="speech-bubble">
+          <span class="speech-dot" aria-hidden="true"></span>
+          <span class="speech-text" id="speech-text">ぱーつを えらんで ますを たっぷ！</span>
+        </div>
+      </div>
+
+      <!-- Main board area -->
+      <main class="board-stage" id="board-stage">
+        <canvas id="board-canvas"></canvas>
+      </main>
+
+      <!-- Tactile Bottom Control Deck -->
+      <section class="control-deck" aria-label="そうさぱねる">
+        <div class="palette" id="part-palette"></div>
+
+        <div class="action-bar">
+          <button class="toy-btn btn-reset" id="btn-reset" type="button">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path d="M5.5 10.5A7 7 0 1 1 7.2 16.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+              <path d="M3.2 7.5L5.5 11.4L9.5 9.2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>やりなおし</span>
+          </button>
+
+          <button class="toy-btn btn-go" id="btn-go" type="button">
+            <span class="go-icon" id="btn-go-icon" aria-hidden="true"></span>
+            <span id="btn-go-label">ごー！</span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TITLE OVERLAY ==================== -->
+    <section class="overlay overlay-title is-visible" id="screen-title" aria-label="たいとる">
+      <div class="title-content">
+        <div class="title-logo">
+          <div class="title-tag">がっちゃん！</div>
+          <h1 class="title-main">ろぼ・るーとめーかー</h1>
+        </div>
+
+        <div class="title-robo-stage">
+          <canvas id="title-robo-canvas" width="220" height="200"></canvas>
+        </div>
+
+        <button class="toy-btn btn-play-big" id="btn-title-play" type="button">
+          <svg viewBox="0 0 28 28" width="30" height="30" aria-hidden="true">
+            <path d="M8 5.5L23 14L8 22.5Z" fill="currentColor" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+          </svg>
+          <span>あそぶ</span>
+        </button>
+
+        <div class="title-sub-actions">
+          <button class="toy-btn btn-sub" id="btn-title-stages" type="button">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="2" fill="currentColor"/>
+              <rect x="14" y="3" width="7" height="7" rx="2" fill="currentColor"/>
+              <rect x="3" y="14" width="7" height="7" rx="2" fill="currentColor"/>
+              <rect x="14" y="14" width="7" height="7" rx="2" fill="currentColor"/>
+            </svg>
+            <span>すてーじ</span>
+          </button>
+          <button class="toy-btn btn-sub btn-sub-robo" id="btn-title-custom" type="button">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <line x1="12" y1="2.5" x2="12" y2="6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="12" cy="2.5" r="2" fill="#FFD54F"/>
+              <rect x="4" y="6.5" width="16" height="13" rx="4" fill="currentColor"/>
+              <circle cx="9.2" cy="12.5" r="1.8" fill="#FFFFFF"/>
+              <circle cx="14.8" cy="12.5" r="1.8" fill="#FFFFFF"/>
+            </svg>
+            <span>ろぼ</span>
+          </button>
+          <button class="toy-btn btn-sub btn-sub-sound" id="btn-title-mute" type="button">
+            <span class="sound-icon" id="title-sound-icon" aria-hidden="true"></span>
+            <span>おと</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STAGE SELECT OVERLAY (PAUSED) ==================== -->
+    <section class="overlay overlay-modal" id="screen-stages" aria-label="すてーじ えらび">
+      <div class="modal-card modal-stages">
+        <div class="modal-header">
+          <h2 class="modal-title">すてーじを えらぼう</h2>
+          <button class="toy-btn btn-close" id="btn-stages-close" type="button">もどる</button>
+        </div>
+        <div class="stage-grid" id="stage-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== CLEAR OVERLAY ==================== -->
+    <section class="overlay overlay-modal" id="screen-clear" aria-label="くりあ">
+      <div class="modal-card modal-clear">
+        <div class="clear-ribbon" id="clear-ribbon">くりあ！</div>
+
+        <div class="clear-robo-wrap">
+          <canvas id="clear-robo-canvas" width="170" height="150"></canvas>
+        </div>
+
+        <div class="charge-panel">
+          <div class="charge-label-row">
+            <span>じゅうでん</span>
+            <span class="charge-percent" id="clear-charge-pct">0%</span>
+          </div>
+          <div class="charge-bar-outer">
+            <div class="charge-bar-fill" id="clear-charge-fill"></div>
+          </div>
+        </div>
+
+        <div class="clear-stars" id="clear-stars"></div>
+
+        <div class="unlock-banner is-hidden" id="clear-unlock-banner">
+          <div class="unlock-title">あたらしい ぱーつを げっと！</div>
+          <div class="unlock-part-name" id="clear-unlock-name"></div>
+        </div>
+
+        <div class="clear-actions">
+          <button class="toy-btn btn-next-big" id="btn-clear-next" type="button">
+            <span id="btn-clear-next-label">つぎへ</span>
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path d="M7 5L19 12L7 19Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <div class="clear-sub-row">
+            <button class="toy-btn btn-sub" id="btn-clear-retry" type="button">もういっかい</button>
+            <button class="toy-btn btn-sub btn-sub-custom" id="btn-clear-custom" type="button">ろぼかすたむ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CUSTOMIZE OVERLAY ==================== -->
+    <section class="overlay overlay-modal" id="screen-custom" aria-label="ろぼかすたむ">
+      <div class="modal-card modal-custom">
+        <div class="modal-header">
+          <h2 class="modal-title">ろぼかすたむ</h2>
+          <button class="toy-btn btn-close" id="btn-custom-close" type="button">もどる</button>
+        </div>
+
+        <div class="custom-preview-box">
+          <canvas id="custom-robo-canvas" width="200" height="170"></canvas>
+          <div class="custom-preview-name" id="custom-preview-name">のーまる</div>
+        </div>
+
+        <div class="custom-grid" id="custom-grid"></div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
