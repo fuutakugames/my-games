@@ -1,1 +1,3632 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>フンちゃんとモルちゃんの 3Dまちたんけん大作戦</title>
+  <!-- Tailwind CSS & Three.js (安定版CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    /* 基本リセット＆スマホ操作最適化（スクロール・ズーム・長押しメニュー防止） */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #87CEEB;
+      font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", "Meiryo", "Rounded Mplus 1c", sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #three-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      touch-action: none;
+    }
+    button {
+      touch-action: manipulation;
+      cursor: pointer;
+    }
 
+    /* ポップなゲーム用ボタンスタイル */
+    .pop-btn {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18);
+    }
+    .pop-btn:active {
+      transform: translateY(3px) scale(0.96);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+    }
+    .pop-card {
+      box-shadow: 0 12px 30px rgba(45, 30, 60, 0.25), 0 4px 0 rgba(255, 126, 179, 0.35);
+    }
+
+    /* アニメーション演出 */
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .animate-float {
+      animation: floatY 2.2s ease-in-out infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.75); }
+      50% { transform: scale(1.06); box-shadow: 0 0 0 14px rgba(255, 209, 102, 0); }
+    }
+    .animate-pulse-glow {
+      animation: pulseGlow 1.4s ease-in-out infinite;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop-in {
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes floatUpFade {
+      0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; }
+      20% { transform: translate(-50%, -18px) scale(1.15); opacity: 1; }
+      100% { transform: translate(-50%, -78px) scale(1); opacity: 0; }
+    }
+    .floating-text {
+      position: fixed;
+      pointer-events: none;
+      z-index: 90;
+      font-weight: 900;
+      text-shadow: 0 3px 0 #ffffff, 0 -2px 0 #ffffff, 2px 0 0 #ffffff, -2px 0 0 #ffffff, 0 5px 10px rgba(0,0,0,0.2);
+      animation: floatUpFade 1.15s ease-out forwards;
+    }
+    @keyframes heartFloat {
+      0% { transform: translate(-50%, 0) scale(0.6) rotate(-10deg); opacity: 1; }
+      50% { transform: translate(-50%, -45px) scale(1.3) rotate(10deg); opacity: 1; }
+      100% { transform: translate(-50%, -95px) scale(0.9) rotate(-8deg); opacity: 0; }
+    }
+    .heart-pop {
+      position: fixed;
+      pointer-events: none;
+      z-index: 85;
+      font-size: 2rem;
+      animation: heartFloat 1.1s ease-out forwards;
+    }
+
+    /* スクロール可能エリア（クイズ・図鑑・ショップ内） */
+    .scroll-box {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- Three.js 3D描画キャンバス -->
+    <canvas id="three-canvas" tabindex="0"></canvas>
+
+    <!-- ========================================================= -->
+    <!-- 1. タイトル画面 (TITLE) -->
+    <!-- ========================================================= -->
+    <div id="screen-title" class="fixed inset-0 z-40 flex flex-col items-center justify-between p-4 sm:p-6 pointer-events-auto bg-gradient-to-b from-sky-300/30 via-transparent to-pink-200/50">
+      <!-- 右上：サウンド＆ハイスコア -->
+      <div class="w-full max-w-2xl flex items-center justify-between">
+        <div id="title-highscore" class="bg-white/90 backdrop-blur px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold text-amber-600 shadow border-2 border-amber-300">
+          ⭐ ベスト: 0スター
+        </div>
+        <button id="btn-mute-title" class="pop-btn bg-white/95 border-2 border-pink-300 text-pink-600 rounded-full px-3.5 py-1.5 font-bold text-sm flex items-center gap-1.5">
+          <span class="mute-icon">🔊</span> <span class="mute-label">おと ON</span>
+        </button>
+      </div>
+
+      <!-- 中央：タイトルロゴ -->
+      <div class="text-center my-auto animate-float max-w-lg px-2">
+        <div class="inline-block bg-pink-500 text-white text-xs sm:text-sm font-extrabold px-4 py-1 rounded-full shadow mb-2 tracking-wider">
+          小学3年生の社会クイズ × 3Dアドベンチャー
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-black text-white leading-tight drop-shadow-[0_5px_0_#E84393]" style="-webkit-text-stroke: 1.5px #E84393;">
+          フンちゃんとモルちゃんの<br />
+          <span class="text-amber-300 drop-shadow-[0_5px_0_#D97706]" style="-webkit-text-stroke: 1.5px #B45309;">3Dまちたんけん大作戦</span>
+        </h1>
+        <p class="mt-3 inline-block bg-white/90 backdrop-blur px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-slate-700 shadow border-2 border-pink-200">
+          わるもの「ワルワルだん」にさらわれた<br class="sm:hidden" />モルちゃんを たすけにいこう！🐹💖
+        </p>
+      </div>
+
+      <!-- 下部：スタート＆モルちゃんのへやボタン -->
+      <div class="w-full max-w-md flex flex-col items-center gap-3 pb-3">
+        <button id="btn-start" class="pop-btn animate-pulse-glow w-full max-w-xs bg-gradient-to-b from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white font-black text-xl sm:text-2xl py-4 px-8 rounded-full border-4 border-white">
+          ▶ たんけんスタート！
+        </button>
+        <!-- クリア済みならいつでもモルちゃんと遊べるボタンを表示 -->
+        <button id="btn-title-moru-room" class="hidden pop-btn w-full max-w-xs bg-gradient-to-b from-amber-300 to-amber-400 text-amber-950 font-black text-base sm:text-lg py-3 px-6 rounded-full border-4 border-white">
+          🐹 モルちゃんのなかよしひろば
+        </button>
+        <div class="bg-white/85 backdrop-blur rounded-2xl px-4 py-2 text-[11px] sm:text-xs font-bold text-slate-600 text-center border border-white shadow">
+          👆 すすみたいばしょを <b>タップ</b> すると 走っていくよ！<br />
+          🔄 右下のボタンで <b>カメラのむき</b> も かえられるよ！
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 2. オープニング演出 (OPENING) -->
+    <!-- ========================================================= -->
+    <div id="screen-opening" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
+      <div class="pop-card animate-pop-in bg-white w-full max-w-md rounded-3xl p-5 sm:p-6 border-4 border-pink-300 text-center">
+        <div id="opening-emoji" class="text-6xl mb-3 animate-float">😈🐹💨</div>
+        <h2 id="opening-title" class="text-xl sm:text-2xl font-black text-pink-600 mb-2">たいへんだ！！</h2>
+        <p id="opening-text" class="text-sm sm:text-base font-bold text-slate-700 leading-relaxed mb-5 min-h-[4.5rem]">
+          ワルワルだんが たいせつなモルモットの「モルちゃん」を さらって、まちじゅうに イタズラを しかけたみたい！
+        </p>
+        <div class="flex items-center justify-between gap-3">
+          <button id="btn-opening-skip" class="text-xs font-bold text-slate-400 underline px-2 py-2">スキップ</button>
+          <button id="btn-opening-next" class="pop-btn flex-1 bg-gradient-to-b from-pink-400 to-pink-500 text-white font-black text-base sm:text-lg py-3 px-6 rounded-full border-2 border-white">
+            つぎへ ▶
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 3. 探索中 HUD (PLAYING) -->
+    <!-- ========================================================= -->
+    <div id="hud-playing" class="hidden fixed inset-0 z-20 pointer-events-none">
+      <!-- 上部バー -->
+      <div class="flex items-start justify-between p-2.5 sm:p-4 gap-2">
+        <!-- 左上：手がかり・スター・エリア名 -->
+        <div class="flex flex-col gap-1.5 pointer-events-auto max-w-[64%]">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="bg-white/95 backdrop-blur border-2 border-pink-300 rounded-full px-3 py-1 shadow flex items-center gap-1.5 text-xs sm:text-sm font-black text-pink-600">
+              <span>🐾 てがかり</span>
+              <span id="hud-clues" class="bg-pink-100 px-2 py-0.5 rounded-full">0 / 6</span>
+            </div>
+            <div class="bg-white/95 backdrop-blur border-2 border-amber-300 rounded-full px-3 py-1 shadow flex items-center gap-1 text-xs sm:text-sm font-black text-amber-600">
+              <span>⭐</span>
+              <span id="hud-stars">0</span>
+            </div>
+          </div>
+          <div id="hud-area" class="self-start bg-sky-600/90 text-white text-[11px] sm:text-xs font-extrabold px-3 py-1 rounded-full shadow">
+            📍 まちのひろば
+          </div>
+          <div id="hud-mission" class="self-start bg-white/90 text-slate-700 text-[11px] sm:text-xs font-bold px-3 py-1 rounded-xl border border-pink-200 shadow">
+            光る「！」をタップして イタズラを かいけつしよう！
+          </div>
+        </div>
+
+        <!-- 右上：ミニマップ＆方位じしん＆ユーティリティボタン -->
+        <div class="flex flex-col items-end gap-1.5 pointer-events-auto">
+          <div class="flex items-center gap-1.5">
+            <button id="btn-zukan" class="pop-btn bg-amber-300 border-2 border-white text-amber-950 font-black text-xs px-2.5 py-1.5 rounded-full shadow flex items-center gap-1">
+              📖 <span class="hidden sm:inline">ずかん</span>
+            </button>
+            <button id="btn-mute-hud" class="pop-btn bg-white/95 border-2 border-pink-300 text-pink-600 font-black text-xs px-2.5 py-1.5 rounded-full shadow">
+              <span class="mute-icon">🔊</span>
+            </button>
+            <button id="btn-pause" class="pop-btn bg-white/95 border-2 border-slate-300 text-slate-700 font-black text-xs px-2.5 py-1.5 rounded-full shadow">
+              ⏸
+            </button>
+          </div>
+          <!-- ミニマップ + 連動方位じしん -->
+          <div class="relative bg-white/90 backdrop-blur p-1.5 rounded-2xl border-2 border-sky-300 shadow-lg">
+            <canvas id="minimap-canvas" width="96" height="96" class="rounded-xl block w-[84px] h-[84px] sm:w-[100px] sm:h-[100px]"></canvas>
+            <!-- 連動する方位バッジ（カメラ回転と連動してNの方向を示す） -->
+            <div id="compass-dial" class="absolute -bottom-2 -left-2 w-8 h-8 bg-white rounded-full border-2 border-rose-400 shadow flex items-center justify-center text-[10px] font-black text-rose-600" title="きたのほうこう">
+              <div id="compass-needle" class="flex flex-col items-center leading-none">
+                <span class="text-rose-600 text-[9px]">▲</span>
+                <span class="text-[8px] text-slate-700 -mt-0.5">北</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 下部エリア：中央に「しらべる！」ボタン、右下にカメラ回転コントロール -->
+      <div class="fixed bottom-3 left-0 right-0 px-3 sm:px-5 flex items-end justify-between pointer-events-none">
+        <!-- 左下：操作ミニヒント -->
+        <div class="hidden sm:block bg-white/80 backdrop-blur px-3 py-1.5 rounded-full text-xs font-bold text-slate-600 border border-white shadow">
+          👆 じめんをタップでいどう ／ 🔄 右下でカメラかいてん
+        </div>
+
+        <!-- 中央下：「しらべる！」ボタン（スポット近くで出現） -->
+        <div class="mx-auto pointer-events-auto">
+          <button id="btn-action" class="hidden pop-btn animate-pulse-glow bg-gradient-to-b from-amber-300 to-orange-400 text-white font-black text-base sm:text-xl py-3.5 px-7 rounded-full border-4 border-white shadow-xl flex items-center gap-2">
+            <span>🔍</span>
+            <span id="btn-action-label">しらべる！</span>
+          </button>
+        </div>
+
+        <!-- 右下：カメラ回転パネル（スマホで片手操作しやすいサイズ＆長押し対応） -->
+        <div class="pointer-events-auto bg-white/85 backdrop-blur-md p-1.5 rounded-2xl border-2 border-sky-200 shadow-lg flex flex-col items-center gap-1">
+          <div class="text-[10px] font-black text-sky-700 tracking-tight">📷 カメラむき</div>
+          <div class="flex items-center gap-1">
+            <button id="btn-cam-left" class="pop-btn w-11 h-11 sm:w-12 sm:h-12 bg-sky-400 active:bg-sky-500 text-white font-black text-xl rounded-xl border-2 border-white flex items-center justify-center" aria-label="カメラを左にまわす">
+              ↺
+            </button>
+            <button id="btn-cam-reset" class="pop-btn w-9 h-11 sm:w-10 sm:h-12 bg-rose-400 active:bg-rose-500 text-white font-black text-xs rounded-xl border-2 border-white flex flex-col items-center justify-center leading-tight" aria-label="きたをむく">
+              <span>🧭</span>
+              <span>北</span>
+            </button>
+            <button id="btn-cam-right" class="pop-btn w-11 h-11 sm:w-12 sm:h-12 bg-sky-400 active:bg-sky-500 text-white font-black text-xl rounded-xl border-2 border-white flex items-center justify-center" aria-label="カメラを右にまわす">
+              ↻
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 4. クイズモーダル (QUIZ / BOSS_QUIZ) -->
+    <!-- ========================================================= -->
+    <div id="screen-quiz" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/55 backdrop-blur-sm">
+      <div class="pop-card animate-pop-in bg-white w-full max-w-lg max-h-[92vh] rounded-3xl border-4 border-pink-300 flex flex-col overflow-hidden">
+        <!-- ヘッダー -->
+        <div id="quiz-header" class="bg-gradient-to-r from-pink-400 to-rose-400 text-white px-4 py-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span id="quiz-area-icon" class="text-2xl">🏫</span>
+            <div>
+              <div id="quiz-area-title" class="font-black text-sm sm:text-base leading-tight">小学校とこうえん</div>
+              <div id="quiz-sub-badge" class="text-[11px] font-bold opacity-95">しゃかいクイズに こたえよう！</div>
+            </div>
+          </div>
+          <div id="quiz-boss-progress" class="hidden bg-white/25 px-3 py-1 rounded-full text-xs font-black">
+            ボスせん 1 / 3
+          </div>
+        </div>
+
+        <!-- コンテンツ（スクロール対応） -->
+        <div class="scroll-box p-4 sm:p-5 flex-1">
+          <!-- トラブルセリフ -->
+          <div id="quiz-trouble-box" class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-2.5 mb-3 text-xs sm:text-sm font-bold text-amber-900 flex items-start gap-2">
+            <span class="text-lg">💦</span>
+            <span id="quiz-trouble-text">イタズラを かいけつして！</span>
+          </div>
+
+          <!-- 地図記号SVGなどのビジュアル表示枠 -->
+          <div id="quiz-visual-box" class="hidden mb-3 flex justify-center">
+            <div id="quiz-svg-container" class="w-24 h-24 sm:w-28 sm:h-28 bg-sky-50 border-2 border-sky-200 rounded-2xl flex items-center justify-center p-2 shadow-inner"></div>
+          </div>
+
+          <!-- 問題文 -->
+          <h3 id="quiz-question" class="text-base sm:text-lg font-black text-slate-800 leading-relaxed mb-4">
+            もんだいぶん
+          </h3>
+
+          <!-- 4択ボタン -->
+          <div id="quiz-choices" class="grid grid-cols-1 gap-2.5 mb-3">
+            <!-- JSで生成 -->
+          </div>
+
+          <!-- ヒント（まちがえた時に表示） -->
+          <div id="quiz-hint-box" class="hidden bg-orange-50 border-2 border-orange-300 rounded-2xl p-3 text-xs sm:text-sm font-bold text-orange-800 mb-3 animate-pop-in">
+            💡 <span class="underline">おしい！ヒントだよ：</span><br />
+            <span id="quiz-hint-text"></span>
+          </div>
+
+          <!-- 正解＆解説パネル -->
+          <div id="quiz-result-box" class="hidden bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3.5 text-center animate-pop-in">
+            <div class="text-xl sm:text-2xl font-black text-emerald-600 mb-1">🎉 だいせいかい！！</div>
+            <p id="quiz-explain-text" class="text-xs sm:text-sm font-bold text-slate-700 leading-relaxed mb-3 text-left bg-white/80 p-2.5 rounded-xl"></p>
+            <div id="quiz-reward-banner" class="hidden bg-amber-100 border-2 border-amber-300 rounded-xl p-2 mb-3 text-xs sm:text-sm font-black text-amber-800">
+              🎁 てがかりゲット！
+            </div>
+            <button id="btn-quiz-next" class="pop-btn w-full bg-gradient-to-b from-emerald-400 to-teal-500 text-white font-black text-base sm:text-lg py-3 rounded-full border-2 border-white">
+              つぎへすすむ ▶
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 5. てがかり図鑑モーダル -->
+    <!-- ========================================================= -->
+    <div id="screen-zukan" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
+      <div class="pop-card animate-pop-in bg-white w-full max-w-md max-h-[85vh] rounded-3xl border-4 border-amber-300 flex flex-col overflow-hidden">
+        <div class="bg-amber-400 text-amber-950 px-4 py-3 flex items-center justify-between">
+          <h2 class="font-black text-lg">📖 てがかり ＆ おやつずかん</h2>
+          <button id="btn-zukan-close" class="pop-btn bg-white text-amber-800 font-black rounded-full w-8 h-8 flex items-center justify-center">✕</button>
+        </div>
+        <div id="zukan-list" class="scroll-box p-4 grid grid-cols-2 gap-3">
+          <!-- JSで生成 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 6. 一時停止モーダル (PAUSED) -->
+    <!-- ========================================================= -->
+    <div id="screen-paused" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
+      <div class="pop-card animate-pop-in bg-white w-full max-w-sm rounded-3xl p-6 border-4 border-sky-300 text-center">
+        <h2 class="text-2xl font-black text-sky-600 mb-4">⏸ ちょっと きゅうけい</h2>
+        <div class="bg-sky-50 rounded-2xl p-3 mb-4 text-xs font-bold text-slate-600 text-left leading-relaxed">
+          👆 <b>いどう</b>：すすみたいばしょをタップ（指をおいたままスライドもOK）<br />
+          📷 <b>カメラ</b>：右下の ↺ / ↻ でむきをかえられるよ（2本指スライドもOK）<br />
+          🔍 <b>クイズ</b>：光る「！」をタップすると はじまるよ！
+        </div>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-resume" class="pop-btn bg-pink-500 text-white font-black py-3 rounded-full border-2 border-white">▶ ゲームにもどる</button>
+          <button id="btn-pause-mute" class="pop-btn bg-amber-300 text-amber-950 font-black py-3 rounded-full border-2 border-white">
+            <span class="mute-icon">🔊</span> <span class="mute-label">おと ON</span>
+          </button>
+          <button id="btn-restart" class="pop-btn bg-slate-200 text-slate-700 font-black py-3 rounded-full">↺ さいしょからやりなおす</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 7. クリア画面 (CLEAR) -->
+    <!-- ========================================================= -->
+    <div id="screen-clear" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-between p-4 pointer-events-none">
+      <!-- 上部：お祝いバナー -->
+      <div class="pointer-events-auto animate-pop-in bg-white/95 backdrop-blur border-4 border-amber-300 rounded-3xl px-5 py-3 shadow-xl text-center max-w-md w-full mt-2">
+        <div class="text-xs font-black text-pink-500">🎉 ミッション だいせいこう！ 🎉</div>
+        <h2 class="text-xl sm:text-2xl font-black text-slate-800">モルちゃんを たすけだしたよ！</h2>
+        <div id="clear-stars-rank" class="text-3xl my-1">★★★</div>
+        <div id="clear-rank-title" class="inline-block bg-pink-100 text-pink-600 font-black text-xs sm:text-sm px-3 py-0.5 rounded-full">
+          パーフェクトたんてい！
+        </div>
+      </div>
+
+      <!-- 下部：スコア＆「モルちゃんとあそぶ」ボタン -->
+      <div class="pointer-events-auto pop-card animate-pop-in bg-white/95 backdrop-blur border-4 border-pink-300 rounded-3xl p-4 max-w-md w-full mb-2 text-center">
+        <div class="grid grid-cols-2 gap-2 mb-3 text-xs sm:text-sm font-black">
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-2 text-amber-700">
+            かくとくスター<br /><span id="clear-score" class="text-lg sm:text-xl">0 ⭐</span>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-2 text-emerald-700">
+            1ぱつ せいかいりつ<br /><span id="clear-accuracy" class="text-lg sm:text-xl">100%</span>
+          </div>
+        </div>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-go-moru-room" class="pop-btn animate-pulse-glow w-full bg-gradient-to-b from-pink-400 to-rose-500 text-white font-black text-base sm:text-lg py-3.5 rounded-full border-4 border-white">
+            🐹💖 モルちゃんと なかよしになる！
+          </button>
+          <button id="btn-play-again" class="pop-btn w-full bg-sky-100 text-sky-700 font-black text-sm py-2.5 rounded-full border-2 border-sky-200">
+            ↺ もういちど まちをたんけんする
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 8. クリア後ご褒美：モルちゃんの「なかよしひろば」 (MORU_ROOM) -->
+    <!-- ========================================================= -->
+    <div id="hud-moru-room" class="hidden fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
+      <!-- 上部：なかよしゲージ＆スター＆もどる -->
+      <div class="flex items-start justify-between gap-2 pointer-events-auto">
+        <div class="bg-white/95 backdrop-blur border-3 border-pink-300 rounded-2xl p-2.5 shadow-lg flex-1 max-w-xs">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-black text-pink-600 mb-1">
+            <span>🐹 モルちゃん なかよし度</span>
+            <span id="moru-lv-badge" class="bg-pink-500 text-white px-2 py-0.5 rounded-full text-[11px]">Lv.1</span>
+          </div>
+          <div class="w-full h-3.5 bg-pink-100 rounded-full overflow-hidden border border-pink-200">
+            <div id="moru-affection-bar" class="h-full bg-gradient-to-r from-pink-400 to-rose-500 transition-all duration-300" style="width: 10%"></div>
+          </div>
+          <div class="flex items-center justify-between mt-1 text-[11px] font-bold text-slate-600">
+            <span id="moru-status-title">であえたばかり♪</span>
+            <span class="text-amber-600 font-black">⭐ <span id="moru-wallet-stars">0</span></span>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-end gap-1.5">
+          <div class="flex gap-1.5">
+            <button id="btn-mute-moru" class="pop-btn bg-white/95 border-2 border-pink-300 text-pink-600 font-black text-xs px-2.5 py-2 rounded-full shadow">
+              <span class="mute-icon">🔊</span>
+            </button>
+            <button id="btn-moru-back-title" class="pop-btn bg-white/95 border-2 border-sky-300 text-sky-700 font-black text-xs px-3 py-2 rounded-full shadow">
+              🏠 タイトルへ
+            </button>
+          </div>
+          <!-- モルちゃん部屋のカメラ回転 -->
+          <div class="flex gap-1 bg-white/85 p-1 rounded-xl border border-pink-200 shadow">
+            <button id="btn-moru-cam-l" class="pop-btn w-9 h-9 bg-pink-400 text-white font-black rounded-lg text-base">↺</button>
+            <button id="btn-moru-cam-r" class="pop-btn w-9 h-9 bg-pink-400 text-white font-black rounded-lg text-base">↻</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中央吹き出し（モルちゃんのセリフ） -->
+      <div class="mx-auto my-auto pointer-events-none flex flex-col items-center">
+        <div id="moru-speech" class="bg-white/95 border-2 border-pink-300 rounded-2xl px-4 py-2 text-xs sm:text-sm font-black text-pink-600 shadow-lg -mt-40 sm:-mt-52 transition-all">
+          ぷいぷい♪ フンちゃん たすけてくれて ありがとう！
+        </div>
+      </div>
+
+      <!-- 下部：よしよし・プレゼント・ダンス操作バー -->
+      <div class="pointer-events-auto max-w-lg w-full mx-auto flex flex-col gap-2">
+        <!-- プレゼント選択トレイ（開閉式） -->
+        <div id="moru-gift-tray" class="hidden pop-card animate-pop-in bg-white/95 backdrop-blur border-3 border-amber-300 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs sm:text-sm font-black text-amber-800">🎁 モルちゃんに なにをプレゼントする？</span>
+            <button id="btn-close-gift" class="text-xs font-black text-slate-400 px-2 py-0.5 bg-slate-100 rounded-full">とじる ✕</button>
+          </div>
+          <div id="moru-gift-grid" class="grid grid-cols-3 gap-2 max-h-40 scroll-box">
+            <!-- JSでプレゼント一覧を生成 -->
+          </div>
+        </div>
+
+        <!-- メインアクションボタン -->
+        <div class="bg-white/90 backdrop-blur border-3 border-pink-200 rounded-3xl p-2 shadow-xl grid grid-cols-3 gap-2">
+          <button id="btn-moru-pet" class="pop-btn bg-gradient-to-b from-pink-400 to-rose-400 text-white font-black text-xs sm:text-sm py-3 px-2 rounded-2xl border-2 border-white flex flex-col items-center gap-0.5">
+            <span class="text-xl sm:text-2xl">✋💖</span>
+            <span>よしよし</span>
+          </button>
+          <button id="btn-moru-gift" class="pop-btn bg-gradient-to-b from-amber-300 to-orange-400 text-white font-black text-xs sm:text-sm py-3 px-2 rounded-2xl border-2 border-white flex flex-col items-center gap-0.5">
+            <span class="text-xl sm:text-2xl">🎁🥕</span>
+            <span>プレゼント</span>
+          </button>
+          <button id="btn-moru-dance" class="pop-btn bg-gradient-to-b from-sky-400 to-indigo-400 text-white font-black text-xs sm:text-sm py-3 px-2 rounded-2xl border-2 border-white flex flex-col items-center gap-0.5">
+            <span class="text-xl sm:text-2xl">🎵✨</span>
+            <span>ダンス！</span>
+          </button>
+        </div>
+        <div class="text-center text-[11px] font-extrabold text-white drop-shadow">
+          💡 モルちゃんを ちょくせつ <b>なでなで（スワイプ／タップ）</b> しても よろこぶよ！
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * フンちゃんとモルちゃんの 3Dまちたんけん大作戦 (Complete Edition)
+     * - 添付画像の「フンちゃん」3D再現（黒髪ボブ＆白ネコ顔黒トレーナー）
+     * - 小3社会（2学期まで＋消防署・警察署）4択クイズ 36問 + インラインSVG地図記号
+     * - スマホ最適化：タップ＆指スライド移動 ＋ カメラ回転ボタン＆2本指回転
+     * - ご機嫌アップテンポ・ポップBGM（Web Audio API）
+     * - クリア後「モルちゃんのなかよしひろば」（よしよし・プレゼント・きせかえ・ダンス）
+     * =========================================================================
+     */
+
+    // =========================================================================
+    // 1. セーブデータ管理 (localStorage・エラー安全)
+    // =========================================================================
+    const STORAGE_KEY = "funchan_moru_3d_save_v3";
+    const defaultSave = {
+      bestStars: 0,
+      bestRank: 0,
+      clearedOnce: false,
+      walletStars: 0,       // プレゼントに使える所持スター
+      affection: 0,         // モルちゃんのなかよし度ポイント
+      ownedAccessories: [], // 購入済みきせかえ ("crown", "ribbon", "glasses")
+      equippedAccessory: null
+    };
+
+    function loadSaveData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...defaultSave };
+        return { ...defaultSave, ...JSON.parse(raw) };
+      } catch (e) {
+        return { ...defaultSave };
+      }
+    }
+
+    function writeSaveData(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {
+        // ストレージ制限環境でもエラーで止めない
+      }
+    }
+
+    let saveData = loadSaveData();
+
+    // =========================================================================
+    // 2. Web Audio API サウンドエンジン（ご機嫌アップテンポBGM＆効果音）
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmTimer = null;
+        this.bgmMode = "none"; // "explore" | "boss" | "moru" | "none"
+        this.step = 0;
+        this.lastFootstepTime = 0;
+      }
+
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+        } catch (e) {}
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        document.querySelectorAll(".mute-icon").forEach(el => {
+          el.textContent = this.muted ? "🔇" : "🔊";
+        });
+        document.querySelectorAll(".mute-label").forEach(el => {
+          el.textContent = this.muted ? "おと OFF" : "おと ON";
+        });
+        if (this.muted) {
+          this.stopBGM();
+        } else {
+          this.init();
+          if (this.bgmMode !== "none") {
+            const mode = this.bgmMode;
+            this.bgmMode = "none";
+            this.startBGM(mode);
+          }
+        }
+      }
+
+      // 単音シンセ再生ヘルパー
+      playTone(freq, type = "triangle", duration = 0.14, gainVal = 0.12, delay = 0, slideTo = null) {
+        if (this.muted || !this.ctx || !freq) return;
+        try {
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(gainVal, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {}
+      }
+
+      // 軽快なパーカッション（ご機嫌リズム用）
+      playPerc(kind = "hat") {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          if (kind === "kick") {
+            // ポンッと弾むやさしいキック
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.11);
+          } else {
+            // シャカッとした軽いシェイカー（ハイハット）
+            const bufferSize = this.ctx.sampleRate * 0.035;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.5;
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = "highpass";
+            filter.frequency.value = 5200;
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.028, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            noise.start(now);
+          }
+        } catch (e) {}
+      }
+
+      // --- 効果音各種 ---
+      playTap() {
+        this.playTone(587.3, "sine", 0.08, 0.1, 0);
+        this.playTone(880, "sine", 0.09, 0.09, 0.05);
+      }
+
+      playFootstep(nowMs) {
+        if (nowMs - this.lastFootstepTime < 260) return;
+        this.lastFootstepTime = nowMs;
+        this.playTone(230 + Math.random() * 45, "triangle", 0.045, 0.045);
+      }
+
+      playCorrect() {
+        this.playTone(659.25, "triangle", 0.13, 0.16, 0);
+        this.playTone(880.0, "triangle", 0.13, 0.16, 0.09);
+        this.playTone(1046.5, "sine", 0.28, 0.18, 0.18);
+        this.playTone(1318.5, "sine", 0.24, 0.12, 0.22);
+      }
+
+      playWrong() {
+        this.playTone(330, "triangle", 0.14, 0.12, 0);
+        this.playTone(261.6, "triangle", 0.2, 0.12, 0.12);
+      }
+
+      playReward() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+        notes.forEach((f, idx) => {
+          this.playTone(f, "triangle", 0.18, 0.14, idx * 0.075);
+        });
+      }
+
+      playFanfare() {
+        const seq = [
+          [523.25, 0], [659.25, 0.11], [783.99, 0.22], [1046.5, 0.34],
+          [880.0, 0.5], [1046.5, 0.62], [1318.5, 0.78]
+        ];
+        seq.forEach(([f, d]) => {
+          this.playTone(f, "triangle", 0.25, 0.17, d);
+          this.playTone(f * 0.5, "sine", 0.25, 0.08, d);
+        });
+      }
+
+      // モルちゃんのかわいい鳴き声「ぷいぷい♪」
+      playMoruSqueak() {
+        this.playTone(760, "sine", 0.09, 0.14, 0, 1220);
+        this.playTone(840, "sine", 0.11, 0.14, 0.12, 1380);
+      }
+
+      // もぐもぐ音
+      playMunch() {
+        this.playTone(320, "triangle", 0.06, 0.12, 0, 480);
+        this.playTone(360, "triangle", 0.06, 0.12, 0.12, 520);
+        this.playTone(400, "triangle", 0.08, 0.12, 0.24, 600);
+        setTimeout(() => this.playMoruSqueak(), 340);
+      }
+
+      // --- ご機嫌ポップBGMシステム ---
+      startBGM(mode = "explore") {
+        if (this.bgmMode === mode && this.bgmTimer) return;
+        this.stopBGM();
+        this.bgmMode = mode;
+        if (this.muted) return;
+        this.init();
+        this.step = 0;
+
+        // 周波数マップ
+        const N = {
+          C3: 130.8, D3: 146.8, E3: 164.8, F3: 174.6, G3: 196.0, A3: 220.0, B3: 246.9,
+          C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392.0, A4: 440.0, B4: 493.9,
+          C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784.0, A5: 880.0, B5: 987.8, C6: 1046.5
+        };
+
+        // ① 探索中：スキップしたくなるご機嫌ポップマーチ（32ステップ・8分音符・約138BPM）
+        const exploreLead = [
+          N.E5, 0, N.G5, N.A5,  N.G5, 0, N.E5, N.C5,
+          N.D5, N.E5, N.F5, N.D5, N.E5, 0, N.C5, 0,
+          N.F5, 0, N.A5, N.G5,  N.E5, 0, N.G5, N.E5,
+          N.D5, N.F5, N.E5, N.D5, N.C5, 0, N.G4, 0,
+          N.C5, N.E5, N.G5, 0,  N.A5, N.G5, N.E5, 0,
+          N.F5, N.A5, N.G5, N.F5, N.E5, N.D5, N.C5, 0,
+          N.D5, N.G5, N.F5, N.E5, N.D5, N.G5, N.A5, N.B5,
+          N.C6, 0, N.G5, 0,     N.C6, 0, 0, 0
+        ];
+        const exploreBass = [
+          N.C3, 0, N.G3, 0,  N.C3, 0, N.G3, 0,
+          N.G3, 0, N.D3, 0,  N.C3, 0, N.G3, 0,
+          N.F3, 0, N.C4, 0,  N.C3, 0, N.G3, 0,
+          N.G3, 0, N.B3, 0,  N.C3, 0, N.G3, 0,
+          N.C3, 0, N.G3, 0,  N.A3, 0, N.E3, 0,
+          N.F3, 0, N.C4, 0,  N.C3, 0, N.G3, 0,
+          N.G3, 0, N.D3, 0,  N.G3, 0, N.B3, 0,
+          N.C3, 0, N.G3, 0,  N.C3, 0, N.G3, 0
+        ];
+
+        // ② ボス戦：元気でワクワクするアップテンポ対決ポップ
+        const bossLead = [
+          N.A4, N.C5, N.E5, N.A5,  N.G5, N.E5, N.D5, N.C5,
+          N.D5, N.F5, N.A5, 0,     N.G5, N.E5, N.D5, 0,
+          N.C5, N.E5, N.G5, N.C6,  N.B5, N.G5, N.E5, N.D5,
+          N.E5, 0, N.G5, N.A5,     N.A5, 0, 0, 0
+        ];
+        const bossBass = [
+          N.A3, N.A3, N.E3, N.A3,  N.G3, N.G3, N.D3, N.G3,
+          N.F3, N.F3, N.C3, N.F3,  N.G3, N.G3, N.B3, N.G3,
+          N.C3, N.C3, N.G3, N.C3,  N.E3, N.E3, N.B3, N.E3,
+          N.A3, 0, N.E3, N.G3,     N.A3, 0, N.E3, 0
+        ];
+
+        // ③ モルちゃんのお部屋：ハッピーでぴょんぴょん弾むご機嫌メロディ
+        const moruLead = [
+          N.G5, N.E5, N.C5, N.E5,  N.G5, 0, N.A5, 0,
+          N.G5, N.F5, N.E5, N.D5,  N.C5, 0, N.G4, 0,
+          N.A5, N.G5, N.F5, N.A5,  N.G5, 0, N.E5, 0,
+          N.D5, N.E5, N.F5, N.G5,  N.C5, 0, N.C6, 0
+        ];
+        const moruBass = [
+          N.C3, 0, N.E3, N.G3,  N.C3, 0, N.F3, 0,
+          N.G3, 0, N.B3, 0,     N.C3, 0, N.G3, 0,
+          N.F3, 0, N.A3, 0,     N.C3, 0, N.G3, 0,
+          N.G3, 0, N.B3, 0,     N.C3, 0, N.G3, 0
+        ];
+
+        const intervalMs = mode === "boss" ? 175 : (mode === "moru" ? 205 : 210);
+        const leadArr = mode === "boss" ? bossLead : (mode === "moru" ? moruLead : exploreLead);
+        const bassArr = mode === "boss" ? bossBass : (mode === "moru" ? moruBass : exploreBass);
+
+        this.bgmTimer = setInterval(() => {
+          if (this.muted || !this.ctx || this.ctx.state !== "running") return;
+          const idx = this.step % leadArr.length;
+          const lead = leadArr[idx];
+          const bass = bassArr[idx];
+
+          // 明るく弾むメロディ（キラキラした2重音色）
+          if (lead) {
+            this.playTone(lead, "triangle", 0.16, 0.068);
+            this.playTone(lead * 2, "sine", 0.08, 0.016); // きらめき倍音
+          }
+          // ポンポン弾むベースライン
+          if (bass) {
+            this.playTone(bass, "sine", 0.17, 0.065);
+          }
+          // ご機嫌リズム隊（キック＆シャカシャカ）
+          if (idx % 4 === 0) {
+            this.playPerc("kick");
+          } else if (idx % 2 === 1) {
+            this.playPerc("hat");
+          }
+          this.step++;
+        }, intervalMs);
+      }
+
+      stopBGM() {
+        if (this.bgmTimer) {
+          clearInterval(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // 3. インラインSVG地図記号ジェネレーター（小3社会・正確な記号）
+    // =========================================================================
+    const MAP_SYMBOL_SVGS = {
+      school: `<svg viewBox="0 0 100 100" class="w-full h-full"><line x1="20" y1="22" x2="80" y2="22" stroke="#1e293b" stroke-width="7" stroke-linecap="round"/><line x1="50" y1="10" x2="50" y2="22" stroke="#1e293b" stroke-width="7" stroke-linecap="round"/><path d="M30 22 Q50 58 78 86" fill="none" stroke="#1e293b" stroke-width="7" stroke-linecap="round"/><path d="M70 22 Q50 58 22 86" fill="none" stroke="#1e293b" stroke-width="7" stroke-linecap="round"/></svg>`,
+      post: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="40" fill="none" stroke="#e11d48" stroke-width="6"/><line x1="26" y1="34" x2="74" y2="34" stroke="#e11d48" stroke-width="7" stroke-linecap="round"/><line x1="22" y1="50" x2="78" y2="50" stroke="#e11d48" stroke-width="7" stroke-linecap="round"/><line x1="50" y1="50" x2="50" y2="78" stroke="#e11d48" stroke-width="7" stroke-linecap="round"/></svg>`,
+      fire: `<svg viewBox="0 0 100 100" class="w-full h-full"><line x1="50" y1="22" x2="50" y2="85" stroke="#dc2626" stroke-width="8" stroke-linecap="round"/><path d="M24 26 Q50 62 76 26" fill="none" stroke="#dc2626" stroke-width="8" stroke-linecap="round"/></svg>`,
+      police: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="none" stroke="#1e3a8a" stroke-width="7"/><line x1="23" y1="23" x2="77" y2="77" stroke="#1e3a8a" stroke-width="7" stroke-linecap="round"/><line x1="77" y1="23" x2="23" y2="77" stroke="#1e3a8a" stroke-width="7" stroke-linecap="round"/></svg>`,
+      hospital: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,10 86,32 86,70 50,90 14,70 14,32" fill="none" stroke="#0f766e" stroke-width="7" stroke-linejoin="round"/><line x1="50" y1="30" x2="50" y2="70" stroke="#0f766e" stroke-width="8" stroke-linecap="round"/><line x1="30" y1="50" x2="70" y2="50" stroke="#0f766e" stroke-width="8" stroke-linecap="round"/></svg>`,
+      rice: `<svg viewBox="0 0 100 100" class="w-full h-full"><line x1="34" y1="22" x2="34" y2="78" stroke="#15803d" stroke-width="8" stroke-linecap="round"/><line x1="66" y1="22" x2="66" y2="78" stroke="#15803d" stroke-width="8" stroke-linecap="round"/></svg>`,
+      field: `<svg viewBox="0 0 100 100" class="w-full h-full"><line x1="50" y1="45" x2="50" y2="82" stroke="#15803d" stroke-width="8" stroke-linecap="round"/><line x1="50" y1="48" x2="24" y2="24" stroke="#15803d" stroke-width="8" stroke-linecap="round"/><line x1="50" y1="48" x2="76" y2="24" stroke="#15803d" stroke-width="8" stroke-linecap="round"/></svg>`,
+      orchard: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="58" r="26" fill="none" stroke="#c2410c" stroke-width="7"/><line x1="50" y1="32" x2="50" y2="14" stroke="#15803d" stroke-width="7" stroke-linecap="round"/><path d="M50 22 Q68 12 74 26" fill="none" stroke="#15803d" stroke-width="6" stroke-linecap="round"/></svg>`,
+      factory: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="22" fill="none" stroke="#334155" stroke-width="7"/><line x1="50" y1="12" x2="50" y2="28" stroke="#334155" stroke-width="7"/><line x1="50" y1="72" x2="50" y2="88" stroke="#334155" stroke-width="7"/><line x1="12" y1="50" x2="28" y2="50" stroke="#334155" stroke-width="7"/><line x1="72" y1="50" x2="88" y2="50" stroke="#334155" stroke-width="7"/><line x1="23" y1="23" x2="34" y2="34" stroke="#334155" stroke-width="7"/><line x1="66" y1="66" x2="77" y2="77" stroke="#334155" stroke-width="7"/><line x1="77" y1="23" x2="66" y2="34" stroke="#334155" stroke-width="7"/><line x1="34" y1="66" x2="23" y2="77" stroke="#334155" stroke-width="7"/></svg>`,
+      cityhall: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="36" fill="none" stroke="#1e293b" stroke-width="7"/><circle cx="50" cy="50" r="18" fill="none" stroke="#1e293b" stroke-width="7"/></svg>`
+    };
+
+    // =========================================================================
+    // 4. 街の6エリア＋ボス＆小3社会（2学期まで＋消防・警察）全36問データベース
+    // =========================================================================
+    const AREAS = [
+      {
+        id: "school",
+        name: "小学校とこうえん",
+        icon: "🏫",
+        pos: { x: -20, z: 16 },
+        spotPos: { x: -16, z: 12 },
+        color: 0xf4a261,
+        trouble: "ワルワルだんに まちの『ちずきごう』かんばんを ぬすまれたよ！",
+        rewardName: "あしあとメモ",
+        rewardEmoji: "🐾",
+        rewardDesc: "モルちゃんの ちいさな あしあと！『スーパーのほうへ にげたかも？』とかいてあるよ。",
+        questions: [
+          {
+            svg: "school",
+            q: "この ちずきごうは、どんな たてものを あらわしているでしょう？",
+            choices: ["小学校・中学校", "びょういん", "ゆうびんきょく", "としょかん"],
+            ans: 0,
+            hint: "かんじの『文（ぶん）』のかたちから できた きごうだよ！",
+            explain: "『文』のかたちからできた「小学校・中学校」のちずきごうだよ！"
+          },
+          {
+            svg: "post",
+            q: "この ちずきごうは、なにを あらわしているでしょう？",
+            choices: ["けいさつしょ", "ゆうびんきょく", "しょうぼうしょ", "市やくしょ"],
+            ans: 1,
+            hint: "てがみや はがきを だす ばしょの マークだよ！",
+            explain: "てがみをとどける「ゆうびんきょく」のちずきごうだよ！"
+          },
+          {
+            svg: "hospital",
+            q: "たてもののかたちに じゅうじ（＋）が入った このちずきごうは なにかな？",
+            choices: ["びょういん", "こうじょう", "神社（じんじゃ）", "学校"],
+            ans: 0,
+            hint: "けがや びょうきを なおしてくれる ばしょだよ！",
+            explain: "たてもののなかに十字（＋）があるのは「びょういん」のちずきごうだよ！"
+          },
+          {
+            q: "ちずを見るとき、とくにしるしがないばあい、ちずの『うえ』は どちらの ほういでしょう？",
+            choices: ["東（ひがし）", "西（にし）", "南（みなみ）", "北（きた）"],
+            ans: 3,
+            hint: "ほういじしんの あかいはり（N）が さす ほうこうだよ！",
+            explain: "ちずは きほんてきに「うえが 北（きた）」、したが南、みぎが東、ひだりが西だよ！"
+          },
+          {
+            q: "太陽（たいよう）が あさ のぼってくる ほういは どちらでしょう？",
+            choices: ["北（きた）", "南（みなみ）", "東（ひがし）", "西（にし）"],
+            ans: 2,
+            hint: "あさ起きて 太陽がでてくる ほうこうを おもいだそう！",
+            explain: "太陽は「東（ひがし）」からのぼって、南を通り、西にしずむよ！"
+          }
+        ]
+      },
+      {
+        id: "station",
+        name: "えきまえ広場",
+        icon: "🚉",
+        pos: { x: 20, z: 16 },
+        spotPos: { x: 16, z: 12 },
+        color: 0x4ea8de,
+        trouble: "まちの あんないロボットが こんらんして とまっちゃったよ！",
+        rewardName: "コンパスバッジ",
+        rewardEmoji: "🧭",
+        rewardDesc: "キラキラひかる ほういじしん！北のほうから モルちゃんのこえがするよ！",
+        questions: [
+          {
+            q: "えきの まわりには、どんな たてものが おおく あつまっていることが おおいでしょう？",
+            choices: ["大きなおみせや ビル", "ひろい 田んぼばかり", "おおきな やまや もり", "うみの いえばかり"],
+            ans: 0,
+            hint: "でんしゃに のるひとが たくさん あつまる ばしょだよ！",
+            explain: "えきのまわりは 人がたくさんあつまるので、おみせや ビル、こうつうのしせつが おおいよ！"
+          },
+          {
+            svg: "cityhall",
+            q: "二重まる（◎）の ちずきごうは、まちのみんなの くらしを ささえる どのたてものかな？",
+            choices: ["こうじょう", "市やくしょ", "ゆうびんきょく", "スーパー"],
+            ans: 1,
+            hint: "まちの だいじな そうだんや てつづきをする ちゅうしんの たてものだよ！",
+            explain: "二重まる（◎）は、その市のちゅうしんとなる「市やくしょ」のちずきごうだよ！"
+          },
+          {
+            q: "まちの 土地（とち）の つかわれかたで、いえがたくさん ならんでいる ばしょを なんというかな？",
+            choices: ["じゅうたく地（ち）", "こうぎょう地（ち）", "しょうぎょう地（ち）", "のうぎょう地（ち）"],
+            ans: 0,
+            hint: "ひとが『すむ』いえが おおい ばしょだよ！",
+            explain: "いえやマンションがたくさんある ばしょを「じゅうたく地」というよ！"
+          },
+          {
+            q: "ちずを 見ていて、北（きた）を むいて立ったとき、自分の『みぎて』の ほういは どちらでしょう？",
+            choices: ["南（みなみ）", "西（にし）", "東（ひがし）", "北（きた）"],
+            ans: 2,
+            hint: "うえが北、みぎが……「ひ」からはじまる ほういだよ！",
+            explain: "北をむくと、みぎが「東（ひがし）」、ひだりが「西（にし）」、うしろが南だよ！"
+          },
+          {
+            q: "おおきな どうろぞいや えきのちかくに おみせが おおいのは なぜでしょう？",
+            choices: ["おきゃくさんが きやすいから", "だれも とおらないから", "やまが たかいから", "でんきが いらないから"],
+            ans: 0,
+            hint: "くるまや でんしゃで たくさんの人が くるからだよ！",
+            explain: "こうつうが べんりで、たくさんのおきゃくさんが かいものに 来やすいからだよ！"
+          }
+        ]
+      },
+      {
+        id: "super",
+        name: "ニコニコスーパー",
+        icon: "🛒",
+        pos: { x: -22, z: -2 },
+        spotPos: { x: -16, z: -2 },
+        color: 0xff758f,
+        trouble: "スーパーの うりばを ワルワルだんに ぐちゃぐちゃに されたよ！",
+        rewardName: "あまいにんじん",
+        rewardEmoji: "🥕",
+        rewardDesc: "モルちゃんの だいこうぶつ！あとで かならず プレゼントしようね！",
+        questions: [
+          {
+            q: "スーパーマーケットの 入口（いりぐち）の ちかくに、やさいや くだものを おくことが おおいのは なぜでしょう？",
+            choices: ["きせつ感や しんせんさを かんじてもらうため", "おもいから はこべないため", "だれにも 見られたくないため", "れいとうこが ないため"],
+            ans: 0,
+            hint: "いろどり あざやかで おいしそうだと、おみせが 明るく 見えるよね！",
+            explain: "いろどりゆたかな やさい・くだものを入口におくと、しんせんで明るいふんいきになる工夫だよ！"
+          },
+          {
+            q: "スーパーの おみせの人が、おにくや おさかなを うしろのへや（バックヤード）で パックにつめている わけは？",
+            choices: ["しんせんな じょうたいで ならべるため", "かくれんぼを するため", "おきゃくさんに ないしょで たべるため", "ねだんを わすれるため"],
+            ans: 0,
+            hint: "つめたくて きれいな じょうたいのまま おみせに だしたいんだよね！",
+            explain: "バックヤードで せいけつに切ってパックづめすることで、しんせんな しょうひんを とどけているよ！"
+          },
+          {
+            q: "スーパーで しょうひんに ついている しまもようの『バーコード』を レジで よみとると、どんないいことがあるかな？",
+            choices: ["ねだんが まちがいなく すばやく けいさんできる", "しょうひんが おおきくなる", "バーコードが おんがくを かなでる", "ふくろが かってにとぶ"],
+            ans: 0,
+            hint: "レジの ぎょうれつを ま短くして、ただしく かいけいできるよ！",
+            explain: "バーコードをよみとることで、すばやく まちがいなく かいけいでき、何がうれたかも わかるよ！"
+          },
+          {
+            q: "スーパーの『ちらし』や『とくばいび』は、どんな もくてきで おこなっているでしょう？",
+            choices: ["たくさんの おきゃくさんに 来てもらうため", "おみせを おやすみに するため", "しょうひんを かくすため", "おみせの かべを かざるため"],
+            ans: 0,
+            hint: "「きょうは にんじんが やすいよ！」とおしらせすると どうなるかな？",
+            explain: "お買いどくしょうひんを おしらせして、たくさんのおきゃくさんに 買いにきてもらう 工夫だよ！"
+          },
+          {
+            q: "スーパーの しょうひんには『〇〇県さん』と 産地（さんち）が かいてあることが おおいです。なぜでしょう？",
+            choices: ["どこで作られたか わかって あんしんできるから", "かんじの れんしゅうのため", "もじが おおいほうが かっこいいから", "おみせの じゅうしょだから"],
+            ans: 0,
+            hint: "おきゃくさんが えらぶときに たいせつな ヒントになるよ！",
+            explain: "どこでとれた 食べものかが わかると、おきゃくさんが あんしんして えらべるんだよ！"
+          }
+        ]
+      },
+      {
+        id: "farm",
+        name: "みどりの畑（のうか）",
+        icon: "🥬",
+        pos: { x: 22, z: -2 },
+        spotPos: { x: 16, z: -2 },
+        color: 0x52b788,
+        trouble: "はたけの 水やりそうちに ワルワルだんが カギをかけたよ！",
+        rewardName: "しゃきしゃきキャベツ",
+        rewardEmoji: "🥬",
+        rewardDesc: "とれたての キャベツ！モルちゃんが よろこんで 食べてくれそう！",
+        questions: [
+          {
+            svg: "field",
+            q: "この『V』のような ちずきごうは、なにを そだてる ばしょでしょう？",
+            choices: ["畑（はたけ）", "田んぼ（たんぼ）", "こうじょう", "こうえん"],
+            ans: 0,
+            hint: "やさいの ふたばの かたちから できた きごうだよ！",
+            explain: "ふたばのかたちをした「畑（はたけ）」のちずきごうだよ！"
+          },
+          {
+            svg: "rice",
+            q: "たての線が 2本ならんだ このちずきごうは、なにを そだてる ばしょでしょう？",
+            choices: ["田（たんぼ）", "かじゅえん", "びょういん", "えき"],
+            ans: 0,
+            hint: "おこめ（いね）を かりとった あとの かたちから できたよ！",
+            explain: "おこめを そだてる「田（たんぼ）」のちずきごうだよ！"
+          },
+          {
+            svg: "orchard",
+            q: "まるい くだものの かたちをした このちずきごうは なんでしょう？",
+            choices: ["かじゅえん（くだものばたけ）", "ゆうびんきょく", "小学校", "けいさつしょ"],
+            ans: 0,
+            hint: "りんごや みかん、ぶどうなどを そだてる ばしょだよ！",
+            explain: "りんごなどの くだものをそだてる「かじゅえん」のちずきごうだよ！"
+          },
+          {
+            q: "のうかの人が『ビニールハウス』を つかって やさいを そだてるのは、どんな いいことがあるからかな？",
+            choices: ["さむい冬でも あたたかくして そだてられる", "やさいが そらを とべるようになる", "みずを いっさい あげなくていい", "よるに ひかるようになる"],
+            ans: 0,
+            hint: "なかの 温度（おんど）を ちょうせつできて、かぜや ゆきも ふせげるよ！",
+            explain: "ビニールハウスは なかをあたたかくたもてるので、きせつに関係なく 元気にやさいを そだてられるよ！"
+          },
+          {
+            q: "のうかの人が やさいを そだてるときに くふうしていることとして、ただしいのは どれでしょう？",
+            choices: ["土づくりや 虫よけ・水やりを まいにち たいせつにする", "たねを まいたら 1ねんかん ほったらかす", "おひさまが 当たらない くらいへやに おく", "こおりを たくさん かける"],
+            ans: 0,
+            hint: "おいしくて あんぜんな やさいを そだてるために まいにち おせわするよ！",
+            explain: "よい土づくりや、天気にあわせた水やり、虫からまもる工夫で おいしいやさいを そだてているよ！"
+          }
+        ]
+      },
+      {
+        id: "factory",
+        name: "ピカピカこうじょう",
+        icon: "🏭",
+        pos: { x: -20, z: -18 },
+        spotPos: { x: -15, z: -14 },
+        color: 0x9b5de5,
+        trouble: "こうじょうの ベルトコンベアが イタズラで とまっちゃった！",
+        rewardName: "ほしくさベッド",
+        rewardEmoji: "🌾",
+        rewardDesc: "ふかふかの ほしくさ！モルちゃんが ぐっすり ねむれるね！",
+        questions: [
+          {
+            svg: "factory",
+            q: "はぐるまの かたちをした このちずきごうは、なにを あらわしているでしょう？",
+            choices: ["こうじょう", "びょういん", "しょうぼうしょ", "田んぼ"],
+            ans: 0,
+            hint: "きかいを うごかして いろいろな ものを つくる ばしょだよ！",
+            explain: "きかいのはぐるまから できた「こうじょう」のちずきごうだよ！"
+          },
+          {
+            q: "たべものを つくる こうじょうで、はたらく人が 白いぼうしや マスク、エアシャワーを つかうのは なぜでしょう？",
+            choices: ["かみのけや ホコリが 入らないよう せいけつにするため", "おしゃれの こんてすとを するため", "かぜを ひいて みんな さむいから", "かくれんぼを するため"],
+            ans: 0,
+            hint: "みんなが あんしんして たべられるように きれいに しているんだよ！",
+            explain: "たべものに ゴミやかみのけが入らないよう、せいけつ・あんぜんを まもる工夫だよ！"
+          },
+          {
+            q: "こうじょうで おなじ しょうひんを たくさん、はやく、きれいに つくるための くふうは どれかな？",
+            choices: ["きかいや ベルトコンベアで じゅんばんに つくる", "ひとりの人が ぜんぶ てさぎょうで つくる", "きぶんが のったときだけ つくる", "よるの まっくらな へやで つくる"],
+            ans: 0,
+            hint: "はたらく人と きかいが きょうりょくして ながれさぎょうを しているよ！",
+            explain: "きかいやベルトコンベアをつかい、役割（やくわり）をわけることで、はやくたくさん作れるよ！"
+          },
+          {
+            q: "できあがった しょうひんを こうじょうから おみせに だすまえに おこなう たいせつな しごとは？",
+            choices: ["こわれていないか・わるいものが まざっていないか けんさする", "ぜんぶ こうじょうの人が 食べてしまう", "はこを わざと やぶる", "なまえを けしてしまう"],
+            ans: 0,
+            hint: "あんぜんな しょうひんだけを とどけるための チェックだよ！",
+            explain: "『けんさ』をして、あんぜんで きれいなしょうひんだけを 出荷（しゅっか）しているよ！"
+          },
+          {
+            q: "こうじょうが 大きなどうろ（こうそくどうろ）や みなとの ちかくに たてられることが おおいのは なぜかな？",
+            choices: ["ざいりょうや できた しょうひんを はこびやすいから", "だれにも みつからないように するため", "さかなつりを するため", "うみに とびこむため"],
+            ans: 0,
+            hint: "トラックや ふねで にもつを たくさん はこぶんだよ！",
+            explain: "トラックやふねで ざいりょうをうけとったり、しょうひんをはこんだり しやすいからだよ！"
+          }
+        ]
+      },
+      {
+        id: "safety",
+        name: "しょうぼうしょ＆けいさつしょ",
+        icon: "🚒",
+        pos: { x: 20, z: -18 },
+        spotPos: { x: 15, z: -14 },
+        color: 0xe63946,
+        trouble: "きんきゅうしゅつどうの ゲートが ワルワルだんに ふさがれたよ！",
+        rewardName: "レスキューバッジ",
+        rewardEmoji: "🚒",
+        rewardDesc: "まちをまもる かっこいいバッジ！これで 6つぜんぶ そろうかも！",
+        questions: [
+          {
+            svg: "fire",
+            q: "この『Y』のかたちに にた ちずきごうは、なにを あらわしているでしょう？",
+            choices: ["しょうぼうしょ", "けいさつしょ", "びょういん", "小学校"],
+            ans: 0,
+            hint: "むかし 火けしにつかった『さすまた』の かたちから できた きごうだよ！",
+            explain: "火事からまちをまもる「しょうぼうしょ」のちずきごうだよ！"
+          },
+          {
+            svg: "police",
+            q: "まるの なかに バツ（×）がかいてある このちずきごうは、なにを あらわしているでしょう？",
+            choices: ["けいさつしょ", "ゆうびんきょく", "こうじょう", "市やくしょ"],
+            ans: 0,
+            hint: "けいさつかんが もつ『けいぼう』を 2本かさねた かたちだよ！",
+            explain: "じこや じけんから くらしをまもる「けいさつしょ」のちずきごうだよ！"
+          },
+          {
+            q: "火事（かじ）や きゅうびょうの人が いたとき、でんわで かける ばんごうは どちらでしょう？",
+            choices: ["119ばん", "110ばん", "117ばん", "177ばん"],
+            ans: 0,
+            hint: "しょうぼうしゃや きゅうきゅうしゃを よぶ ばんごうだよ！",
+            explain: "火事やきゅうびょうのときは「119ばん」、じけんや こうつうじこのときは「110ばん」だよ！"
+          },
+          {
+            q: "じけんや こうつうじこが おきたとき、けいさつに でんわする ばんごうは どれでしょう？",
+            choices: ["110ばん", "119ばん", "100ばん", "123ばん"],
+            ans: 0,
+            hint: "『ひゃくとおばん』と よばれる ばんごうだよ！",
+            explain: "じけんや こうつうじこで けいさつをよぶときは「110ばん」にかけるよ！"
+          },
+          {
+            q: "まちの どうろのわきにある『しょうかせん』や『ぼうかすいそう』は、なんのために あるのでしょう？",
+            choices: ["火事のときに すばやく 水をつかって 火をけすため", "プールあそびを するため", "くるまを あらうため", "さかなを そだてるため"],
+            ans: 0,
+            hint: "しょうぼうしゃが ホースをつないで 水をだすために ひつようなんだ！",
+            explain: "火事がおきたとき、しょうぼうしゃが すぐに水をくんで 火をけせるように じゅんびされているよ！"
+          }
+        ]
+      }
+    ];
+
+    // ボス戦用 6単元ミックス問題バンク（6問からランダム3問出題）
+    const BOSS_QUESTIONS = [
+      {
+        q: "太陽（たいよう）が ゆうがた しずむ ほういは どちらでしょう？",
+        choices: ["西（にし）", "東（ひがし）", "北（きた）", "南（みなみ）"],
+        ans: 0,
+        hint: "あさ 東からのぼった 太陽は、ゆうがた 反対がわに しずむよ！",
+        explain: "太陽は 東からのぼり、南をとおって「西（にし）」にしずむよ！"
+      },
+      {
+        q: "スーパーマーケットで よく売れる しょうひんや 季節のしょうひんを わかりやすい ばしょに ならべるのは なぜ？",
+        choices: ["おきゃくさんが 見つけやすく、かいものを たのしめるようにするため", "おみせの人が かたづけを わすれたため", "だれにも 見つけられないようにするため", "たなが こわれそうだから"],
+        ans: 0,
+        hint: "おきゃくさんの きもちになって くふう しているんだね！",
+        explain: "おきゃくさんが さがしやすく 買いやすいように 売り場をくふうしているよ！"
+      },
+      {
+        q: "しょうぼうしょの人が、いつでも すぐに しゅつどう できるように している くふうは どれでしょう？",
+        choices: ["ぼうかふくを すぐ着られるよう ならべ、24時間 こうたいで たいきしている", "よるは みんな おうちに かえって ねている", "しょうぼうしゃの タイヤを まいにち はずしている", "でんわの おとを けしている"],
+        ans: 0,
+        hint: "火事は いつおきるか わからないから、まいにち じゅんびばっちりなんだよ！",
+        explain: "しょうぼうしょでは 24時間たいきし、しれいから 約1ぷんで 出動できるくふうをしているよ！"
+      },
+      {
+        q: "まちの あんぜんを まもる けいさつしょの しごととして、ただしいものは どれでしょう？",
+        choices: ["まちの パトロールや こうつうあんぜんの どうろあんないをする", "スーパーで やさいを うる", "こうじょうで パンを やく", "はたけで いねを そだてる"],
+        ans: 0,
+        hint: "こうばんの おまわりさんや パトカーが まいにち してくれていることだよ！",
+        explain: "けいさつは パトロールや こうつうじこふせぎ、落としものの管理などで くらしを守っているよ！"
+      },
+      {
+        svg: "school",
+        q: "ちずきごうの『文』は 小学校や中学校ですが、まわりの ちずで このマークが あったら 何が ちかくに あることが 多い？",
+        choices: ["おうだんほどう や つうがくろの ひょうしき", "おおきな みなとばかり", "かならず ひこうじょう", "さばく"],
+        ans: 0,
+        hint: "みんなが あんぜんに 学校へ かよえるように つくられているよ！",
+        explain: "学校のまわりには 子どもたちが安全に通えるよう、おうだんほどうや スクールゾーンがあるよ！"
+      },
+      {
+        q: "のうかの人が とれた やさいを たくさんのおみせに とどけるために、どんな ばしょを とおることが おおいでしょう？",
+        choices: ["いちば（卸売市場）や 農協（JA）をとおして スーパーへ とどく", "しょうぼうしょの はしごしゃで とどける", "ゆうびんポストに いれて おくる", "かわに ながして はこぶ"],
+        ans: 0,
+        hint: "あさはやく たくさんの やさいや くだものが あつまる 大きな ばしょだよ！",
+        explain: "のうかでとれた やさいは、農協や市場（いちば）をとおして まちのスーパーなどへ とどけられるよ！"
+      }
+    ];
+
+    // モルちゃんのなかよしひろば：プレゼント＆きせかえアイテム
+    const MORU_GIFTS = [
+      { id: "carrot",  name: "にんじん",     emoji: "🥕", cost: 0,   affection: 10, type: "food",      msg: "ポリポリ♪ あまい にんじん だーいすきぷい！💖" },
+      { id: "cabbage", name: "キャベツ",     emoji: "🥬", cost: 0,   affection: 10, type: "food",      msg: "シャキシャキ！しんせんな キャベツ おいしいぷい♪" },
+      { id: "hay",     name: "ほしくさ",     emoji: "🌾", cost: 0,   affection: 12, type: "food",      msg: "もぐもぐ♪ ふかふかで いいにおいぷい〜！" },
+      { id: "berry",   name: "あまイチゴ",   emoji: "🍓", cost: 80,  affection: 24, type: "food",      msg: "わぁ〜！とくべつな イチゴ！！ほっぺが おちそうぷい💖" },
+      { id: "apple",   name: "しゃきリンゴ", emoji: "🍎", cost: 100, affection: 30, type: "food",      msg: "サクサクあま〜い！フンちゃん ありがとうぷい✨" },
+      { id: "ribbon",  name: "ピンクリボン", emoji: "🎀", cost: 150, affection: 40, type: "accessory", accKey: "ribbon", msg: "きゃー！ピンクのリボン にあうかな？うれしいぷい🎀💖" },
+      { id: "crown",   name: "はなかんむり", emoji: "🌸", cost: 200, affection: 50, type: "accessory", accKey: "crown",  msg: "お花のかんむり！おひめさま みたいぷい〜🌸✨" }
+    ];
+
+    // =========================================================================
+    // 5. ゲーム状態管理オブジェクト ＆ ポップアップUI演出ヘルパー
+    // =========================================================================
+    const GAME = {
+      state: "TITLE", // TITLE | OPENING | PLAYING | QUIZ | BOSS_QUIZ | PAUSED | CLEAR | MORU_ROOM
+      solvedAreas: new Set(),
+      stars: 0,
+      firstTryCorrect: 0,
+      totalQuizAnswered: 0,
+      combo: 0,
+      openingStep: 0,
+      activeArea: null,
+      activeQuestion: null,
+      quizFailedOnce: false,
+      quizLocked: false,
+      bossQueue: [],
+      bossIndex: 0,
+      moruPetCooldown: 0,
+      moruBounceTimer: 0,
+      moruEatTimer: 0,
+      moruDanceTimer: 0
+    };
+
+    function showFloatingText(text, color = "#ec4899") {
+      const el = document.createElement("div");
+      el.className = "floating-text text-lg sm:text-2xl";
+      el.style.left = "50%";
+      el.style.top = "40%";
+      el.style.color = color;
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1200);
+    }
+
+    function spawnHeartPop(x, y, emoji = "💖") {
+      const el = document.createElement("div");
+      el.className = "heart-pop";
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.textContent = emoji;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1150);
+    }
+
+    // =========================================================================
+    // 6. Three.js シーン・カメラ・ライティング初期化
+    // =========================================================================
+    const canvas = document.getElementById("three-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 52, 118);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 220);
+
+    // 明るく絵本のようなライティング
+    const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0x76b865, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff6e5, 0.92);
+    dirLight.position.set(26, 42, 24);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 5;
+    dirLight.shadow.camera.far = 120;
+    const dCam = 46;
+    dirLight.shadow.camera.left = -dCam;
+    dirLight.shadow.camera.right = dCam;
+    dirLight.shadow.camera.top = dCam;
+    dirLight.shadow.camera.bottom = -dCam;
+    scene.add(dirLight);
+
+    // --- 動的テクスチャ生成：フンちゃんの顔（添付画像準拠・球面UV比率補正＆高精細512px） ---
+    function createFunchanFaceTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const g = c.getContext("2d");
+
+      // 添付画像の温かみのある柔らかな桃肌ベース
+      g.fillStyle = "#F5CCB2";
+      g.fillRect(0, 0, 512, 512);
+
+      // 顔正面のやさしい立体ハイライト（おでこ・鼻筋・ほっぺ・あご）
+      const faceLight = g.createRadialGradient(256, 265, 10, 256, 270, 95);
+      faceLight.addColorStop(0, "rgba(255, 232, 214, 0.55)");
+      faceLight.addColorStop(0.65, "rgba(250, 212, 188, 0.18)");
+      faceLight.addColorStop(1, "rgba(245, 204, 178, 0)");
+      g.fillStyle = faceLight;
+      g.fillRect(140, 140, 232, 260);
+
+      // ※球面UVは水平が垂直の2倍に引き伸ばされるため、パーツの横幅を約1/2比率で正確に描画する
+
+      // ほっぺのふんわりピーチピンクチーク（目の斜め下に自然に広げる）
+      function drawBlush(cx, cy) {
+        g.save();
+        g.translate(cx, cy);
+        g.scale(0.62, 1.0);
+        const grad = g.createRadialGradient(0, 0, 4, 0, 0, 34);
+        grad.addColorStop(0, "rgba(242, 132, 130, 0.36)");
+        grad.addColorStop(0.55, "rgba(245, 150, 145, 0.16)");
+        grad.addColorStop(1, "rgba(245, 150, 145, 0)");
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(0, 0, 34, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+      drawBlush(212, 304);
+      drawBlush(300, 304);
+
+      // 自然でやさしいアーチ型の眉（ダークブラウン〜黒）
+      function drawBrow(isRight) {
+        const dir = isRight ? 1 : -1;
+        const bx = 256 + dir * 32;
+        g.save();
+        g.strokeStyle = "rgba(42, 31, 28, 0.85)";
+        g.lineWidth = 6.5;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(bx - dir * 13, 236);
+        g.quadraticCurveTo(bx + dir * 1, 227, bx + dir * 14, 237);
+        g.stroke();
+        g.restore();
+      }
+      drawBrow(false);
+      drawBrow(true);
+
+      // 添付画像の大きなアーモンド型の瞳（二重ライン・上まつげ・こげ茶グラデ瞳・2点ハイライト）
+      function drawEye(isRight) {
+        const dir = isRight ? 1 : -1;
+        const cx = 256 + dir * 32;
+        const cy = 268;
+
+        g.save();
+        g.translate(cx, cy);
+        // 球面展開での横伸びを補正し、球体上で理想的なアーモンド型にする
+        g.scale(0.54, 1.0);
+
+        // やさしい二重まぶたの線
+        g.strokeStyle = "rgba(150, 95, 78, 0.55)";
+        g.lineWidth = 2.6;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(-28, -11);
+        g.quadraticCurveTo(-2 * dir, -29, 29, -12);
+        g.stroke();
+
+        // 白目（きれいなアーモンド形）
+        g.beginPath();
+        g.moveTo(-31, 3);
+        g.quadraticCurveTo(-2 * dir, -23, 30, 1);
+        g.quadraticCurveTo(0, 21, -31, 3);
+        g.closePath();
+        g.fillStyle = "#FAF8F6";
+        g.fill();
+
+        // 白目内にクリッピングして瞳と上まぶたの影を描画
+        g.save();
+        g.clip();
+
+        // 瞳（外側が深い黒、下側がほのかなダークブラウン）
+        const irisGrad = g.createRadialGradient(0, 2, 3, 0, 1, 19);
+        irisGrad.addColorStop(0, "#120D0C");
+        irisGrad.addColorStop(0.55, "#231715");
+        irisGrad.addColorStop(0.88, "#3D2620");
+        irisGrad.addColorStop(1, "#18100E");
+        g.fillStyle = irisGrad;
+        g.beginPath();
+        g.arc(-dir * 1, 1, 18.5, 0, Math.PI * 2);
+        g.fill();
+
+        // 中央の黒瞳孔
+        g.fillStyle = "#0B0808";
+        g.beginPath();
+        g.arc(-dir * 1, 1, 9.5, 0, Math.PI * 2);
+        g.fill();
+
+        // 上まぶたが落とすやわらかな影
+        g.fillStyle = "rgba(40, 25, 22, 0.16)";
+        g.fillRect(-35, -24, 70, 14);
+
+        // キラキラの白ハイライト（左上大きめ＋右下ちいさめ）
+        g.fillStyle = "#FFFFFF";
+        g.beginPath();
+        g.ellipse(-7, -6, 5.4, 4.4, -0.25, 0, Math.PI * 2);
+        g.fill();
+        g.beginPath();
+        g.arc(7, 7, 2.3, 0, Math.PI * 2);
+        g.fill();
+
+        g.restore(); // clip解除
+
+        // 下まぶたのやわらかな影ライン
+        g.strokeStyle = "rgba(165, 112, 96, 0.42)";
+        g.lineWidth = 2.2;
+        g.beginPath();
+        g.moveTo(-25, 7);
+        g.quadraticCurveTo(0, 19, 25, 6);
+        g.stroke();
+
+        // くっきりした上まつげライン（目尻にかけて自然に太く）
+        g.strokeStyle = "#181211";
+        g.lineWidth = 5.5;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(-31, 3);
+        g.quadraticCurveTo(-2 * dir, -23, 31, 1);
+        g.stroke();
+
+        g.restore();
+      }
+      drawEye(false);
+      drawEye(true);
+
+      // 小さくて愛らしい鼻の影（3Dの鼻メッシュの下にやさしく馴染む陰影）
+      g.fillStyle = "rgba(205, 138, 108, 0.38)";
+      g.beginPath();
+      g.ellipse(256, 304, 6.5, 4.2, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "rgba(175, 105, 85, 0.35)";
+      g.beginPath();
+      g.ellipse(252.5, 305, 1.8, 1.3, 0, 0, Math.PI * 2);
+      g.ellipse(259.5, 305, 1.8, 1.3, 0, 0, Math.PI * 2);
+      g.fill();
+
+      // 添付画像のやさしい微笑み（ふっくらコーラルピンクの上下唇＋きゅっと上がった口角）
+      g.save();
+      g.translate(256, 330);
+      g.scale(0.58, 1.0);
+      // 上唇
+      g.fillStyle = "rgba(222, 128, 122, 0.72)";
+      g.beginPath();
+      g.moveTo(-29, -3);
+      g.quadraticCurveTo(-11, -9, 0, -5);
+      g.quadraticCurveTo(11, -9, 29, -3);
+      g.quadraticCurveTo(0, 4, -29, -3);
+      g.closePath();
+      g.fill();
+      // 下唇
+      g.fillStyle = "rgba(232, 146, 138, 0.8)";
+      g.beginPath();
+      g.moveTo(-26, -2);
+      g.quadraticCurveTo(0, 14, 26, -2);
+      g.quadraticCurveTo(0, 5, -26, -2);
+      g.closePath();
+      g.fill();
+      // 下唇のうるおいハイライト
+      g.fillStyle = "rgba(255, 224, 218, 0.55)";
+      g.beginPath();
+      g.ellipse(0, 4, 11, 2.6, 0, 0, Math.PI * 2);
+      g.fill();
+      // 口の合わせ目ライン（口角がふんわり上がる微笑み）
+      g.strokeStyle = "#A95B55";
+      g.lineWidth = 2.6;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(-30, -4);
+      g.quadraticCurveTo(0, 6, 30, -4);
+      g.stroke();
+      g.restore();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // --- 動的テクスチャ生成：添付画像の白いネコ顔プリント黒トレーナー（高精細512px） ---
+    function createCatSweaterTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const g = c.getContext("2d");
+
+      // 深みのある黒トレーナー生地
+      g.fillStyle = "#19191E";
+      g.fillRect(0, 0, 512, 512);
+
+      // 首元のクルーネックリブ陰影
+      g.strokeStyle = "#26262E";
+      g.lineWidth = 10;
+      g.beginPath();
+      g.arc(256, 20, 95, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.stroke();
+
+      // 左耳・右耳（添付画像どおりの白い枠＋少し丸みのある内側三角）
+      g.strokeStyle = "#F4F4F6";
+      g.fillStyle = "#F4F4F6";
+      g.lineWidth = 9;
+      g.lineJoin = "round";
+      g.lineCap = "round";
+
+      // 左ネコ耳
+      g.beginPath();
+      g.moveTo(128, 198);
+      g.quadraticCurveTo(116, 146, 124, 114);
+      g.quadraticCurveTo(164, 124, 202, 162);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(142, 184);
+      g.lineTo(138, 136);
+      g.lineTo(182, 164);
+      g.closePath();
+      g.fill();
+
+      // 右ネコ耳
+      g.beginPath();
+      g.moveTo(384, 198);
+      g.quadraticCurveTo(396, 146, 388, 114);
+      g.quadraticCurveTo(348, 124, 310, 162);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(370, 184);
+      g.lineTo(374, 136);
+      g.lineTo(330, 164);
+      g.closePath();
+      g.fill();
+
+      // 大きな白い目「0.0」（縦長丸み白目＋太めの黒縦瞳）
+      function drawCatEye(cx, cy) {
+        g.fillStyle = "#F6F6F8";
+        g.beginPath();
+        g.ellipse(cx, cy, 46, 54, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#19191E";
+        g.beginPath();
+        g.ellipse(cx, cy, 18, 42, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      drawCatEye(184, 272);
+      drawCatEye(328, 272);
+
+      // 小さな白い鼻（丸みのある逆三角）
+      g.fillStyle = "#F6F6F8";
+      g.beginPath();
+      g.moveTo(242, 306);
+      g.quadraticCurveTo(256, 300, 270, 306);
+      g.quadraticCurveTo(264, 322, 256, 324);
+      g.quadraticCurveTo(248, 322, 242, 306);
+      g.closePath();
+      g.fill();
+
+      // 左右3本ずつの少しカーブしたヒゲ
+      g.strokeStyle = "#F4F4F6";
+      g.lineWidth = 8;
+      g.lineCap = "round";
+      // 左ヒゲ
+      g.beginPath();
+      g.moveTo(82, 302); g.quadraticCurveTo(110, 304, 136, 312);
+      g.moveTo(74, 330); g.quadraticCurveTo(106, 328, 134, 328);
+      g.moveTo(84, 360); g.quadraticCurveTo(112, 350, 138, 344);
+      // 右ヒゲ
+      g.moveTo(430, 302); g.quadraticCurveTo(402, 304, 376, 312);
+      g.moveTo(438, 330); g.quadraticCurveTo(406, 328, 378, 328);
+      g.moveTo(428, 360); g.quadraticCurveTo(400, 350, 374, 344);
+      g.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // --- 主人公「フンちゃん」3Dモデル生成（添付画像の顔・前髪・黒髪セミロングを忠実再現） ---
+    function buildFunchan() {
+      const group = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf5ccb2, roughness: 0.62 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1918, roughness: 0.36, metalness: 0.08 });
+      const blackClothMat = new THREE.MeshStandardMaterial({ color: 0x19191e, roughness: 0.85 });
+      const sweaterFrontMat = new THREE.MeshStandardMaterial({ map: createCatSweaterTexture(), roughness: 0.82 });
+      const denimMat = new THREE.MeshStandardMaterial({ color: 0x456380, roughness: 0.85 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xff85b3, roughness: 0.6 });
+      const soleMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+
+      // 胴体（黒の長袖トレーナー＋前面白ネコ顔プリント）
+      const bodyGeo = new THREE.BoxGeometry(0.96, 1.06, 0.56);
+      const bodyMats = [
+        blackClothMat, blackClothMat, blackClothMat, blackClothMat,
+        sweaterFrontMat, // +Z が正面
+        blackClothMat
+      ];
+      const torso = new THREE.Mesh(bodyGeo, bodyMats);
+      torso.position.y = 1.15;
+      torso.castShadow = true;
+      group.add(torso);
+
+      // トレーナーの裾リブ＆肩の丸み
+      const hemRib = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.12, 0.58), blackClothMat);
+      hemRib.position.y = 0.64;
+      const shoulderL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), blackClothMat);
+      shoulderL.position.set(-0.50, 1.56, 0);
+      const shoulderR = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), blackClothMat);
+      shoulderR.position.set(0.50, 1.56, 0);
+      group.add(hemRib, shoulderL, shoulderR);
+
+      // 首
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.26, 14), skinMat);
+      neck.position.y = 1.74;
+      group.add(neck);
+
+      // 頭部グループ
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 2.24;
+      group.add(headGroup);
+
+      // 顔本体（添付画像のようなふっくら愛らしい子どもバランスの丸顔）
+      const faceMat = new THREE.MeshStandardMaterial({ map: createFunchanFaceTexture(), roughness: 0.52 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.57, 32, 28), faceMat);
+      head.scale.set(1.03, 0.99, 0.97);
+      head.rotation.y = -Math.PI / 2; // UV正面中央を +Z に向ける
+      head.castShadow = true;
+      headGroup.add(head);
+
+      // さりげない立体の小さな丸鼻（斜め・横から見ても可愛い立体感）
+      const tinyNose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), skinMat);
+      tinyNose.scale.set(1.1, 0.82, 0.85);
+      tinyNose.position.set(0, -0.095, 0.545);
+      headGroup.add(tinyNose);
+
+      // 耳（左耳が髪の隙間からちらっと見える可愛いバランス）
+      const earGeo = new THREE.SphereGeometry(0.105, 12, 12);
+      const earL = new THREE.Mesh(earGeo, skinMat);
+      earL.scale.set(0.65, 1.15, 0.8);
+      earL.position.set(-0.56, -0.03, -0.02);
+      const earR = new THREE.Mesh(earGeo, skinMat);
+      earR.scale.set(0.65, 1.15, 0.8);
+      earR.position.set(0.56, -0.03, -0.02);
+      headGroup.add(earL, earR);
+
+      // --- つややかな黒髪セミロング（丸みのある立体ストランドで構成） ---
+      // 頭頂のボリュームキャップ
+      const hairCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.615, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        hairMat
+      );
+      hairCap.scale.set(1.04, 1.02, 1.02);
+      hairCap.position.set(0, 0.04, -0.03);
+      hairCap.castShadow = true;
+      headGroup.add(hairCap);
+
+      // 後頭部〜肩下へさらっと流れる後ろ髪（複数本の曲面束で自然なストレートセミロング）
+      for (let i = -3; i <= 3; i++) {
+        const ratio = i / 3;
+        const ang = ratio * 0.92;
+        const strandLen = 1.24 - Math.abs(ratio) * 0.08;
+        const strand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.21, strandLen, 10),
+          hairMat
+        );
+        const radius = 0.48;
+        strand.position.set(
+          Math.sin(ang) * radius,
+          -0.34,
+          -Math.cos(ang) * radius - 0.06
+        );
+        strand.rotation.z = -ratio * 0.14;
+        strand.rotation.x = 0.08;
+        strand.castShadow = true;
+        headGroup.add(strand);
+      }
+
+      // 顔の両サイドをふんわり包むロングサイド髪（肩の前〜横にかかるさらさら髪）
+      [-1, 1].forEach(side => {
+        // ほっぺ横〜肩の前へ流れる主束
+        const sideMain = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 1.18, 10), hairMat);
+        sideMain.position.set(side * 0.55, -0.27, 0.08);
+        sideMain.rotation.z = -side * 0.07;
+        sideMain.rotation.x = -0.06;
+        sideMain.castShadow = true;
+        headGroup.add(sideMain);
+
+        // こめかみからフェイスラインに沿うやわらかい内側の束
+        const sideInner = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.92, 8), hairMat);
+        sideInner.position.set(side * 0.49, -0.14, 0.24);
+        sideInner.rotation.z = -side * 0.12;
+        sideInner.rotation.x = -0.1;
+        headGroup.add(sideInner);
+      });
+
+      // 添付画像どおりの軽やかなシースルー前髪（先細りの繊細な7束・おでこが程よく透ける）
+      const bangConfigs = [
+        { x: -0.34, y: 0.28, z: 0.43, len: 0.44, topR: 0.065, rz: 0.24, rx: -0.22 },
+        { x: -0.22, y: 0.33, z: 0.49, len: 0.37, topR: 0.055, rz: 0.14, rx: -0.25 },
+        { x: -0.10, y: 0.36, z: 0.52, len: 0.33, topR: 0.045, rz: 0.05, rx: -0.27 },
+        { x:  0.00, y: 0.37, z: 0.53, len: 0.31, topR: 0.040, rz: 0.00, rx: -0.28 },
+        { x:  0.11, y: 0.36, z: 0.52, len: 0.34, topR: 0.048, rz: -0.06, rx: -0.27 },
+        { x:  0.23, y: 0.33, z: 0.49, len: 0.38, topR: 0.055, rz: -0.15, rx: -0.25 },
+        { x:  0.34, y: 0.28, z: 0.43, len: 0.44, topR: 0.065, rz: -0.24, rx: -0.22 }
+      ];
+      bangConfigs.forEach(b => {
+        const bang = new THREE.Mesh(
+          new THREE.CylinderGeometry(b.topR, 0.014, b.len, 8),
+          hairMat
+        );
+        bang.scale.set(1.2, 1.0, 0.55);
+        bang.position.set(b.x, b.y, b.z);
+        bang.rotation.set(b.rx, 0, b.rz);
+        headGroup.add(bang);
+      });
+
+      // 両腕（黒の長袖＋袖口リブ＋手）
+      function makeArm(side) {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.62, 1.54, 0);
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.115, 0.66, 12), blackClothMat);
+        sleeve.position.y = -0.31;
+        sleeve.castShadow = true;
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.105, 0.10, 12), blackClothMat);
+        cuff.position.y = -0.62;
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 10), skinMat);
+        hand.position.y = -0.71;
+        pivot.add(sleeve, cuff, hand);
+        return pivot;
+      }
+      const armL = makeArm(-1);
+      const armR = makeArm(1);
+      group.add(armL, armR);
+
+      // 両足（デニム＋ピンク白スニーカー）
+      function makeLeg(side) {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.24, 0.66, 0);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.54, 10), denimMat);
+        leg.position.y = -0.27;
+        leg.castShadow = true;
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.42), shoeMat);
+        shoe.position.set(0, -0.57, 0.06);
+        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.06, 0.44), soleMat);
+        sole.position.set(0, -0.64, 0.06);
+        pivot.add(leg, shoe, sole);
+        return pivot;
+      }
+      const legL = makeLeg(-1);
+      const legR = makeLeg(1);
+      group.add(legL, legR);
+
+      group.userData = { headGroup, armL, armR, legL, legR };
+      return group;
+    }
+
+    // --- モルモット「モルちゃん」3Dモデル生成（きせかえアクセサリー対応） ---
+    function buildMoru() {
+      const group = new THREE.Group();
+      const creamMat = new THREE.MeshStandardMaterial({ color: 0xfff3d6, roughness: 0.75 });
+      const brownMat = new THREE.MeshStandardMaterial({ color: 0xc68b59, roughness: 0.78 });
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff9ebb, roughness: 0.5 });
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.2 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+
+      // ころんとした体
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.54, 20, 18), creamMat);
+      body.scale.set(0.95, 0.85, 1.32);
+      body.position.y = 0.48;
+      body.castShadow = true;
+      group.add(body);
+
+      // 茶色のぶち模様
+      const patch1 = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 14), brownMat);
+      patch1.scale.set(1.0, 0.85, 1.1);
+      patch1.position.set(0.24, 0.56, -0.18);
+      group.add(patch1);
+
+      const patch2 = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), brownMat);
+      patch2.position.set(-0.26, 0.62, 0.22);
+      group.add(patch2);
+
+      // 丸い耳
+      const earGeo = new THREE.SphereGeometry(0.14, 10, 10);
+      const earL = new THREE.Mesh(earGeo, pinkMat); earL.scale.set(1, 0.6, 0.4); earL.position.set(-0.34, 0.82, 0.34); earL.rotation.z = 0.4;
+      const earR = new THREE.Mesh(earGeo, brownMat); earR.scale.set(1, 0.6, 0.4); earR.position.set(0.34, 0.82, 0.34); earR.rotation.z = -0.4;
+      group.add(earL, earR);
+
+      // つぶらな黒目＆白ハイライト
+      const eyeGeo = new THREE.SphereGeometry(0.085, 10, 10);
+      const hiGeo = new THREE.SphereGeometry(0.03, 8, 8);
+      [-0.22, 0.22].forEach(ex => {
+        const eye = new THREE.Mesh(eyeGeo, blackMat);
+        eye.position.set(ex, 0.58, 0.58);
+        const hi = new THREE.Mesh(hiGeo, whiteMat);
+        hi.position.set(ex - 0.02, 0.61, 0.65);
+        group.add(eye, hi);
+      });
+
+      // ピンクのほっぺ＆お鼻
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), pinkMat);
+      nose.position.set(0, 0.47, 0.70);
+      group.add(nose);
+
+      // 小さな足（4本）
+      const pawGeo = new THREE.SphereGeometry(0.10, 8, 8);
+      [[-0.26, 0.32], [0.26, 0.32], [-0.28, -0.32], [0.28, -0.32]].forEach(([px, pz]) => {
+        const paw = new THREE.Mesh(pawGeo, pinkMat);
+        paw.scale.set(1, 0.6, 1.2);
+        paw.position.set(px, 0.08, pz);
+        group.add(paw);
+      });
+
+      // --- きせかえアクセサリー枠（初期非表示） ---
+      const accRibbon = new THREE.Group();
+      accRibbon.position.set(0, 0.94, 0.26);
+      const ribMat = new THREE.MeshStandardMaterial({ color: 0xff4d94, roughness: 0.4 });
+      const ribL = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.28, 6), ribMat);
+      ribL.rotation.z = -Math.PI / 2; ribL.position.x = -0.14;
+      const ribR = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.28, 6), ribMat);
+      ribR.rotation.z = Math.PI / 2; ribR.position.x = 0.14;
+      const ribC = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffd166 }));
+      accRibbon.add(ribL, ribR, ribC);
+      accRibbon.visible = false;
+      group.add(accRibbon);
+
+      const accCrown = new THREE.Group();
+      accCrown.position.set(0, 0.92, 0.16);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.28, 0.045, 8, 20),
+        new THREE.MeshStandardMaterial({ color: 0x52b788 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      accCrown.add(ring);
+      const flowerColors = [0xff7eb3, 0xffd166, 0xffffff, 0xff9ebb, 0x72efdd, 0xfef08a];
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const fl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.085, 8, 8),
+          new THREE.MeshStandardMaterial({ color: flowerColors[i] })
+        );
+        fl.position.set(Math.cos(ang) * 0.28, 0.05, Math.sin(ang) * 0.28);
+        accCrown.add(fl);
+      }
+      accCrown.visible = false;
+      group.add(accCrown);
+
+      group.userData = { accRibbon, accCrown, nose };
+      return group;
+    }
+
+    // --- 悪党「ワルワル団のボス」3Dモデル生成 ---
+    function buildBoss() {
+      const group = new THREE.Group();
+      const purpleMat = new THREE.MeshStandardMaterial({ color: 0x5b3a8c, roughness: 0.7 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x221b2e, roughness: 0.6 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4cfb4, roughness: 0.7 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3, metalness: 0.4 });
+
+      // マント＆胴体
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.78, 1.85, 14), purpleMat);
+      body.position.y = 0.92;
+      body.castShadow = true;
+      group.add(body);
+
+      // 頭
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 18, 18), skinMat);
+      head.position.y = 2.15;
+      head.castShadow = true;
+      group.add(head);
+
+      // ドミノマスク
+      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.22), darkMat);
+      mask.position.set(0, 2.2, 0.38);
+      group.add(mask);
+
+      // キラリと光る目
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat); eyeL.position.set(-0.16, 2.2, 0.49);
+      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat); eyeR.position.set(0.16, 2.2, 0.49);
+      group.add(eyeL, eyeR);
+
+      // コミカルなちょびヒゲ
+      const stacheL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.08), darkMat);
+      stacheL.position.set(-0.12, 1.98, 0.46); stacheL.rotation.z = 0.25;
+      const stacheR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.08), darkMat);
+      stacheR.position.set(0.12, 1.98, 0.46); stacheR.rotation.z = -0.25;
+      group.add(stacheL, stacheR);
+
+      // シルクハット
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 18), darkMat);
+      brim.position.y = 2.58;
+      const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.72, 16), darkMat);
+      hatTop.position.y = 2.94;
+      const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.14, 16), goldMat);
+      hatBand.position.y = 2.68;
+      group.add(brim, hatTop, hatBand);
+
+      return group;
+    }
+
+    // =========================================================================
+    // 7. 3D箱庭タウン（大地・道・6エリアの建物・アジト・なかよし広場）構築
+    // =========================================================================
+    const clickableMeshes = [];
+    const colliders = [];
+    const interactSpots = [];
+    const clouds = [];
+
+    // 芝生の大地（タップ移動用ヒットメッシュ）
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x8ed081, roughness: 0.92 });
+    const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.receiveShadow = true;
+    groundMesh.userData = { clickType: "ground" };
+    scene.add(groundMesh);
+    clickableMeshes.push(groundMesh);
+
+    // 明るい石畳風の道路ネットワーク（ミニマップと完全一致）
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0xefe8da, roughness: 0.88 });
+    function addRoad(x, z, w, d) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), roadMat);
+      m.position.set(x, 0.02, z);
+      m.receiveShadow = true;
+      scene.add(m);
+    }
+    addRoad(0, 0, 5.4, 68);    // 中央南北メインストリート
+    addRoad(0, 12, 54, 4.2);   // 南通り（小学校〜駅前）
+    addRoad(0, -2, 54, 4.2);   // 中央通り（スーパー〜畑）
+    addRoad(0, -14, 54, 4.2);  // 北通り（工場〜消防＆警察）
+
+    // 中央ひろばの可愛いタイル円
+    const plaza = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.5, 5.5, 0.07, 28),
+      new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.85 })
+    );
+    plaza.position.set(0, 0.03, 4);
+    plaza.receiveShadow = true;
+    scene.add(plaza);
+
+    // 外周のかわいい生け垣と木
+    const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x52a65a, roughness: 0.9 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8d5b3c, roughness: 0.9 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4caf50, roughness: 0.8 });
+
+    [
+      [0, -39, 80, 2.2], [0, 39, 80, 2.2],
+      [-39, 0, 2.2, 80], [39, 0, 2.2, 80]
+    ].forEach(([hx, hz, hw, hd]) => {
+      const h = new THREE.Mesh(new THREE.BoxGeometry(hw, 1.8, hd), hedgeMat);
+      h.position.set(hx, 0.9, hz);
+      h.castShadow = true;
+      scene.add(h);
+    });
+
+    function addTree(x, z, scale = 1) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.4, 8), trunkMat);
+      trunk.position.y = 0.7;
+      const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), leafMat);
+      leaves.position.y = 2.0;
+      leaves.castShadow = true;
+      g.add(trunk, leaves);
+      g.position.set(x, 0, z);
+      g.scale.setScalar(scale);
+      scene.add(g);
+    }
+    [
+      [-33, 30], [-28, 33], [28, 33], [33, 28],
+      [-33, 6], [33, 6], [-33, -10], [33, -10],
+      [-32, -30], [32, -30], [-14, -33], [14, -33],
+      [-8, 28], [8, 28]
+    ].forEach(([tx, tz], i) => addTree(tx, tz, 0.85 + (i % 3) * 0.18));
+
+    // 空のふわふわ雲
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xfffcf5, roughness: 1 });
+    for (let i = 0; i < 9; i++) {
+      const cg = new THREE.Group();
+      const p1 = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 10), cloudMat);
+      const p2 = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 10), cloudMat); p2.position.set(1.8, -0.3, 0);
+      const p3 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 10), cloudMat); p3.position.set(-1.7, -0.4, 0.3);
+      cg.add(p1, p2, p3);
+      cg.position.set(-40 + i * 10, 19 + (i % 3) * 3, -32 + (i % 4) * 18);
+      scene.add(cg);
+      clouds.push(cg);
+    }
+
+    // 看板テクスチャヘルパー
+    function makeSignMesh(text, bgColor = "#ffffff", textColor = "#1e293b", w = 4.2, h = 1.3) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 80;
+      const g = c.getContext("2d");
+      g.fillStyle = bgColor;
+      g.fillRect(0, 0, 256, 80);
+      g.strokeStyle = textColor;
+      g.lineWidth = 6;
+      g.strokeRect(4, 4, 248, 72);
+      g.fillStyle = textColor;
+      g.font = "bold 30px sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(text, 128, 42);
+      const tex = new THREE.CanvasTexture(c);
+      return new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, 0.16),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 })
+      );
+    }
+
+    // --- 6つのエリア建物をプロシージャル構築 ---
+    function buildAreaBuildings() {
+      const whiteWall = new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.8 });
+      const winMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.25 });
+
+      // 1. 小学校とこうえん (-20, 16)
+      {
+        const g = new THREE.Group();
+        const main = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.0, 4.4), whiteWall);
+        main.position.y = 2.0; main.castShadow = true; main.receiveShadow = true;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.0, 4), new THREE.MeshStandardMaterial({ color: 0xf4a261 }));
+        roof.position.y = 5.0; roof.rotation.y = Math.PI / 4;
+        const clock = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.18, 16), new THREE.MeshStandardMaterial({ color: 0xffd166 }));
+        clock.rotation.x = Math.PI / 2; clock.position.set(0, 3.3, 2.25);
+        const sign = makeSignMesh("しょうがっこう", "#fff7ed", "#c2410c", 4.5, 1.1);
+        sign.position.set(0, 4.2, 2.3);
+        for (let i = -2; i <= 2; i++) {
+          const w = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.9, 0.15), winMat);
+          w.position.set(i * 1.35, 1.9, 2.22);
+          g.add(w);
+        }
+        g.add(main, roof, clock, sign);
+        g.position.set(-22, 0, 18);
+        scene.add(g);
+        colliders.push({ x: -22, z: 18, r: 4.5 });
+      }
+
+      // 2. えきまえ広場 (20, 16)
+      {
+        const g = new THREE.Group();
+        const main = new THREE.Mesh(new THREE.BoxGeometry(7.4, 3.8, 4.5), new THREE.MeshStandardMaterial({ color: 0xe0f2fe }));
+        main.position.y = 1.9; main.castShadow = true;
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.5, 5.2), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+        canopy.position.y = 4.0;
+        const sign = makeSignMesh("にこにこえき", "#e0f2fe", "#0369a1", 4.6, 1.1);
+        sign.position.set(0, 4.8, 2.2);
+        // ミニ電車オブジェ
+        const train = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.4, 1.4), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+        train.position.set(0, 0.85, -3.2);
+        g.add(main, canopy, sign, train);
+        g.position.set(22, 0, 18);
+        scene.add(g);
+        colliders.push({ x: 22, z: 18, r: 4.6 });
+      }
+
+      // 3. ニコニコスーパー (-22, -2)
+      {
+        const g = new THREE.Group();
+        const main = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.6, 5.0), new THREE.MeshStandardMaterial({ color: 0xfff1f2 }));
+        main.position.y = 1.8; main.castShadow = true;
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.9, 5.2), new THREE.MeshStandardMaterial({ color: 0xff5d8f }));
+        stripe.position.y = 3.6;
+        const sign = makeSignMesh("ニコニコスーパー", "#ffe4e6", "#be123c", 5.2, 1.2);
+        sign.position.set(0, 4.6, 2.5);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.2), winMat);
+        door.position.set(0, 1.05, 2.52);
+        g.add(main, stripe, sign, door);
+        g.position.set(-24, 0, -2);
+        g.rotation.y = Math.PI / 2;
+        scene.add(g);
+        colliders.push({ x: -24, z: -2, r: 4.6 });
+      }
+
+      // 4. みどりの畑・ビニールハウス (22, -2)
+      {
+        const g = new THREE.Group();
+        const soil = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.25, 6.2), new THREE.MeshStandardMaterial({ color: 0x7f5539 }));
+        soil.position.y = 0.12;
+        g.add(soil);
+        // 野菜のうね（キャベツ＆にんじん）
+        const vegMat = new THREE.MeshStandardMaterial({ color: 0x40916c });
+        const carMat = new THREE.MeshStandardMaterial({ color: 0xf77f00 });
+        for (let r = -2; r <= 2; r++) {
+          for (let c = -2; c <= 2; c++) {
+            const v = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), (r + c) % 2 === 0 ? vegMat : carMat);
+            v.position.set(c * 1.25, 0.42, r * 1.1);
+            g.add(v);
+          }
+        }
+        // ビニールハウス
+        const house = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.0, 2.0, 5.2, 14, 1, false, 0, Math.PI),
+          new THREE.MeshStandardMaterial({ color: 0xe8f8f5, transparent: true, opacity: 0.72 })
+        );
+        house.rotation.z = Math.PI / 2;
+        house.rotation.y = Math.PI / 2;
+        house.position.set(0, 0.2, -4.6);
+        const sign = makeSignMesh("みどりのはたけ", "#ecfdf5", "#047857", 4.4, 1.1);
+        sign.position.set(0, 2.6, -4.5);
+        g.add(house, sign);
+        g.position.set(24, 0, -2);
+        scene.add(g);
+        colliders.push({ x: 24, z: -6.5, r: 3.2 });
+      }
+
+      // 5. ピカピカこうじょう (-20, -18)
+      {
+        const g = new THREE.Group();
+        const main = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.2, 5.0), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+        main.position.y = 2.1; main.castShadow = true;
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.6, 5.3), new THREE.MeshStandardMaterial({ color: 0x7c3aed }));
+        roof.position.y = 4.4;
+        const chim1 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 3.6, 12), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+        chim1.position.set(-2.2, 5.8, -1.2);
+        const chim2 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 2.8, 12), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+        chim2.position.set(-0.7, 5.4, -1.2);
+        const sign = makeSignMesh("ピカピカこうじょう", "#f3e8ff", "#6d28d9", 5.2, 1.1);
+        sign.position.set(0, 4.7, 2.65);
+        g.add(main, roof, chim1, chim2, sign);
+        g.position.set(-22, 0, -20);
+        scene.add(g);
+        colliders.push({ x: -22, z: -20, r: 4.6 });
+      }
+
+      // 6. しょうぼうしょ＆けいさつしょ (20, -18)
+      {
+        const g = new THREE.Group();
+        // 消防署（赤）
+        const fireB = new THREE.Mesh(new THREE.BoxGeometry(3.8, 4.0, 4.4), new THREE.MeshStandardMaterial({ color: 0xfef2f2 }));
+        fireB.position.set(-2.1, 2.0, 0); fireB.castShadow = true;
+        const fireRoof = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.65, 4.6), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        fireRoof.position.set(-2.1, 4.2, 0);
+        // 消防車ミニモデル
+        const fireTruck = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 2.3), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        fireTruck.position.set(-2.1, 0.65, 3.2);
+        // 警察署（青＆白）
+        const polB = new THREE.Mesh(new THREE.BoxGeometry(3.8, 4.0, 4.4), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        polB.position.set(2.1, 2.0, 0); polB.castShadow = true;
+        const polRoof = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.65, 4.6), new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }));
+        polRoof.position.set(2.1, 4.2, 0);
+        // パトカーミニモデル
+        const patCar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 2.1), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        patCar.position.set(2.1, 0.55, 3.2);
+        const patTop = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 1.1), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        patTop.position.set(2.1, 1.15, 3.2);
+        const siren = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.2), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        siren.position.set(2.1, 1.45, 3.2);
+
+        const sign = makeSignMesh("しょうぼう＆けいさつ", "#fef2f2", "#b91c1c", 5.8, 1.1);
+        sign.position.set(0, 5.1, 2.2);
+        g.add(fireB, fireRoof, fireTruck, polB, polRoof, patCar, patTop, siren, sign);
+        g.position.set(22, 0, -20);
+        scene.add(g);
+        colliders.push({ x: 22, z: -20, r: 4.8 });
+      }
+    }
+    buildAreaBuildings();
+
+    // --- 北の丘：ワルワル団のアジト・バリア・モルちゃんのオリ ---
+    const hideoutGroup = new THREE.Group();
+    const hideoutMain = new THREE.Mesh(
+      new THREE.BoxGeometry(10, 5.4, 6),
+      new THREE.MeshStandardMaterial({ color: 0x3b265e, roughness: 0.75 })
+    );
+    hideoutMain.position.set(0, 2.7, -32);
+    hideoutMain.castShadow = true;
+    const hideoutRoof = new THREE.Mesh(
+      new THREE.ConeGeometry(7.2, 3.2, 4),
+      new THREE.MeshStandardMaterial({ color: 0x24143d })
+    );
+    hideoutRoof.position.set(0, 7.0, -32);
+    hideoutRoof.rotation.y = Math.PI / 4;
+    const hideoutSign = makeSignMesh("ワルワルだんのアジト", "#2e1065", "#facc15", 6.2, 1.3);
+    hideoutSign.position.set(0, 5.6, -28.9);
+    hideoutGroup.add(hideoutMain, hideoutRoof, hideoutSign);
+    scene.add(hideoutGroup);
+    colliders.push({ x: 0, z: -32, r: 5.2 });
+
+    // 紫のバリア（6つの手がかりが揃うと消える）
+    const barrierMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(6.8, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.MeshStandardMaterial({
+        color: 0xa855f7,
+        emissive: 0x6b21a8,
+        emissiveIntensity: 0.45,
+        transparent: true,
+        opacity: 0.36,
+        wireframe: false
+      })
+    );
+    barrierMesh.position.set(0, 0, -27.5);
+    scene.add(barrierMesh);
+
+    // モルちゃんが入っているオリ
+    const cageGroup = new THREE.Group();
+    const barMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.3 });
+    const cageTop = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.14, 14), barMat);
+    cageTop.position.y = 1.9;
+    cageGroup.add(cageTop);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), barMat);
+      bar.position.set(Math.cos(a) * 1.15, 0.95, Math.sin(a) * 1.15);
+      cageGroup.add(bar);
+    }
+    cageGroup.position.set(2.4, 0, -27.6);
+    scene.add(cageGroup);
+
+    // --- 各エリアのインタラクションスポット＆ボススポット作成 ---
+    function createExclamationBadge(colorHex = 0xff3b7f, label = "!") {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const g = c.getContext("2d");
+      g.fillStyle = "#" + colorHex.toString(16).padStart(6, "0");
+      g.beginPath();
+      g.arc(64, 64, 56, 0, Math.PI * 2);
+      g.fill();
+      g.lineWidth = 8;
+      g.strokeStyle = "#ffffff";
+      g.stroke();
+      g.fillStyle = "#ffffff";
+      g.font = "900 72px sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(label, 64, 68);
+      const tex = new THREE.CanvasTexture(c);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
+      sp.scale.set(1.85, 1.85, 1);
+      return sp;
+    }
+
+    function createSpotObject(pos, isBoss, area) {
+      const group = new THREE.Group();
+      group.position.set(pos.x, 0, pos.z);
+
+      const ringColor = isBoss ? 0x9333ea : 0xff5d8f;
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.35, 1.95, 28),
+        new THREE.MeshBasicMaterial({ color: ringColor, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.08;
+      group.add(ring);
+
+      const badge = createExclamationBadge(isBoss ? 0x7c3aed : 0xff4d8d, isBoss ? "😈" : "!");
+      badge.position.y = 2.7;
+      group.add(badge);
+
+      // クリア後のキラキラ花飾り
+      const clearedDecor = new THREE.Group();
+      const flowerCols = [0xff7eb3, 0xffd166, 0x4ecdc4, 0xffffff];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const fl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 8, 8),
+          new THREE.MeshStandardMaterial({ color: flowerCols[i % flowerCols.length] })
+        );
+        fl.position.set(Math.cos(a) * 1.9, 0.25, Math.sin(a) * 1.9);
+        clearedDecor.add(fl);
+      }
+      clearedDecor.visible = false;
+      group.add(clearedDecor);
+
+      // タップ用当たり判定（透明シリンダー）
+      const hitMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.5, 2.5, 3.8, 12),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitMesh.position.y = 1.9;
+      hitMesh.userData = {
+        clickType: isBoss ? "boss" : "spot",
+        areaId: isBoss ? "boss" : area.id
+      };
+      group.add(hitMesh);
+      clickableMeshes.push(hitMesh);
+
+      scene.add(group);
+      return { isBoss, area, pos, badge, ring, clearedDecor };
+    }
+
+    AREAS.forEach(area => {
+      interactSpots.push(createSpotObject(area.spotPos, false, area));
+    });
+    const bossSpot = createSpotObject({ x: 0, z: -22.5 }, true, null);
+    interactSpots.push(bossSpot);
+
+    // タップ移動先のピンクリング
+    const targetRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.9, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff5d8f, side: THREE.DoubleSide })
+    );
+    targetRing.rotation.x = -Math.PI / 2;
+    targetRing.position.y = 0.08;
+    targetRing.visible = false;
+    scene.add(targetRing);
+
+    // 足元のキラキラ案内矢印（+Z 方向が先端）
+    const navArrow = new THREE.Group();
+    const arrowMat = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xf59e0b, emissiveIntensity: 0.45 });
+    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.72, 10), arrowMat);
+    arrowHead.rotation.x = Math.PI / 2;
+    arrowHead.position.z = 0.32;
+    const arrowStem = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.42), arrowMat);
+    arrowStem.position.z = -0.15;
+    navArrow.add(arrowHead, arrowStem);
+    scene.add(navArrow);
+
+    // なかよしひろば用の可愛いお花ラグ飾り
+    const roomFloorDecor = new THREE.Group();
+    const rug = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.4, 3.4, 0.08, 32),
+      new THREE.MeshStandardMaterial({ color: 0xffe4ec, roughness: 0.9 })
+    );
+    rug.position.set(-0.35, 0.05, 4.0);
+    roomFloorDecor.add(rug);
+    const decoCols = [0xff7eb3, 0xffd166, 0x72efdd, 0xc084fc, 0xffffff];
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const fl = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 10, 10),
+        new THREE.MeshStandardMaterial({ color: decoCols[i % decoCols.length] })
+      );
+      fl.position.set(-0.35 + Math.cos(ang) * 3.1, 0.24, 4.0 + Math.sin(ang) * 3.1);
+      roomFloorDecor.add(fl);
+    }
+    roomFloorDecor.visible = false;
+    scene.add(roomFloorDecor);
+
+    // プレゼント時の3Dおやつメッシュ
+    const foodMeshGroup = new THREE.Group();
+    const carrotBody = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.75, 10), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+    carrotBody.rotation.z = Math.PI / 2;
+    const carrotLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+    carrotLeaf.position.x = -0.4;
+    foodMeshGroup.add(carrotBody, carrotLeaf);
+    foodMeshGroup.visible = false;
+    scene.add(foodMeshGroup);
+
+    // --- キャラクター生成＆シーン配置 ---
+    const funchan = buildFunchan();
+    funchan.position.set(0, 0, 22);
+    funchan.rotation.y = Math.PI;
+    scene.add(funchan);
+
+    const moru = buildMoru();
+    moru.position.set(2.4, 0, -27.6);
+    scene.add(moru);
+
+    const bossChar = buildBoss();
+    bossChar.position.set(-2.2, 0, -27.8);
+    scene.add(bossChar);
+
+    // =========================================================================
+    // 8. 3Dパーティクル演出システム（星・紙吹雪・足元ほこり）
+    // =========================================================================
+    const particles = [];
+    let dustTimer = 0;
+    const partGeo = new THREE.OctahedronGeometry(0.18, 0);
+    const dustGeo = new THREE.SphereGeometry(0.14, 6, 6);
+
+    function spawnBurst(pos, count = 20, colors = [0xffd166, 0xff7eb3], speed = 5) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
+        const m = new THREE.Mesh(partGeo, mat);
+        m.position.set(pos.x, (pos.y || 1.2) + 0.4, pos.z);
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (0.4 + Math.random() * 0.8) * speed;
+        scene.add(m);
+        particles.push({
+          mesh: m,
+          vx: Math.cos(ang) * spd,
+          vy: 2.5 + Math.random() * speed * 0.75,
+          vz: Math.sin(ang) * spd,
+          life: 0.9 + Math.random() * 0.5,
+          maxLife: 1.4,
+          gravity: 9.5
+        });
+      }
+    }
+
+    function spawnDust(pos) {
+      const m = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
+      m.position.set(pos.x + (Math.random() - 0.5) * 0.4, 0.16, pos.z + (Math.random() - 0.5) * 0.4);
+      scene.add(m);
+      particles.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * 0.6,
+        vy: 0.8,
+        vz: (Math.random() - 0.5) * 0.6,
+        life: 0.35,
+        maxLife: 0.35,
+        gravity: 0.5
+      });
+    }
+
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          if (p.mesh.material) p.mesh.material.dispose();
+          particles.splice(i, 1);
+          continue;
+        }
+        p.vy -= p.gravity * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += dt * 6;
+        p.mesh.rotation.y += dt * 5;
+        const s = Math.max(0.05, p.life / p.maxLife);
+        p.mesh.scale.setScalar(s);
+      }
+    }
+
+    // =========================================================================
+    // 9. カメラ制御（サクサク回転＋北向きリセット＋2本指回転）＆タップ移動
+    // =========================================================================
+    let cameraYaw = 0;        // 0 = 北向き（上が北）
+    let targetCameraYaw = 0;
+    let camRotateDir = 0;     // -1: 右回転押し続け, +1: 左回転押し続け
+    const camFocus = new THREE.Vector3(0, 1.3, 22); // カメラ注目点（回転と分離して二重遅延を解消）
+
+    // 移動先管理
+    let moveTarget = null;    // { x, z }
+    let pendingSpotId = null; // スポットタップ時、到着したら自動で調べる
+    let isPointerDown = false;
+    let stuckTimer = 0;
+    let lastPosCheck = new THREE.Vector2(0, 22);
+
+    // 2本指カメラ回転トラック用
+    const activePointers = new Map();
+    let lastTwoFingerX = null;
+
+    // キーボード（PCでも遊べるよう併用）
+    const keys = {};
+    window.addEventListener("keydown", e => {
+      keys[e.code] = true;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        if (GAME.state === "PLAYING") e.preventDefault();
+      }
+      if (GAME.state === "PLAYING" && (e.code === "Space" || e.code === "Enter")) {
+        triggerNearbySpot();
+      }
+    });
+    window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+    // Raycaster（タップ位置の3D座標取得）
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    function setPointerNDC(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function handleGroundOrSpotTap(clientX, clientY, allowSpotTrigger = true) {
+      if (GAME.state !== "PLAYING") return;
+      setPointerNDC(clientX, clientY);
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length === 0) return;
+
+      // スポット優先チェック
+      if (allowSpotTrigger) {
+        const spotHit = hits.find(h => h.object.userData.clickType === "spot" || h.object.userData.clickType === "boss");
+        if (spotHit) {
+          const aid = spotHit.object.userData.areaId;
+          const spObj = interactSpots.find(s => (s.isBoss ? "boss" : s.area.id) === aid);
+          if (spObj) {
+            moveTarget = { x: spObj.pos.x, z: spObj.pos.z };
+            pendingSpotId = aid;
+            targetRing.position.set(spObj.pos.x, 0.08, spObj.pos.z);
+            targetRing.visible = true;
+            stuckTimer = 0;
+            return;
+          }
+        }
+      }
+
+      // 地面タップ
+      const groundHit = hits.find(h => h.object.userData.clickType === "ground");
+      if (groundHit) {
+        const p = groundHit.point;
+        const clampedX = Math.max(-36, Math.min(36, p.x));
+        const clampedZ = Math.max(-36, Math.min(36, p.z));
+        moveTarget = { x: clampedX, z: clampedZ };
+        pendingSpotId = null;
+        targetRing.position.set(clampedX, 0.08, clampedZ);
+        targetRing.visible = true;
+        stuckTimer = 0;
+      }
+    }
+
+    // なかよしひろば：モルちゃん直接なでなで判定
+    function checkMoruPetRay(clientX, clientY) {
+      if (GAME.state !== "MORU_ROOM" || GAME.moruPetCooldown > 0) return;
+      setPointerNDC(clientX, clientY);
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObject(moru, true);
+      if (hits.length > 0) {
+        doPetMoru(clientX, clientY);
+      }
+    }
+
+    // キャンバス上のポインター操作（1本指：移動／なでなで、2本指：カメラ回転）
+    canvas.addEventListener("pointerdown", e => {
+      sound.init();
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        lastTwoFingerX = (pts[0].x + pts[1].x) * 0.5;
+        isPointerDown = false;
+        return;
+      }
+
+      isPointerDown = true;
+      if (GAME.state === "PLAYING") {
+        handleGroundOrSpotTap(e.clientX, e.clientY, true);
+      } else if (GAME.state === "MORU_ROOM") {
+        checkMoruPetRay(e.clientX, e.clientY);
+      }
+    });
+
+    canvas.addEventListener("pointermove", e => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      // 2本指横スワイプでカメラ回転（レスポンス重視）
+      if (activePointers.size === 2 && (GAME.state === "PLAYING" || GAME.state === "MORU_ROOM")) {
+        const pts = Array.from(activePointers.values());
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        if (lastTwoFingerX !== null) {
+          const dx = midX - lastTwoFingerX;
+          targetCameraYaw -= dx * 0.018;
+        }
+        lastTwoFingerX = midX;
+        return;
+      }
+
+      if (!isPointerDown) return;
+      if (GAME.state === "PLAYING") {
+        handleGroundOrSpotTap(e.clientX, e.clientY, false);
+      } else if (GAME.state === "MORU_ROOM") {
+        checkMoruPetRay(e.clientX, e.clientY);
+      }
+    });
+
+    function clearPointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) lastTwoFingerX = null;
+      if (activePointers.size === 0) isPointerDown = false;
+    }
+    canvas.addEventListener("pointerup", clearPointer);
+    canvas.addEventListener("pointercancel", clearPointer);
+
+    // カメラ回転ボタン（ポン押しでキビキビ回転＆長押しでサクサク連続回転）
+    function bindCamHoldButton(el, dir) {
+      const start = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.init();
+        camRotateDir = dir;
+        targetCameraYaw += dir * 0.50; // ポン押し1回で約29度スッと回転
+      };
+      const stop = e => {
+        e.stopPropagation();
+        if (camRotateDir === dir) camRotateDir = 0;
+      };
+      el.addEventListener("pointerdown", start);
+      el.addEventListener("pointerup", stop);
+      el.addEventListener("pointerleave", stop);
+      el.addEventListener("pointercancel", stop);
+    }
+
+    bindCamHoldButton(document.getElementById("btn-cam-left"), 1);
+    bindCamHoldButton(document.getElementById("btn-cam-right"), -1);
+    bindCamHoldButton(document.getElementById("btn-moru-cam-l"), 1);
+    bindCamHoldButton(document.getElementById("btn-moru-cam-r"), -1);
+
+    document.getElementById("btn-cam-reset").addEventListener("click", e => {
+      e.stopPropagation();
+      sound.playTap();
+      // 最短角度で北（0）へ戻す
+      const norm = Math.atan2(Math.sin(targetCameraYaw), Math.cos(targetCameraYaw));
+      targetCameraYaw -= norm;
+    });
+
+    // =========================================================================
+    // 10. UI＆画面遷移ロジック
+    // =========================================================================
+    const screens = {
+      title: document.getElementById("screen-title"),
+      opening: document.getElementById("screen-opening"),
+      hud: document.getElementById("hud-playing"),
+      quiz: document.getElementById("screen-quiz"),
+      zukan: document.getElementById("screen-zukan"),
+      paused: document.getElementById("screen-paused"),
+      clear: document.getElementById("screen-clear"),
+      moruRoom: document.getElementById("hud-moru-room")
+    };
+
+    function hideAllOverlays() {
+      Object.values(screens).forEach(s => s.classList.add("hidden"));
+    }
+
+    function updateTitleMeta() {
+      const rankStr = saveData.bestRank > 0 ? " " + "★".repeat(saveData.bestRank) : "";
+      document.getElementById("title-highscore").textContent = `⭐ ベスト: ${saveData.bestStars}スター${rankStr}`;
+      const moruBtn = document.getElementById("btn-title-moru-room");
+      if (saveData.clearedOnce) {
+        moruBtn.classList.remove("hidden");
+      } else {
+        moruBtn.classList.add("hidden");
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById("hud-clues").textContent = `${GAME.solvedAreas.size} / 6`;
+      document.getElementById("hud-stars").textContent = GAME.stars;
+
+      const missionEl = document.getElementById("hud-mission");
+      if (GAME.solvedAreas.size < 6) {
+        missionEl.textContent = `あと ${6 - GAME.solvedAreas.size}つの イタズラを かいけつしよう！`;
+      } else {
+        missionEl.textContent = "✨ バリアかいじょ！北のアジトへ むかおう！";
+        missionEl.classList.add("bg-purple-100", "text-purple-800", "border-purple-300");
+      }
+
+      // バリア＆スポット表示更新
+      barrierMesh.visible = GAME.solvedAreas.size < 6;
+      interactSpots.forEach(sp => {
+        if (!sp.isBoss) {
+          const solved = GAME.solvedAreas.has(sp.area.id);
+          sp.badge.visible = !solved;
+          sp.ring.material.color.setHex(solved ? 0x4ecdc4 : 0xff5d8f);
+          sp.clearedDecor.visible = solved;
+        }
+      });
+    }
+
+    // --- ゲーム初期化＆開始 ---
+    function resetAdventure() {
+      GAME.solvedAreas.clear();
+      GAME.stars = 0;
+      GAME.firstTryCorrect = 0;
+      GAME.totalQuizAnswered = 0;
+      GAME.combo = 0;
+      moveTarget = null;
+      pendingSpotId = null;
+      targetRing.visible = false;
+      targetCameraYaw = 0;
+      cameraYaw = 0;
+
+      // キャラとオブジェクトを探索位置へリセット
+      funchan.position.set(0, 0, 22);
+      funchan.rotation.y = Math.PI;
+      camFocus.set(0, 1.3, 22);
+      moru.position.set(2.4, 0, -27.6);
+      moru.rotation.y = 0;
+      bossChar.visible = true;
+      bossChar.position.set(-2.2, 0, -27.8);
+      cageGroup.visible = true;
+      roomFloorDecor.visible = false;
+      foodMeshGroup.visible = false;
+      navArrow.visible = true;
+
+      document.getElementById("hud-mission").classList.remove("bg-purple-100", "text-purple-800", "border-purple-300");
+      updateHUD();
+    }
+
+    const OPENING_SLIDES = [
+      {
+        emoji: "😈🐹💨",
+        title: "たいへんだ！！",
+        text: "ワルワルだんが たいせつなモルモットの「モルちゃん」を さらって、北のアジトに とじこめたよ！"
+      },
+      {
+        emoji: "🏫🛒🥬🚒",
+        title: "まちじゅうに イタズラが！",
+        text: "まちの 6つのばしょで みんなが こまっているよ。小学3年生の しゃかいクイズで イタズラを かいけつしよう！"
+      },
+      {
+        emoji: "🐾✨💖",
+        title: "6つのてがかりを あつめよう！",
+        text: "てがかりを ぜんぶあつめると アジトのバリアが きえるよ！フンちゃん、しゅっぱつだー！"
+      }
+    ];
+
+    function showOpeningSlide() {
+      const s = OPENING_SLIDES[GAME.openingStep];
+      document.getElementById("opening-emoji").textContent = s.emoji;
+      document.getElementById("opening-title").textContent = s.title;
+      document.getElementById("opening-text").textContent = s.text;
+      document.getElementById("btn-opening-next").textContent =
+        GAME.openingStep === OPENING_SLIDES.length - 1 ? "しゅっぱつする！ ▶" : "つぎへ ▶";
+    }
+
+    function enterPlayingState() {
+      hideAllOverlays();
+      screens.hud.classList.remove("hidden");
+      GAME.state = "PLAYING";
+      sound.startBGM("explore");
+      canvas.focus();
+    }
+
+    // タイトル・オープニングボタン
+    document.getElementById("btn-start").addEventListener("click", () => {
+      sound.init();
+      sound.playTap();
+      resetAdventure();
+      hideAllOverlays();
+      GAME.state = "OPENING";
+      GAME.openingStep = 0;
+      showOpeningSlide();
+      screens.opening.classList.remove("hidden");
+      sound.startBGM("explore");
+    });
+
+    document.getElementById("btn-opening-next").addEventListener("click", () => {
+      sound.playTap();
+      GAME.openingStep++;
+      if (GAME.openingStep >= OPENING_SLIDES.length) {
+        enterPlayingState();
+      } else {
+        showOpeningSlide();
+      }
+    });
+
+    document.getElementById("btn-opening-skip").addEventListener("click", () => {
+      sound.playTap();
+      enterPlayingState();
+    });
+
+    // ミュートボタン連動
+    ["btn-mute-title", "btn-mute-hud", "btn-pause-mute", "btn-mute-moru"].forEach(id => {
+      document.getElementById(id).addEventListener("click", e => {
+        e.stopPropagation();
+        sound.toggleMute();
+      });
+    });
+
+    // 一時停止・再開・やり直し
+    document.getElementById("btn-pause").addEventListener("click", e => {
+      e.stopPropagation();
+      sound.playTap();
+      GAME.state = "PAUSED";
+      screens.paused.classList.remove("hidden");
+    });
+
+    document.getElementById("btn-resume").addEventListener("click", () => {
+      sound.playTap();
+      screens.paused.classList.add("hidden");
+      GAME.state = "PLAYING";
+    });
+
+    document.getElementById("btn-restart").addEventListener("click", () => {
+      sound.playTap();
+      sound.stopBGM();
+      resetAdventure();
+      hideAllOverlays();
+      GAME.state = "TITLE";
+      updateTitleMeta();
+      screens.title.classList.remove("hidden");
+    });
+
+    // てがかり図鑑モーダル
+    document.getElementById("btn-zukan").addEventListener("click", e => {
+      e.stopPropagation();
+      sound.playTap();
+      const list = document.getElementById("zukan-list");
+      list.innerHTML = "";
+      AREAS.forEach(area => {
+        const has = GAME.solvedAreas.has(area.id);
+        const card = document.createElement("div");
+        card.className = `rounded-2xl p-3 border-2 text-center ${has ? "bg-amber-50 border-amber-300" : "bg-slate-100 border-slate-200 opacity-70"}`;
+        card.innerHTML = `
+          <div class="text-3xl mb-1">${has ? area.rewardEmoji : "❓"}</div>
+          <div class="font-black text-xs text-slate-800 mb-1">${has ? area.rewardName : "まだ みつかっていないよ"}</div>
+          <div class="text-[10px] font-bold text-slate-600 leading-snug">${has ? area.rewardDesc : `${area.icon} ${area.name}を しらべよう！`}</div>
+        `;
+        list.appendChild(card);
+      });
+      screens.zukan.classList.remove("hidden");
+    });
+
+    document.getElementById("btn-zukan-close").addEventListener("click", () => {
+      sound.playTap();
+      screens.zukan.classList.add("hidden");
+    });
+
+    // =========================================================================
+    // 11. 社会科4択クイズロジック
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function openAreaQuiz(area) {
+      if (GAME.solvedAreas.has(area.id)) {
+        showFloatingText("ここは もうかいけつずみだよ！✨", "#10b981");
+        return;
+      }
+      GAME.state = "QUIZ";
+      GAME.activeArea = area;
+      GAME.activeQuestion = area.questions[Math.floor(Math.random() * area.questions.length)];
+      GAME.quizFailedOnce = false;
+      GAME.quizLocked = false;
+      moveTarget = null;
+      pendingSpotId = null;
+      targetRing.visible = false;
+
+      renderQuizModal(false);
+    }
+
+    function openBossQuiz() {
+      if (GAME.solvedAreas.size < 6) {
+        sound.playWrong();
+        showFloatingText(`あと ${6 - GAME.solvedAreas.size}つ てがかりを あつめよう！`, "#7c3aed");
+        return;
+      }
+      GAME.state = "BOSS_QUIZ";
+      GAME.activeArea = null;
+      GAME.bossQueue = shuffleArray(BOSS_QUESTIONS).slice(0, 3);
+      GAME.bossIndex = 0;
+      GAME.activeQuestion = GAME.bossQueue[0];
+      GAME.quizFailedOnce = false;
+      GAME.quizLocked = false;
+      moveTarget = null;
+      pendingSpotId = null;
+      targetRing.visible = false;
+
+      sound.startBGM("boss");
+      renderQuizModal(true);
+    }
+
+    function renderQuizModal(isBoss) {
+      const q = GAME.activeQuestion;
+      const header = document.getElementById("quiz-header");
+      const bossProg = document.getElementById("quiz-boss-progress");
+
+      if (isBoss) {
+        header.className = "bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-4 py-3 flex items-center justify-between";
+        document.getElementById("quiz-area-icon").textContent = "😈";
+        document.getElementById("quiz-area-title").textContent = "ワルワルだんのボス たいけつ！";
+        document.getElementById("quiz-sub-badge").textContent = "3もん せいかいで モルちゃんきゅうしゅつ！";
+        bossProg.textContent = `ボスせん ${GAME.bossIndex + 1} / 3`;
+        bossProg.classList.remove("hidden");
+        document.getElementById("quiz-trouble-text").textContent = "ワルワルボス「フハハ！この3もんに ぜんぶ こたえられるかな！？」";
+      } else {
+        header.className = "bg-gradient-to-r from-pink-400 to-rose-400 text-white px-4 py-3 flex items-center justify-between";
+        document.getElementById("quiz-area-icon").textContent = GAME.activeArea.icon;
+        document.getElementById("quiz-area-title").textContent = GAME.activeArea.name;
+        document.getElementById("quiz-sub-badge").textContent = "小3しゃかい 4たくクイズ！";
+        bossProg.classList.add("hidden");
+        document.getElementById("quiz-trouble-text").textContent = GAME.activeArea.trouble;
+      }
+
+      // SVG地図記号があれば表示
+      const visBox = document.getElementById("quiz-visual-box");
+      const svgCont = document.getElementById("quiz-svg-container");
+      if (q.svg && MAP_SYMBOL_SVGS[q.svg]) {
+        svgCont.innerHTML = MAP_SYMBOL_SVGS[q.svg];
+        visBox.classList.remove("hidden");
+      } else {
+        visBox.classList.add("hidden");
+      }
+
+      document.getElementById("quiz-question").textContent = q.q;
+      document.getElementById("quiz-hint-box").classList.add("hidden");
+      document.getElementById("quiz-result-box").classList.add("hidden");
+
+      // 選択肢をシャッフルして4択ボタン生成
+      const choiceIndices = shuffleArray([0, 1, 2, 3]);
+      const labels = ["A", "B", "C", "D"];
+      const container = document.getElementById("quiz-choices");
+      container.innerHTML = "";
+
+      choiceIndices.forEach((origIdx, btnIdx) => {
+        const btn = document.createElement("button");
+        btn.className = "pop-btn w-full text-left bg-sky-50 hover:bg-sky-100 border-2 border-sky-200 rounded-2xl p-3 font-extrabold text-sm sm:text-base text-slate-800 flex items-center gap-3";
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-full bg-sky-400 text-white font-black text-xs flex items-center justify-center shrink-0">${labels[btnIdx]}</span>
+          <span>${q.choices[origIdx]}</span>
+        `;
+        btn.addEventListener("click", () => handleQuizChoice(origIdx, btn));
+        container.appendChild(btn);
+      });
+
+      screens.quiz.classList.remove("hidden");
+    }
+
+    function handleQuizChoice(origIdx, btnEl) {
+      if (GAME.quizLocked) return;
+      const q = GAME.activeQuestion;
+
+      if (origIdx === q.ans) {
+        // 正解！
+        GAME.quizLocked = true;
+        btnEl.classList.remove("bg-sky-50", "border-sky-200");
+        btnEl.classList.add("bg-emerald-400", "border-emerald-500", "text-white");
+
+        GAME.totalQuizAnswered++;
+        let gained = 50;
+        if (!GAME.quizFailedOnce) {
+          GAME.firstTryCorrect++;
+          GAME.combo++;
+          gained = 100 + Math.min(GAME.combo - 1, 5) * 20;
+        } else {
+          GAME.combo = 0;
+        }
+        GAME.stars += gained;
+
+        sound.playCorrect();
+        showFloatingText(`せいかい！ +${gained}⭐`, "#10b981");
+
+        document.getElementById("quiz-hint-box").classList.add("hidden");
+        document.getElementById("quiz-explain-text").textContent = "💡 " + q.explain;
+
+        const rewardBanner = document.getElementById("quiz-reward-banner");
+        if (GAME.state === "QUIZ" && GAME.activeArea) {
+          GAME.solvedAreas.add(GAME.activeArea.id);
+          rewardBanner.textContent = `🎁 ${GAME.activeArea.rewardEmoji}「${GAME.activeArea.rewardName}」を ゲットしたよ！`;
+          rewardBanner.classList.remove("hidden");
+          setTimeout(() => sound.playReward(), 280);
+        } else {
+          rewardBanner.classList.add("hidden");
+        }
+
+        document.getElementById("quiz-result-box").classList.remove("hidden");
+        updateHUD();
+      } else {
+        // 不正解 → やさしくヒント表示して再挑戦
+        GAME.quizFailedOnce = true;
+        GAME.combo = 0;
+        sound.playWrong();
+        btnEl.disabled = true;
+        btnEl.classList.add("opacity-45", "bg-orange-100", "border-orange-200");
+        document.getElementById("quiz-hint-text").textContent = q.hint;
+        document.getElementById("quiz-hint-box").classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("btn-quiz-next").addEventListener("click", () => {
+      sound.playTap();
+      if (GAME.state === "QUIZ") {
+        // 街のトラブル解決パーティクル
+        const sp = interactSpots.find(s => !s.isBoss && s.area.id === GAME.activeArea.id);
+        if (sp) spawnBurst(sp.pos, 26, [0xffd166, 0xff7eb3, 0x4ecdc4, 0xffffff], 7);
+        screens.quiz.classList.add("hidden");
+        GAME.state = "PLAYING";
+      } else if (GAME.state === "BOSS_QUIZ") {
+        GAME.bossIndex++;
+        if (GAME.bossIndex < GAME.bossQueue.length) {
+          GAME.activeQuestion = GAME.bossQueue[GAME.bossIndex];
+          GAME.quizFailedOnce = false;
+          GAME.quizLocked = false;
+          renderQuizModal(true);
+        } else {
+          // 全問クリア → モルちゃん救出！
+          screens.quiz.classList.add("hidden");
+          triggerRescueClear();
+        }
+      }
+    });
+
+    // 近くにあるスポットを調べる
+    let nearbySpot = null;
+    function triggerNearbySpot() {
+      if (!nearbySpot || GAME.state !== "PLAYING") return;
+      sound.playTap();
+      if (nearbySpot.isBoss) {
+        openBossQuiz();
+      } else {
+        openAreaQuiz(nearbySpot.area);
+      }
+    }
+
+    document.getElementById("btn-action").addEventListener("click", e => {
+      e.stopPropagation();
+      triggerNearbySpot();
+    });
+
+    // =========================================================================
+    // 12. クリア演出 ＆ モルちゃんの「なかよしひろば」
+    // =========================================================================
+    function triggerRescueClear() {
+      GAME.state = "CLEAR";
+      hideAllOverlays();
+      sound.stopBGM();
+      sound.playFanfare();
+      setTimeout(() => {
+        if (GAME.state === "CLEAR") sound.startBGM("moru");
+      }, 1400);
+
+      // オリ解除＆ボス退散＆フンちゃんとモルちゃん再会配置
+      cageGroup.visible = false;
+      bossChar.visible = false;
+      navArrow.visible = false;
+      targetRing.visible = false;
+
+      funchan.position.set(-0.9, 0, -25.8);
+      funchan.rotation.y = 0.4;
+      moru.position.set(0.9, 0, -25.8);
+      moru.rotation.y = -0.4;
+
+      spawnBurst({ x: 0, y: 1, z: -26 }, 55, [0xff7eb3, 0xffd166, 0x4ecdc4, 0xc084fc, 0xffffff], 9);
+
+      // ランク計算＆セーブ保存
+      const acc = GAME.totalQuizAnswered > 0 ? Math.round((GAME.firstTryCorrect / GAME.totalQuizAnswered) * 100) : 100;
+      let rank = 1;
+      let rankTitle = "やさしいヒーロー！";
+      if (acc >= 85) { rank = 3; rankTitle = "パーフェクトたんてい！"; }
+      else if (acc >= 60) { rank = 2; rankTitle = "めいたんてい！"; }
+
+      saveData.clearedOnce = true;
+      saveData.walletStars = (saveData.walletStars || 0) + GAME.stars;
+      if (GAME.stars > saveData.bestStars) saveData.bestStars = GAME.stars;
+      if (rank > saveData.bestRank) saveData.bestRank = rank;
+      writeSaveData(saveData);
+
+      document.getElementById("clear-stars-rank").textContent = "★".repeat(rank) + "☆".repeat(3 - rank);
+      document.getElementById("clear-rank-title").textContent = rankTitle;
+      document.getElementById("clear-score").textContent = `${GAME.stars} ⭐`;
+      document.getElementById("clear-accuracy").textContent = `${acc}%`;
+
+      screens.clear.classList.remove("hidden");
+    }
+
+    // --- モルちゃんの「なかよしひろば」ロジック ---
+    function applyMoruAccessory() {
+      const { accRibbon, accCrown } = moru.userData;
+      accRibbon.visible = saveData.equippedAccessory === "ribbon";
+      accCrown.visible = saveData.equippedAccessory === "crown";
+    }
+
+    function getMoruLevelInfo(aff) {
+      if (aff >= 200) return { lv: "MAX", pct: 100, title: "ずっと だいしんゆう！💖" };
+      if (aff >= 120) return { lv: "4", pct: ((aff - 120) / 80) * 100, title: "フンちゃん だいすき！" };
+      if (aff >= 60)  return { lv: "3", pct: ((aff - 60) / 60) * 100, title: "とっても なかよし♪" };
+      if (aff >= 25)  return { lv: "2", pct: ((aff - 25) / 35) * 100, title: "こころを ひらいたよ！" };
+      return { lv: "1", pct: (aff / 25) * 100, title: "なかよくなろうね♪" };
+    }
+
+    function updateMoruRoomUI() {
+      const info = getMoruLevelInfo(saveData.affection || 0);
+      document.getElementById("moru-lv-badge").textContent = `Lv.${info.lv}`;
+      document.getElementById("moru-affection-bar").style.width = `${Math.max(8, Math.min(100, info.pct))}%`;
+      document.getElementById("moru-status-title").textContent = info.title;
+      document.getElementById("moru-wallet-stars").textContent = saveData.walletStars || 0;
+      applyMoruAccessory();
+      renderGiftGrid();
+    }
+
+    function setMoruSpeech(msg) {
+      const el = document.getElementById("moru-speech");
+      el.textContent = msg;
+      el.classList.remove("animate-pop-in");
+      void el.offsetWidth;
+      el.classList.add("animate-pop-in");
+    }
+
+    function enterMoruRoom() {
+      hideAllOverlays();
+      GAME.state = "MORU_ROOM";
+      screens.moruRoom.classList.remove("hidden");
+      document.getElementById("moru-gift-tray").classList.add("hidden");
+
+      // 中央のお花広場にフンちゃんとモルちゃんを仲良く並べる
+      roomFloorDecor.visible = true;
+      navArrow.visible = false;
+      targetRing.visible = false;
+      bossChar.visible = false;
+      cageGroup.visible = false;
+
+      funchan.position.set(-1.35, 0, 3.8);
+      funchan.rotation.y = 0.55;
+      moru.position.set(0.55, 0, 4.1);
+      moru.rotation.y = -0.35;
+      foodMeshGroup.visible = false;
+
+      targetCameraYaw = 0;
+      cameraYaw = 0;
+
+      updateMoruRoomUI();
+      setMoruSpeech("ぷいぷい♪ いっしょに あそぼう！よしよし してくれる？💖");
+      sound.startBGM("moru");
+      sound.playMoruSqueak();
+    }
+
+    function doPetMoru(clientX = window.innerWidth * 0.55, clientY = window.innerHeight * 0.48) {
+      GAME.moruPetCooldown = 0.38;
+      GAME.moruBounceTimer = 0.7;
+      saveData.affection = (saveData.affection || 0) + 6;
+      writeSaveData(saveData);
+
+      sound.playMoruSqueak();
+      spawnHeartPop(clientX, clientY, "💖");
+      spawnHeartPop(clientX + 24, clientY - 14, "✨");
+      spawnBurst({ x: moru.position.x, y: 0.5, z: moru.position.z }, 10, [0xff7eb3, 0xffd166, 0xffffff], 3.5);
+
+      const petLines = [
+        "ぷいぷい〜♪ きもちいいよ〜！💖",
+        "もっと よしよし して〜！ふわふわ♪",
+        "フンちゃん だーいすき！！🐹✨",
+        "くすぐったいぷい♪ うれしいな！"
+      ];
+      setMoruSpeech(petLines[Math.floor(Math.random() * petLines.length)]);
+      updateMoruRoomUI();
+    }
+
+    function renderGiftGrid() {
+      const grid = document.getElementById("moru-gift-grid");
+      grid.innerHTML = "";
+      MORU_GIFTS.forEach(item => {
+        const isOwnedAcc = item.type === "accessory" && saveData.ownedAccessories.includes(item.accKey);
+        const isEquipped = item.type === "accessory" && saveData.equippedAccessory === item.accKey;
+        const canAfford = (saveData.walletStars || 0) >= item.cost;
+
+        const btn = document.createElement("button");
+        btn.className = `pop-btn rounded-xl p-2 border-2 text-center flex flex-col items-center justify-between ${
+          isEquipped
+            ? "bg-pink-100 border-pink-400"
+            : (canAfford || isOwnedAcc ? "bg-amber-50 border-amber-200" : "bg-slate-100 border-slate-200 opacity-55")
+        }`;
+
+        let priceTag = item.cost === 0 ? "もってるよ" : `${item.cost}⭐`;
+        if (isEquipped) priceTag = "そうびちゅう✨";
+        else if (isOwnedAcc) priceTag = "つけかえる";
+
+        btn.innerHTML = `
+          <div class="text-2xl">${item.emoji}</div>
+          <div class="text-[10px] font-black text-slate-800 leading-tight mt-0.5">${item.name}</div>
+          <div class="text-[10px] font-extrabold ${isEquipped ? "text-pink-600" : "text-amber-700"} mt-0.5">${priceTag}</div>
+        `;
+        btn.addEventListener("click", () => giveGiftToMoru(item));
+        grid.appendChild(btn);
+      });
+    }
+
+    function giveGiftToMoru(item) {
+      if (item.type === "accessory") {
+        const owned = saveData.ownedAccessories.includes(item.accKey);
+        if (!owned) {
+          if ((saveData.walletStars || 0) < item.cost) {
+            sound.playWrong();
+            setMoruSpeech(`スターが あと ${item.cost - (saveData.walletStars || 0)}⭐ たらないみたい！`);
+            return;
+          }
+          saveData.walletStars -= item.cost;
+          saveData.ownedAccessories.push(item.accKey);
+          saveData.affection = (saveData.affection || 0) + item.affection;
+        }
+        // トグルまたは装備
+        saveData.equippedAccessory = saveData.equippedAccessory === item.accKey ? null : item.accKey;
+        writeSaveData(saveData);
+        sound.playReward();
+        GAME.moruBounceTimer = 1.2;
+        spawnBurst({ x: moru.position.x, y: 0.7, z: moru.position.z }, 24, [0xff7eb3, 0xffd166, 0x72efdd, 0xffffff], 5.5);
+        setMoruSpeech(saveData.equippedAccessory ? item.msg : "はずして すっきりしたぷい♪");
+        updateMoruRoomUI();
+        return;
+      }
+
+      // おやつプレゼント
+      if (item.cost > 0) {
+        if ((saveData.walletStars || 0) < item.cost) {
+          sound.playWrong();
+          setMoruSpeech(`スターが あと ${item.cost - (saveData.walletStars || 0)}⭐ ひつようだよ！`);
+          return;
+        }
+        saveData.walletStars -= item.cost;
+      }
+      saveData.affection = (saveData.affection || 0) + item.affection;
+      writeSaveData(saveData);
+
+      // 3Dおやつ出現＆もぐもぐ演出
+      foodMeshGroup.position.set(moru.position.x - 0.15, 0.35, moru.position.z + 0.9);
+      foodMeshGroup.visible = true;
+      GAME.moruEatTimer = 1.35;
+      GAME.moruBounceTimer = 1.2;
+
+      sound.playMunch();
+      spawnHeartPop(window.innerWidth * 0.55, window.innerHeight * 0.45, item.emoji);
+      spawnHeartPop(window.innerWidth * 0.5, window.innerHeight * 0.42, "💖");
+      spawnBurst({ x: moru.position.x, y: 0.5, z: moru.position.z }, 18, [0xffd166, 0xff7eb3, 0x52b788], 4.5);
+      setMoruSpeech(item.msg);
+      updateMoruRoomUI();
+    }
+
+    // モルちゃん部屋＆クリア画面のボタンバインド
+    document.getElementById("btn-go-moru-room").addEventListener("click", () => {
+      sound.playTap();
+      enterMoruRoom();
+    });
+    document.getElementById("btn-title-moru-room").addEventListener("click", () => {
+      sound.init();
+      sound.playTap();
+      enterMoruRoom();
+    });
+    document.getElementById("btn-play-again").addEventListener("click", () => {
+      sound.playTap();
+      resetAdventure();
+      enterPlayingState();
+    });
+    document.getElementById("btn-moru-back-title").addEventListener("click", () => {
+      sound.playTap();
+      sound.stopBGM();
+      roomFloorDecor.visible = false;
+      resetAdventure();
+      hideAllOverlays();
+      GAME.state = "TITLE";
+      updateTitleMeta();
+      screens.title.classList.remove("hidden");
+    });
+    document.getElementById("btn-moru-pet").addEventListener("click", () => {
+      doPetMoru();
+    });
+    document.getElementById("btn-moru-gift").addEventListener("click", () => {
+      sound.playTap();
+      const tray = document.getElementById("moru-gift-tray");
+      tray.classList.toggle("hidden");
+      if (!tray.classList.contains("hidden")) renderGiftGrid();
+    });
+    document.getElementById("btn-close-gift").addEventListener("click", () => {
+      sound.playTap();
+      document.getElementById("moru-gift-tray").classList.add("hidden");
+    });
+    document.getElementById("btn-moru-dance").addEventListener("click", () => {
+      sound.playReward();
+      GAME.moruDanceTimer = 2.6;
+      saveData.affection = (saveData.affection || 0) + 8;
+      writeSaveData(saveData);
+      spawnBurst({ x: -0.4, y: 1.0, z: 4.0 }, 30, [0xff7eb3, 0xffd166, 0x72efdd, 0xc084fc], 6);
+      setMoruSpeech("わーい！ごきげんダンスタイムぷい〜！🎵✨");
+      updateMoruRoomUI();
+    });
+
+    // =========================================================================
+    // 13. 2Dミニマップ描画（北が上・現在位置＆カメラ向き＆スポット表示）
+    // =========================================================================
+    const mmCanvas = document.getElementById("minimap-canvas");
+    const mmCtx = mmCanvas.getContext("2d");
+
+    function drawMinimap() {
+      const w = mmCanvas.width;
+      const h = mmCanvas.height;
+      mmCtx.clearRect(0, 0, w, h);
+
+      // 背景（芝生＆道）
+      mmCtx.fillStyle = "#a7e098";
+      mmCtx.fillRect(0, 0, w, h);
+      mmCtx.fillStyle = "#efe8da";
+      mmCtx.fillRect(w * 0.46, 8, w * 0.08, h - 16);
+      mmCtx.fillRect(10, h * 0.30, w - 20, 6);
+      mmCtx.fillRect(10, h * 0.47, w - 20, 6);
+      mmCtx.fillRect(10, h * 0.65, w - 20, 6);
+
+      const toMap = (x, z) => ({
+        mx: ((x + 40) / 80) * w,
+        my: ((z + 40) / 80) * h
+      });
+
+      // エリアピン
+      AREAS.forEach(a => {
+        const { mx, my } = toMap(a.spotPos.x, a.spotPos.z);
+        const solved = GAME.solvedAreas.has(a.id);
+        mmCtx.fillStyle = solved ? "#10b981" : "#ff3b7f";
+        mmCtx.beginPath();
+        mmCtx.arc(mx, my, solved ? 3.5 : 5, 0, Math.PI * 2);
+        mmCtx.fill();
+        mmCtx.strokeStyle = "#ffffff";
+        mmCtx.lineWidth = 1.5;
+        mmCtx.stroke();
+      });
+
+      // アジト（北）
+      const bossM = toMap(0, -28);
+      mmCtx.fillStyle = GAME.solvedAreas.size >= 6 ? "#f59e0b" : "#7c3aed";
+      mmCtx.beginPath();
+      mmCtx.arc(bossM.mx, bossM.my, 5.5, 0, Math.PI * 2);
+      mmCtx.fill();
+      mmCtx.strokeStyle = "#ffffff";
+      mmCtx.lineWidth = 1.5;
+      mmCtx.stroke();
+
+      // フンちゃん現在位置
+      const pM = toMap(funchan.position.x, funchan.position.z);
+      mmCtx.fillStyle = "#2563eb";
+      mmCtx.beginPath();
+      mmCtx.arc(pM.mx, pM.my, 5, 0, Math.PI * 2);
+      mmCtx.fill();
+      mmCtx.strokeStyle = "#ffffff";
+      mmCtx.lineWidth = 2;
+      mmCtx.stroke();
+
+      // カメラ連動コンパス針（北が画面上のどちらを向いているか回転表示）
+      const deg = (cameraYaw * 180) / Math.PI;
+      document.getElementById("compass-needle").style.transform = `rotate(${deg}deg)`;
+    }
+
+    // =========================================================================
+    // 14. メインゲームループ（デルタタイム制御・アニメーション・当たり判定）
+    // =========================================================================
+    let animId = null;
+    let lastTime = 0;
+    let elapsed = 0;
+
+    function resolveBuildingCollisions(pos) {
+      // 外周クランプ
+      pos.x = Math.max(-36.5, Math.min(36.5, pos.x));
+      pos.z = Math.max(-36.5, Math.min(36.5, pos.z));
+
+      // 建物円形コライダー押し出し（引っかからないスライド）
+      for (const c of colliders) {
+        const dx = pos.x - c.x;
+        const dz = pos.z - c.z;
+        const dist = Math.hypot(dx, dz);
+        const minDist = c.r + 0.7;
+        if (dist < minDist && dist > 0.001) {
+          const push = minDist - dist;
+          pos.x += (dx / dist) * push;
+          pos.z += (dz / dist) * push;
+        }
+      }
+    }
+
+    function updateAreaLabel() {
+      let currentName = "📍 まちのひろば";
+      if (funchan.position.z < -22 && Math.abs(funchan.position.x) < 12) {
+        currentName = "😈 ワルワルだんのアジトまえ";
+      } else {
+        for (const a of AREAS) {
+          const dist = Math.hypot(funchan.position.x - a.pos.x, funchan.position.z - a.pos.z);
+          if (dist < 11) {
+            currentName = `${a.icon} ${a.name}`;
+            break;
+          }
+        }
+      }
+      document.getElementById("hud-area").textContent = currentName;
+    }
+
+    function updatePlaying(dt, nowMs) {
+      // カメラ回転ボタン長押し処理（サクサク反応・キレよく停止）
+      if (camRotateDir !== 0) {
+        targetCameraYaw += camRotateDir * 3.1 * dt;
+      }
+      if (keys["KeyQ"]) targetCameraYaw += 3.1 * dt;
+      if (keys["KeyE"]) targetCameraYaw -= 3.1 * dt;
+      cameraYaw += (targetCameraYaw - cameraYaw) * Math.min(1, dt * 20);
+
+      // キーボード入力（カメラ向きに合わせて移動）
+      let moveX = 0;
+      let moveZ = 0;
+      if (keys["ArrowUp"] || keys["KeyW"]) moveZ -= 1;
+      if (keys["ArrowDown"] || keys["KeyS"]) moveZ += 1;
+      if (keys["ArrowLeft"] || keys["KeyA"]) moveX -= 1;
+      if (keys["ArrowRight"] || keys["KeyD"]) moveX += 1;
+
+      let isMoving = false;
+      const speed = 9.0;
+
+      if (moveX !== 0 || moveZ !== 0) {
+        moveTarget = null;
+        pendingSpotId = null;
+        targetRing.visible = false;
+        const len = Math.hypot(moveX, moveZ);
+        const nx = moveX / len;
+        const nz = moveZ / len;
+        // カメラYawで回転した移動ベクトル
+        const sinY = Math.sin(cameraYaw);
+        const cosY = Math.cos(cameraYaw);
+        const worldVx = nx * cosY + nz * sinY;
+        const worldVz = -nx * sinY + nz * cosY;
+
+        funchan.position.x += worldVx * speed * dt;
+        funchan.position.z += worldVz * speed * dt;
+        const targetRot = Math.atan2(worldVx, worldVz);
+        funchan.rotation.y = targetRot;
+        isMoving = true;
+      } else if (moveTarget) {
+        const dx = moveTarget.x - funchan.position.x;
+        const dz = moveTarget.z - funchan.position.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist < 0.75) {
+          // 到着！
+          moveTarget = null;
+          targetRing.visible = false;
+          if (pendingSpotId) {
+            const targetId = pendingSpotId;
+            pendingSpotId = null;
+            if (targetId === "boss") openBossQuiz();
+            else {
+              const a = AREAS.find(ar => ar.id === targetId);
+              if (a) openAreaQuiz(a);
+            }
+          }
+        } else {
+          const vx = (dx / dist) * speed;
+          const vz = (dz / dist) * speed;
+          funchan.position.x += vx * dt;
+          funchan.position.z += vz * dt;
+          funchan.rotation.y = Math.atan2(vx, vz);
+          isMoving = true;
+
+          // スタック自動解除（建物に引っかかり続けた場合）
+          const movedSince = Math.hypot(funchan.position.x - lastPosCheck.x, funchan.position.z - lastPosCheck.y);
+          if (movedSince < 0.04) {
+            stuckTimer += dt;
+            if (stuckTimer > 0.7) {
+              moveTarget = null;
+              pendingSpotId = null;
+              targetRing.visible = false;
+              stuckTimer = 0;
+            }
+          } else {
+            stuckTimer = 0;
+          }
+          lastPosCheck.set(funchan.position.x, funchan.position.z);
+        }
+      }
+
+      resolveBuildingCollisions(funchan.position);
+
+      // フンちゃん歩行＆待機アニメーション
+      const { armL, armR, legL, legR } = funchan.userData;
+      if (isMoving) {
+        const swing = Math.sin(elapsed * 14) * 0.72;
+        armL.rotation.x = swing;
+        armR.rotation.x = -swing;
+        legL.rotation.x = -swing;
+        legR.rotation.x = swing;
+        funchan.position.y = Math.abs(Math.sin(elapsed * 14)) * 0.22;
+        sound.playFootstep(nowMs);
+        dustTimer += dt;
+        if (dustTimer > 0.16) {
+          dustTimer = 0;
+          spawnDust(funchan.position);
+        }
+      } else {
+        armL.rotation.x *= 0.85;
+        armR.rotation.x *= 0.85;
+        legL.rotation.x *= 0.85;
+        legR.rotation.x *= 0.85;
+        funchan.position.y = Math.sin(elapsed * 3) * 0.04;
+      }
+
+      // ターゲットリング脈動
+      if (targetRing.visible) {
+        const s = 1 + Math.sin(elapsed * 10) * 0.16;
+        targetRing.scale.setScalar(s);
+      }
+
+      // 近くのスポット検出＆「しらべる！」ボタン表示
+      nearbySpot = null;
+      let minDist = 4.6;
+      for (const sp of interactSpots) {
+        if (!sp.isBoss && GAME.solvedAreas.has(sp.area.id)) continue;
+        const d = Math.hypot(funchan.position.x - sp.pos.x, funchan.position.z - sp.pos.z);
+        if (d < minDist) {
+          minDist = d;
+          nearbySpot = sp;
+        }
+      }
+
+      const actionBtn = document.getElementById("btn-action");
+      if (nearbySpot) {
+        actionBtn.classList.remove("hidden");
+        document.getElementById("btn-action-label").textContent =
+          nearbySpot.isBoss ? (GAME.solvedAreas.size >= 6 ? "ボスとたいけつ！" : "まだカギがかかってる") : `${nearbySpot.area.icon} しらべる！`;
+      } else {
+        actionBtn.classList.add("hidden");
+      }
+
+      // 足元ナビゲーション矢印（一番近い未クリアスポットを指す）
+      let guideTarget = null;
+      if (GAME.solvedAreas.size >= 6) {
+        guideTarget = bossSpot.pos;
+      } else {
+        let bestD = Infinity;
+        for (const sp of interactSpots) {
+          if (sp.isBoss || GAME.solvedAreas.has(sp.area.id)) continue;
+          const d = Math.hypot(funchan.position.x - sp.pos.x, funchan.position.z - sp.pos.z);
+          if (d < bestD) { bestD = d; guideTarget = sp.pos; }
+        }
+      }
+      if (guideTarget) {
+        navArrow.visible = true;
+        const ang = Math.atan2(guideTarget.x - funchan.position.x, guideTarget.z - funchan.position.z);
+        navArrow.position.set(
+          funchan.position.x + Math.sin(ang) * 1.9,
+          0.45 + Math.sin(elapsed * 6) * 0.1,
+          funchan.position.z + Math.cos(ang) * 1.9
+        );
+        navArrow.rotation.y = ang;
+      } else {
+        navArrow.visible = false;
+      }
+
+      // カメラ追従（位置追従と角度回転を分離し、回転時の「もったり感」を完全解消）
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const camDist = isPortrait ? 18.5 : 14.5;
+      const camHeight = isPortrait ? 14.5 : 11.5;
+
+      // 注目点のみ滑らかにフンちゃんへ追従
+      const focusLerp = Math.min(1, dt * 10);
+      camFocus.x += (funchan.position.x - camFocus.x) * focusLerp;
+      camFocus.z += (funchan.position.z - camFocus.z) * focusLerp;
+
+      // カメラ位置は cameraYaw からダイレクト算出（回転がスッと即応する！）
+      camera.position.set(
+        camFocus.x + Math.sin(cameraYaw) * camDist,
+        camHeight,
+        camFocus.z + Math.cos(cameraYaw) * camDist
+      );
+      camera.lookAt(camFocus.x, 1.3, camFocus.z);
+
+      updateAreaLabel();
+      drawMinimap();
+    }
+
+    function updateMoruRoom(dt) {
+      if (camRotateDir !== 0) targetCameraYaw += camRotateDir * 2.9 * dt;
+      cameraYaw += (targetCameraYaw - cameraYaw) * Math.min(1, dt * 20);
+
+      if (GAME.moruPetCooldown > 0) GAME.moruPetCooldown -= dt;
+
+      const { armL, armR, legL, legR } = funchan.userData;
+
+      // ダンス演出
+      if (GAME.moruDanceTimer > 0) {
+        GAME.moruDanceTimer -= dt;
+        funchan.position.y = Math.abs(Math.sin(elapsed * 11)) * 0.55;
+        funchan.rotation.y += dt * 5;
+        armL.rotation.x = -2.2 + Math.sin(elapsed * 14) * 0.4;
+        armR.rotation.x = -2.2 - Math.sin(elapsed * 14) * 0.4;
+        moru.position.y = Math.abs(Math.sin(elapsed * 12 + 0.5)) * 0.65;
+        moru.rotation.y -= dt * 6;
+      } else {
+        // 通常・よろこび・もぐもぐ演出
+        funchan.position.y = Math.sin(elapsed * 3) * 0.04;
+        funchan.rotation.y += (0.55 - funchan.rotation.y) * Math.min(1, dt * 5);
+        armL.rotation.x = -0.25 + Math.sin(elapsed * 4) * 0.15;
+        armR.rotation.x = -0.6 + Math.sin(elapsed * 6) * 0.25; // 手をふる
+        legL.rotation.x = 0; legR.rotation.x = 0;
+
+        if (GAME.moruBounceTimer > 0) {
+          GAME.moruBounceTimer -= dt;
+          moru.position.y = Math.abs(Math.sin(elapsed * 14)) * 0.45;
+          moru.rotation.z = Math.sin(elapsed * 20) * 0.14;
+        } else {
+          moru.position.y = Math.abs(Math.sin(elapsed * 3.5)) * 0.06;
+          moru.rotation.z = 0;
+          moru.rotation.y += (-0.35 - moru.rotation.y) * Math.min(1, dt * 5);
+        }
+
+        if (GAME.moruEatTimer > 0) {
+          GAME.moruEatTimer -= dt;
+          foodMeshGroup.scale.setScalar(Math.max(0.1, GAME.moruEatTimer / 1.35));
+          foodMeshGroup.rotation.y += dt * 4;
+          if (GAME.moruEatTimer <= 0) foodMeshGroup.visible = false;
+        }
+      }
+
+      // クローズアップ回転カメラ（こちらもダイレクト算出でサクサク回転）
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const dist = isPortrait ? 6.8 : 5.4;
+      const centerX = -0.35;
+      const centerZ = 4.0;
+      camera.position.set(
+        centerX + Math.sin(cameraYaw) * dist,
+        2.75,
+        centerZ + Math.cos(cameraYaw) * dist
+      );
+      camera.lookAt(centerX, 1.05, centerZ);
+    }
+
+    function animate(nowMs) {
+      animId = requestAnimationFrame(animate);
+      if (!lastTime) lastTime = nowMs;
+      const dt = Math.min(0.08, Math.max(0.001, (nowMs - lastTime) / 1000));
+      lastTime = nowMs;
+      elapsed += dt;
+
+      // 雲＆スポットの環境アニメーション
+      clouds.forEach((c, idx) => {
+        c.position.x += dt * (0.45 + (idx % 3) * 0.15);
+        if (c.position.x > 48) c.position.x = -48;
+      });
+      interactSpots.forEach((sp, i) => {
+        if (sp.badge.visible) {
+          sp.badge.position.y = 2.7 + Math.sin(elapsed * 4 + i) * 0.35;
+        }
+      });
+      if (barrierMesh.visible) {
+        barrierMesh.rotation.y += dt * 0.5;
+      }
+
+      // ステート別カメラ＆キャラ更新
+      if (GAME.state === "TITLE" || GAME.state === "OPENING") {
+        // タイトル背景：街をぐるっと見渡す
+        const ang = elapsed * 0.22;
+        camera.position.set(Math.sin(ang) * 34, 20, Math.cos(ang) * 34);
+        camera.lookAt(0, 1.5, -2);
+        funchan.position.y = Math.abs(Math.sin(elapsed * 4)) * 0.12;
+      } else if (GAME.state === "PLAYING") {
+        updatePlaying(dt, nowMs);
+      } else if (GAME.state === "CLEAR") {
+        // クリア演出：2人でぴょんぴょん大喜び＋紙吹雪
+        funchan.position.y = Math.abs(Math.sin(elapsed * 8)) * 0.5;
+        moru.position.y = Math.abs(Math.sin(elapsed * 9 + 0.6)) * 0.6;
+        const { armL, armR } = funchan.userData;
+        armL.rotation.x = -2.4 + Math.sin(elapsed * 10) * 0.3;
+        armR.rotation.x = -2.4 - Math.sin(elapsed * 10) * 0.3;
+
+        const cAng = Math.sin(elapsed * 0.7) * 0.5;
+        camera.position.set(Math.sin(cAng) * 6.5, 3.2, -25.8 + Math.cos(cAng) * 6.5);
+        camera.lookAt(0, 1.1, -25.8);
+
+        if (Math.random() < 0.12) {
+          spawnBurst({ x: (Math.random() - 0.5) * 6, y: 2.5, z: -25.8 }, 3, [0xff7eb3, 0xffd166, 0x72efdd, 0xffffff], 3);
+        }
+      } else if (GAME.state === "MORU_ROOM") {
+        updateMoruRoom(dt);
+      }
+
+      updateParticles(dt);
+      renderer.render(scene, camera);
+    }
+
+    // レスポンシブサイズ調整
+    function handleResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    window.addEventListener("resize", handleResize);
+
+    // 起動処理（window.onload で安全に開始）
+    window.onload = function () {
+      handleResize();
+      updateTitleMeta();
+      applyMoruAccessory();
+      if (animId) cancelAnimationFrame(animId);
+      lastTime = 0;
+      animId = requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
